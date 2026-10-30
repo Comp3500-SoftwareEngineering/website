@@ -1,5 +1,5 @@
 ---
-import '../styles/global.css';
+import BaseLayout from '../layouts/BaseLayout.astro';
 
 const categories = ['Processors', 'Graphics', 'Motherboards', 'Memory', 'Cases', 'Cooling'];
 const products = [
@@ -12,31 +12,7 @@ const products = [
 ];
 ---
 
-<!doctype html>
-<html lang="en">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="description" content="A technical catalogue for PC builders." />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="generator" content={Astro.generator} />
-		<title>GRID/01 — PC Components</title>
-	</head>
-	<body>
-		<div class="accent-surface py-2">
-			<div class="shell flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.14em]">
-				<span>Build desk / static catalogue</span><span class="hidden sm:block">Compatibility data coming next</span><span>HK · EN</span>
-			</div>
-		</div>
-
-		<header class="border-b border-line bg-paper">
-			<div class="shell flex h-18 items-center justify-between sm:h-22">
-				<a href="#top" class="display text-2xl font-black tracking-[-0.07em] sm:text-3xl" aria-label="Grid 01 home">GRID<span class="text-blue">/01</span></a>
-				<button class="border border-ink px-3 py-2 font-mono text-[10px] uppercase tracking-[0.12em]" type="button" aria-label="Cart, empty">Cart / 00</button>
-			</div>
-		</header>
-
-		<main id="top">
+	<BaseLayout>
 			<section class="rule-grid border-b border-line">
 				<div class="shell grid min-h-[490px] content-between gap-12 pb-16 pt-10 sm:pb-22 sm:pt-14 lg:grid-cols-[1fr_330px] lg:pb-26 lg:pt-18">
 					<div class="max-w-4xl self-end">
@@ -97,10 +73,4 @@ const products = [
 					<p class="m-0 self-end border-t border-paper/50 pt-4 text-sm leading-6 lg:border-l lg:border-t-0 lg:pl-5">Next: live stock, validated part combinations and a builder that explains every conflict.</p>
 				</div>
 			</section>
-		</main>
-
-		<footer id="footer" class="border-t border-ink bg-ink py-8 text-paper">
-			<div class="shell flex flex-col justify-between gap-6 sm:flex-row sm:items-end"><div><div class="display text-3xl font-black tracking-[-0.07em]">GRID<span class="text-blue">/01</span></div><p class="mb-0 mt-2 font-mono text-[9px] uppercase tracking-[0.13em] text-line">Static frontend concept · Astro + UnoCSS</p></div><p class="m-0 font-mono text-[9px] uppercase tracking-[0.13em] text-line">No checkout · No inventory connection</p></div>
-		</footer>
-	</body>
-</html>
+	</BaseLayout>
