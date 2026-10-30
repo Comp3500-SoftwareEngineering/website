@@ -1,15 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-
-const categories = ['處理器', '顯示卡', '主機板', '記憶體', '機箱', '散熱'];
-const products = [
-	{ code: 'CPU / AM5', name: 'Ryzen 7 7800X3D', spec: '8C / 16T · 96 MB L3 · 120 W', kind: 'cpu' },
-	{ code: 'GPU / PCIe 4.0', name: 'GeForce RTX 4070 SUPER', spec: '12 GB GDDR6X · 220 W', kind: 'gpu' },
-	{ code: 'CASE / ATX', name: 'North Mid-Tower', spec: '355 mm GPU · 170 mm cooler', kind: 'case' },
-	{ code: 'BOARD / AM5', name: 'B650 Steel WiFi', spec: '4× DDR5 · 3× M.2 · 2.5 GbE', kind: 'board' },
-	{ code: 'RAM / DDR5', name: 'Flare X5 32 GB', spec: '2×16 GB · 6000 MT/s · CL30', kind: 'ram' },
-	{ code: 'COOLER / 240', name: 'Liquid Freezer III', spec: '2×120 mm · 38 mm radiator', kind: 'cooler' },
-];
+import ProductGrid from '../components/ProductGrid.astro';
+import { categories, latestProducts, products } from '../data/products';
 ---
 
 	<BaseLayout>
@@ -22,33 +14,25 @@ const products = [
 					<div class="self-end border-t-2 border-ink pt-4 lg:border-t-0 lg:border-l-2 lg:pl-6">
 						<p class="display m-0 text-2xl font-bold leading-tight tracking-[-0.03em]">先看接口、尺寸和功耗，再揀零件。</p>
 						<p class="mt-5 max-w-[54ch] text-sm leading-6 text-muted">處理器、顯示卡、主機板、記憶體、機箱與散熱，一頁比較主要規格。</p>
-						<a href="#catalogue" class="mt-7 inline-flex items-center bg-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.14em] text-paper">瀏覽零件 ↓</a>
+						<a href="/products/" class="mt-7 inline-flex items-center bg-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.14em] text-paper">瀏覽全部零件 →</a>
 					</div>
 				</div>
 			</section>
 
 			<div class="category-rail overflow-x-auto border-b border-line bg-paper">
 				<div class="shell flex min-w-max">
-					{categories.map((category, index) => <a href="#catalogue" class="border-r border-line px-5 py-4 font-mono text-[10px] tracking-[0.13em] first:border-l">{String(index + 1).padStart(2, '0')} / {category}</a>)}
+					{categories.map((category, index) => <a href={`/products/#${category.id}`} class="border-r border-line px-5 py-4 font-mono text-[10px] tracking-[0.13em] first:border-l">{String(index + 1).padStart(2, '0')} / {category.name}</a>)}
 				</div>
 			</div>
 
-			<section id="catalogue" class="shell py-14 sm:py-20">
+			<section id="latest" class="shell py-14 sm:py-20">
 				<div class="mb-8 flex items-end justify-between gap-4 border-b-2 border-ink pb-4">
-					<div><p class="label mb-2">零件目錄</p><h2 class="display m-0 text-4xl font-black tracking-[-0.055em] sm:text-6xl">核心零件</h2></div>
-					<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">共 06 項</span>
+					<div><p class="label mb-2">網店新品</p><h2 class="display m-0 text-4xl font-black tracking-[-0.055em] sm:text-6xl">最新上架</h2></div>
+					<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">共 {String(latestProducts.length).padStart(2, '0')} 項</span>
 				</div>
-				<div class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-3">
-					{products.map((product, index) => (
-						<article class="group border-r border-b border-line bg-paper">
-							<div class={'diagram ' + product.kind} role="img" aria-label={product.name + ' 技術線稿'}><span class="absolute left-3 top-3 z-1 font-mono text-[10px] text-muted">圖 {String(index + 1).padStart(2, '0')}</span></div>
-							<div class="border-t border-line p-4 sm:p-5">
-								<div class="mb-7 flex justify-between gap-4"><span class="label !text-accent">{product.code}</span><span class="label">價格待更新</span></div>
-								<h3 class="display m-0 text-xl font-bold tracking-[-0.035em] sm:text-2xl">{product.name}</h3>
-								<p class="mb-0 mt-2 font-mono text-[10px] uppercase leading-5 tracking-[0.07em] text-muted">{product.spec}</p>
-							</div>
-						</article>
-					))}
+				<ProductGrid products={latestProducts} />
+				<div class="mt-8 flex justify-end">
+					<a href="/products/" class="border border-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.12em]">查看全部 {products.length} 件零件 →</a>
 				</div>
 			</section>
 

@@ -51,6 +51,10 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .diagram.board::after { width: 68px; height: 68px; left: calc(50% - 34px); top: 68px; box-shadow: 50px 72px 0 -20px var(--color-surface-raised), 50px 72px 0 -18px var(--color-ink), -52px 65px 0 -22px var(--color-surface-raised), -52px 65px 0 -20px var(--color-ink); }
 .diagram.ram::before { width: 202px; height: 62px; left: 50%; top: 92px; transform: translateX(-50%) rotate(-7deg); background: repeating-linear-gradient(90deg, transparent 0 21px, var(--color-line) 22px 23px); box-shadow: 0 54px 0 -2px var(--color-surface-raised), 0 54px 0 0 var(--color-ink); }
 .diagram.ram::after { width: 170px; height: 8px; border-width: 0 0 2px; left: 50%; top: 151px; transform: translateX(-50%) rotate(-7deg); }
+.diagram.storage::before { width: 190px; height: 76px; left: 50%; top: 86px; transform: translateX(-50%) rotate(-4deg); background: repeating-linear-gradient(90deg, transparent 0 24px, var(--color-line) 25px 26px); }
+.diagram.storage::after { width: 42px; height: 42px; left: calc(50% - 70px); top: 101px; transform: rotate(-4deg); box-shadow: 62px 0 0 -2px var(--color-surface-raised), 62px 0 0 0 var(--color-ink), 118px 0 0 -12px var(--color-surface-raised), 118px 0 0 -10px var(--color-ink); }
+.diagram.psu::before { width: 154px; height: 154px; left: 50%; top: 48px; transform: translateX(-50%); box-shadow: inset 0 0 0 18px var(--color-surface-raised), inset 0 0 0 20px var(--color-ink); }
+.diagram.psu::after { width: 86px; height: 86px; border-radius: 50%; left: calc(50% - 43px); top: 82px; box-shadow: inset 0 0 0 18px var(--color-surface-raised), inset 0 0 0 20px var(--color-ink); }
 .diagram.cooler::before { width: 132px; height: 132px; border-radius: 50%; left: 50%; top: 48px; transform: translateX(-50%); box-shadow: inset 0 0 0 28px var(--color-surface-raised), inset 0 0 0 30px var(--color-ink); }
 .diagram.cooler::after { width: 36px; height: 116px; border-radius: 50%; left: calc(50% - 18px); top: 56px; transform: rotate(45deg); box-shadow: 0 0 0 1px var(--color-ink); }
 .signal-plate {

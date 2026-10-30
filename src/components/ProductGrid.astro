@@ -1,0 +1,28 @@
+---
+import type { Product } from '../data/products';
+
+interface Props {
+	products: Product[];
+	startIndex?: number;
+}
+
+const { products, startIndex = 0 } = Astro.props;
+---
+
+<div class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+	{products.map((product, index) => (
+		<article class="group border-r border-b border-line bg-paper">
+			<div class={'diagram ' + product.kind} role="img" aria-label={product.name + ' 技術線稿'}>
+				<span class="absolute left-3 top-3 z-1 font-mono text-[10px] text-muted">圖 {String(startIndex + index + 1).padStart(2, '0')}</span>
+			</div>
+			<div class="border-t border-line p-4 sm:p-5">
+				<div class="mb-7 flex items-center justify-between gap-4">
+					<span class="label !text-accent">{product.code}</span>
+					<strong class="font-mono text-[11px] font-medium tracking-[0.08em]">{product.price}</strong>
+				</div>
+				<h3 class="display m-0 text-xl font-bold tracking-[-0.035em] sm:text-2xl">{product.name}</h3>
+				<p class="mb-0 mt-2 font-mono text-[10px] uppercase leading-5 tracking-[0.07em] text-muted">{product.spec}</p>
+			</div>
+		</article>
+	))}
+</div>
