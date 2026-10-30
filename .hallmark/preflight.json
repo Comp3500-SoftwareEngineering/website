@@ -1,0 +1,8 @@
+{
+  "date": "2026-10-30",
+  "framework": "Astro 7.4.4 with UnoCSS 66",
+  "font": "Archivo Variable",
+  "palette": "tokens.css",
+  "spacing": "UnoCSS 4pt-based utilities",
+  "motion": "motion-cut"
+}

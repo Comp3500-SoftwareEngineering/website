@@ -4,12 +4,14 @@ export default defineConfig({
 	presets: [presetWind3()],
 	theme: {
 		colors: {
-			ink: 'var(--ink)',
-			paper: 'var(--paper)',
-			blue: 'var(--blue)',
-			line: 'var(--line)',
-			muted: 'var(--muted)',
-			accentInk: 'var(--accent-ink)',
+			ink: 'var(--color-ink)',
+			paper: 'var(--color-paper)',
+			surface: 'var(--color-surface)',
+			raised: 'var(--color-surface-raised)',
+			accent: 'var(--color-accent)',
+			line: 'var(--color-line)',
+			muted: 'var(--color-muted)',
+			accentInk: 'var(--color-accent-ink)',
 		},
 	},
 	shortcuts: {

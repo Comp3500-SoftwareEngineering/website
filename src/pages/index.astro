@@ -17,12 +17,12 @@ const products = [
 				<div class="shell grid min-h-[490px] content-between gap-12 pb-16 pt-10 sm:pb-22 sm:pt-14 lg:grid-cols-[1fr_330px] lg:pb-26 lg:pt-18">
 					<div class="max-w-4xl self-end">
 						<p class="label mb-5">Edition 01 / Performance parts</p>
-						<h1 class="display m-0 text-[clamp(4.1rem,12vw,10.8rem)] font-black leading-[0.82] tracking-[-0.085em]">Build<br />exact<span class="text-blue">.</span></h1>
+						<h1 class="display m-0 text-[clamp(4.1rem,12vw,10.8rem)] font-black leading-[0.82] tracking-[-0.085em]">Build<br />exact<span class="text-accent">.</span></h1>
 					</div>
 					<div class="self-end border-t-2 border-ink pt-4 lg:border-t-0 lg:border-l-2 lg:pl-6">
 						<p class="display m-0 text-2xl font-bold leading-tight tracking-[-0.03em]">Parts selected by interface, clearance and power—not hype.</p>
 						<p class="mt-5 max-w-[54ch] text-sm leading-6 text-muted">A technical storefront concept for comparing the hardware that matters before a build reaches the bench.</p>
-						<a href="#catalogue" class="mt-7 inline-flex bg-ink px-5 py-3 font-mono text-[11px] uppercase tracking-[0.14em] text-paper">Open catalogue ↓</a>
+						<a href="#catalogue" class="mt-7 inline-flex items-center bg-ink px-5 py-3 font-mono text-[11px] uppercase leading-none tracking-[0.14em] text-paper">Open catalogue ↓</a>
 					</div>
 				</div>
 			</section>
@@ -43,7 +43,7 @@ const products = [
 						<article class="group border-r border-b border-line bg-paper">
 							<div class={'diagram ' + product.kind} role="img" aria-label={product.name + ' technical line illustration'}><span class="absolute left-3 top-3 z-1 font-mono text-[9px] text-muted">FIG. {String(index + 1).padStart(2, '0')}</span></div>
 							<div class="border-t border-line p-4 sm:p-5">
-								<div class="mb-7 flex justify-between gap-4"><span class="label !text-blue">{product.code}</span><span class="label">Price pending</span></div>
+								<div class="mb-7 flex justify-between gap-4"><span class="label !text-accent">{product.code}</span><span class="label">Price pending</span></div>
 								<h3 class="display m-0 text-xl font-bold tracking-[-0.035em] sm:text-2xl">{product.name}</h3>
 								<p class="mb-0 mt-2 font-mono text-[10px] uppercase leading-5 tracking-[0.07em] text-muted">{product.spec}</p>
 							</div>
@@ -61,7 +61,7 @@ const products = [
 					</div>
 					<ol class="m-0 list-none p-0">
 						{[['01', 'CPU + board', 'Match socket and firmware'], ['02', 'GPU + case', 'Check length and slot width'], ['03', 'PSU + load', 'Size for sustained draw'], ['04', 'Cooling', 'Verify radiator clearance']].map(([n, title, note]) => (
-							<li class="grid grid-cols-[48px_1fr] gap-4 border-b border-line py-5 last:border-b-0 lg:px-8"><span class="font-mono text-[10px] text-blue">{n}</span><div><strong class="display block text-lg tracking-[-0.025em]">{title}</strong><span class="mt-1 block text-xs text-muted">{note}</span></div></li>
+							<li class="grid grid-cols-[48px_1fr] gap-4 border-b border-line py-5 last:border-b-0 lg:px-8"><span class="font-mono text-[10px] text-accent">{n}</span><div><strong class="display block text-lg tracking-[-0.025em]">{title}</strong><span class="mt-1 block text-xs text-muted">{note}</span></div></li>
 						))}
 					</ol>
 				</div>
@@ -70,7 +70,7 @@ const products = [
 			<section class="shell py-12 sm:py-18">
 				<div class="signal-plate grid min-h-[310px] content-between gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_260px]">
 					<div class="self-end"><p class="mb-8 font-mono text-[10px] uppercase tracking-[0.16em]">Build desk / phase 02</p><h2 class="display m-0 text-[clamp(3rem,8vw,7rem)] font-black leading-[0.88] tracking-[-0.075em]">Compatibility<br />is the feature.</h2></div>
-					<p class="m-0 self-end border-t border-paper/50 pt-4 text-sm leading-6 lg:border-l lg:border-t-0 lg:pl-5">Next: live stock, validated part combinations and a builder that explains every conflict.</p>
+					<p class="m-0 self-end border-t border-line pt-4 text-sm leading-6 lg:border-l lg:border-t-0 lg:pl-5">Next: live stock, validated part combinations and a builder that explains every conflict.</p>
 				</div>
 			</section>
 	</BaseLayout>
