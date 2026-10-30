@@ -1,0 +1,14 @@
+/* hallmark: Grid ultramarine / technical catalogue */
+:root {
+	--paper: #f3f0e8;
+	--ink: #11100d;
+	--blue: #1247d8;
+	--line: #b9b5aa;
+	--muted: #69665e;
+	--white: #fffef8;
+	--accent-ink: var(--white);
+	--grid-on-dark: rgba(255, 254, 248, 0.12);
+	--font-display: 'Archivo Variable', 'Arial Narrow', sans-serif;
+	--font-body: 'Archivo Variable', Arial, sans-serif;
+	--font-mono: 'Courier New', monospace;
+}
