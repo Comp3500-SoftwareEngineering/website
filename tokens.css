@@ -9,6 +9,6 @@
 	--color-line: oklch(34% 0.018 255);
 	--color-muted: oklch(72% 0.012 255);
 	--color-grid: oklch(94% 0.008 250 / 0.1);
-	--font-display: 'Archivo Variable', 'Arial Narrow', sans-serif;
-	--font-body: 'Archivo Variable', Arial, sans-serif;
+	--font-display: 'Noto Serif TC Variable', serif;
+	--font-body: 'Archivo Variable', 'Noto Serif TC Variable', sans-serif;
 }
