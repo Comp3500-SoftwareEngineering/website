@@ -1,36 +1,20 @@
 ---
 const path = Astro.url.pathname;
-const navItems = [
-	{ href: '/', label: '首頁' },
-	{ href: '/products/', label: '全部零件' },
-];
 ---
-
-<div class="accent-surface py-2">
-	<div class="shell flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.14em]">
-		<span>砌機零件專門店</span>
-		<span class="hidden sm:block">按規格揀件</span>
-		<span>繁中</span>
-	</div>
-</div>
-
-<header class="border-b border-line bg-paper">
-	<div class="shell grid h-18 grid-cols-[1fr_auto] items-center sm:h-22 sm:grid-cols-[1fr_auto_1fr]">
-		<a href="/#top" class="display text-2xl font-black leading-none tracking-[-0.07em] sm:text-3xl" aria-label="Comp3500 首頁">
-			COMP<span class="text-accent">/3500</span>
-		</a>
-		<nav class="hidden items-center border border-line sm:flex" aria-label="主要導覽">
-			{navItems.map((item) => (
-				<a href={item.href} aria-current={path === item.href ? 'page' : undefined} class:list={['px-5 py-3 font-mono text-[10px] leading-none tracking-[0.12em] first:border-r first:border-line', { 'text-accent': path === item.href }]}> {item.label} </a>
-			))}
+<header class="border-b border-line bg-surface">
+	<div class="shell grid gap-3 py-3 md:h-[72px] md:grid-cols-[220px_minmax(0,1fr)_auto] md:items-center md:gap-8 md:py-0">
+		<div class="flex items-center justify-between">
+			<a href="/" class="inline-flex min-h-11 items-center text-xl font-800 tracking-tight" aria-label="Comp3500 首頁">COMP<span class="text-accent">/</span>3500</a>
+			<a href="/products/" class="flex min-h-11 items-center text-sm md:hidden">全部零件</a>
+		</div>
+		<form action="/products/" role="search" class="relative w-full">
+			<label class="sr-only" for="site-search">搜尋零件</label>
+			<input id="site-search" name="q" type="search" placeholder="搜尋零件、品牌或型號" class="h-11 w-full rounded-md border border-controlLine bg-paper pl-4 pr-14 text-sm text-ink placeholder:text-muted" />
+			<button type="submit" aria-label="搜尋商品" class="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-md border-0 bg-transparent text-muted hover:text-ink"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></button>
+		</form>
+		<nav class="hidden items-center gap-6 text-sm md:flex" aria-label="主要導覽">
+			<a href="/" class="inline-flex min-h-11 items-center" aria-current={path === '/' ? 'page' : undefined}>首頁</a>
+			<a href="/products/" class="inline-flex min-h-11 items-center" aria-current={path === '/products/' ? 'page' : undefined}>全部零件</a>
 		</nav>
-		<button class="justify-self-end border border-ink px-3 py-2 font-mono text-[10px] leading-none tracking-[0.12em]" type="button" aria-label="購物車，暫無商品">
-			購物車 / 00
-		</button>
 	</div>
-	<nav class="shell flex border-t border-line sm:hidden" aria-label="主要導覽">
-		{navItems.map((item) => (
-			<a href={item.href} aria-current={path === item.href ? 'page' : undefined} class:list={['flex-1 border-x border-line py-3 text-center font-mono text-[10px] leading-none tracking-[0.12em] first:border-r-0', { 'text-accent': path === item.href }]}> {item.label} </a>
-		))}
-	</nav>
 </header>

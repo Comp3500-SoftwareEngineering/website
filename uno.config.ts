@@ -12,10 +12,13 @@ export default defineConfig({
 			line: 'var(--color-line)',
 			muted: 'var(--color-muted)',
 			accentInk: 'var(--color-accent-ink)',
+			photo: 'var(--color-photo)',
+			photoInk: 'var(--color-photo-ink)',
+			controlLine: 'var(--color-control-line)',
 		},
 	},
 	shortcuts: {
-		shell: 'mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10',
+		shell: 'mx-auto w-full max-w-[1280px] px-4 sm:px-6',
 		label: 'font-mono text-[10px] uppercase tracking-[0.16em] text-muted',
 	},
 });

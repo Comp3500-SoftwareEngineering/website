@@ -1,38 +1,43 @@
 ---
 import ProductGrid from '../../components/ProductGrid.astro';
+import CategoryNav from '../../components/CategoryNav.astro';
 import { categories, products } from '../../data/products';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-
-const sections = categories.map((category) => ({
-	...category,
-	products: products.filter((product) => product.category === category.id),
-}));
+const sections = categories.map((category) => ({ ...category, products: products.filter((product) => product.category === category.id) }));
 ---
-
 <BaseLayout title="全部零件 | Comp3500-SoftwareEngineering" description="瀏覽處理器、顯示卡、主機板、記憶體及其他砌機零件。">
-	<section class="rule-grid border-b border-line">
-		<div class="shell grid gap-8 pb-20 pt-14 sm:grid-cols-[1fr_320px] sm:items-end sm:pb-24 sm:pt-16">
-			<div>
-				<p class="label mb-4">全部商品 / {products.length} 項</p>
-				<h1 class="display m-0 text-[clamp(3.8rem,10vw,8.5rem)] font-black leading-[1] tracking-[-0.06em]">全部零件</h1>
-			</div>
-			<p class="m-0 border-t-2 border-ink pt-4 text-sm leading-6 text-muted sm:border-l-2 sm:border-t-0 sm:pl-6">按分類比較主要規格與價格，再揀出適合整套配置的零件。</p>
+	<div class="shell grid gap-5 py-5 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-6 lg:py-8">
+		<aside class="min-w-0"><h2 class="mb-2 mt-0 hidden text-sm text-muted lg:block">商品分類</h2><CategoryNav /></aside>
+		<div class="min-w-0">
+				<div class="mb-5 flex flex-wrap items-center justify-between gap-3"><h1 class="m-0 text-2xl font-700">全部零件</h1><span id="result-count" class="text-sm text-muted" aria-live="polite">共 {products.length} 件商品</span></div>
+				<div id="search-state" hidden class="mb-5 flex flex-wrap items-center gap-3 text-sm text-muted"><span id="search-summary" class="break-all"></span><a href="/products/" class="inline-flex min-h-11 items-center text-accent">清除搜尋 ×</a></div>
+			<div id="empty-results" hidden class="rounded-md border border-line p-6 text-sm">找不到符合的零件。 <a href="/products/" class="text-accent underline">清除搜尋</a></div>
+			{sections.map((section) => <section id={section.id} class="mb-9 scroll-mt-4" data-section><h2 class="mb-4 text-xl font-700">{section.name}</h2><ProductGrid products={section.products} /></section>)}
 		</div>
-	</section>
-
-	<nav class="category-rail overflow-x-auto border-b border-line bg-paper" aria-label="商品分類">
-		<div class="shell flex min-w-max">
-			{categories.map((category, index) => <a href={`#${category.id}`} class="border-r border-line px-5 py-4 font-mono text-[10px] tracking-[0.13em] first:border-l">{String(index + 1).padStart(2, '0')} / {category.name}</a>)}
-		</div>
-	</nav>
-
-	{sections.map((section, sectionIndex) => (
-		<section id={section.id} class="shell scroll-mt-4 py-14 sm:py-20">
-			<div class="mb-8 flex items-end justify-between gap-4 border-b-2 border-ink pb-4">
-				<h2 class="display m-0 text-4xl font-black tracking-[-0.055em] sm:text-6xl">{section.name}</h2>
-				<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">{String(section.products.length).padStart(2, '0')} 項</span>
-			</div>
-			<ProductGrid products={section.products} startIndex={sectionIndex * 4} />
-		</section>
-	))}
+	</div>
 </BaseLayout>
+<script>
+	import { matchesSearch } from '../../lib/catalogue';
+	const query = new URLSearchParams(window.location.search).get('q') ?? '';
+	const search = document.querySelector<HTMLInputElement>('#site-search');
+	if (search) search.value = query;
+	const searchState = document.querySelector<HTMLElement>('#search-state');
+	const searchSummary = document.querySelector('#search-summary');
+	if (searchState) searchState.hidden = !query.trim();
+	if (searchSummary) searchSummary.textContent = `搜尋「${query}」`;
+	let count = 0;
+	document.querySelectorAll<HTMLElement>('[data-section]').forEach((section) => {
+		let sectionCount = 0;
+		section.querySelectorAll<HTMLElement>('[data-product]').forEach((product) => {
+			const matches = matchesSearch(product.dataset.search ?? '', query);
+			product.hidden = !matches;
+			if (matches) sectionCount++;
+		});
+		section.hidden = sectionCount === 0;
+		count += sectionCount;
+	});
+	const resultCount = document.querySelector('#result-count');
+	if (resultCount) resultCount.textContent = `共 ${count} 件商品`;
+	const empty = document.querySelector<HTMLElement>('#empty-results');
+	if (empty) empty.hidden = count !== 0;
+</script>

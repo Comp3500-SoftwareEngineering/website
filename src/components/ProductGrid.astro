@@ -1,28 +1,23 @@
 ---
+import { categories, productSlug } from '../data/products';
 import type { Product } from '../data/products';
-
-interface Props {
-	products: Product[];
-	startIndex?: number;
-}
-
-const { products, startIndex = 0 } = Astro.props;
+interface Props { products: Product[] }
+const { products } = Astro.props;
 ---
-
-<div class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-	{products.map((product, index) => (
-		<article class="group border-r border-b border-line bg-paper">
-			<div class={'diagram ' + product.kind} role="img" aria-label={product.name + ' 技術線稿'}>
-				<span class="absolute left-3 top-3 z-1 font-mono text-[10px] text-muted">圖 {String(startIndex + index + 1).padStart(2, '0')}</span>
-			</div>
-			<div class="border-t border-line p-4 sm:p-5">
-				<div class="mb-7 flex items-center justify-between gap-4">
-					<span class="label !text-accent">{product.code}</span>
-					<strong class="font-mono text-[11px] font-medium tracking-[0.08em]">{product.price}</strong>
+<div class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+	{products.map((product) => (
+			<article class="min-w-0 rounded-md border border-line bg-surface" data-product data-search={`${product.name} ${product.code} ${product.spec} ${(product.searchBrands ?? []).join(' ')} ${categories.find((category) => category.id === product.category)?.name ?? ''}`}>
+				<a href={`/products/${productSlug(product)}/`} class="product-link flex h-full flex-col">
+					<div class="flex h-[130px] shrink-0 items-center justify-center overflow-hidden rounded-t-md bg-photo p-3 lg:h-[180px]">
+						{product.image ? <img src={product.image} alt={product.imageAlt ?? product.name} width="800" height="800" class="h-full w-full object-contain mix-blend-multiply" loading="lazy" decoding="async" /> : <span class="text-xs text-photoInk">暫無商品圖片</span>}
+					</div>
+					<div class="flex flex-1 flex-col p-3 sm:p-4">
+					<p class="m-0 text-[11px] text-muted">{product.code}</p>
+					<h3 class="mb-0 mt-2 text-[14px] font-600 leading-5 sm:text-base">{product.name}</h3>
+					<p class="mb-0 mt-2 text-xs leading-5 text-muted">{product.spec}</p>
+						<p class="mb-0 mt-auto pt-4 text-lg font-700 tabular-nums">{product.price}</p>
 				</div>
-				<h3 class="display m-0 text-xl font-bold tracking-[-0.035em] sm:text-2xl">{product.name}</h3>
-				<p class="mb-0 mt-2 font-mono text-[10px] uppercase leading-5 tracking-[0.07em] text-muted">{product.spec}</p>
-			</div>
+			</a>
 		</article>
 	))}
 </div>

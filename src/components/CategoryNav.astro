@@ -1,0 +1,22 @@
+---
+import { categories } from '../data/products';
+const isCatalogue = Astro.url.pathname === '/products/';
+---
+<nav aria-label="商品分類" class="category-nav overflow-x-auto lg:overflow-visible">
+	<div class="flex w-max gap-1 lg:w-auto lg:flex-col">
+		<a href="/products/" class="category-link" aria-current={isCatalogue ? 'page' : undefined}>全部零件</a>
+		{categories.map((category) => <a href={`/products/#${category.id}`} data-category={category.id} class="category-link justify-between gap-4">{category.name}<span class="hidden text-xs text-muted lg:block">↗</span></a>)}
+	</div>
+</nav>
+
+<script>
+	function highlightCategory() {
+		const hash = window.location.hash.slice(1);
+		for (const link of document.querySelectorAll<HTMLAnchorElement>('.category-link')) {
+			if (link.dataset.category === hash || (!hash && !link.dataset.category && window.location.pathname === '/products/')) link.setAttribute('aria-current', 'location');
+			else link.removeAttribute('aria-current');
+		}
+	}
+	highlightCategory();
+	window.addEventListener('hashchange', highlightCategory);
+</script>

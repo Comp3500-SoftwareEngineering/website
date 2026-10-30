@@ -4,6 +4,7 @@ dist/
 .prototype/
 # generated types
 .astro/
+.codegraph/
 
 # dependencies
 node_modules/

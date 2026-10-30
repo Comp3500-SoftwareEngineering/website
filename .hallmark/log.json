@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-10-31",
+    "macrostructure": "Catalogue",
+    "theme": "Graphite retail",
+    "enrichment": "Six sourced product photos for local preview",
+    "brief": "User-requested post-revert redesign based on cloned Commerce and Medusa layouts; four desktop columns and two mobile columns",
+    "reference_commits": { "vercel/commerce": "f7521d5", "medusajs/nextjs-starter-medusa": "9818886" }
+  },
+  {
     "date": "2026-10-30",
     "macrostructure": "Catalogue",
     "theme": "Midnight amber",

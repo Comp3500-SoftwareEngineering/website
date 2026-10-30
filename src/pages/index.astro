@@ -1,60 +1,19 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ProductGrid from '../components/ProductGrid.astro';
-import { categories, latestProducts, products } from '../data/products';
+import CategoryNav from '../components/CategoryNav.astro';
+import { latestProducts, products, productSlug } from '../data/products';
+const related = products.filter((product) => product.image && !product.latest);
 ---
-
-	<BaseLayout>
-			<section class="rule-grid border-b border-line">
-				<div class="shell grid min-h-[490px] content-between gap-12 pb-16 pt-10 sm:pb-22 sm:pt-14 lg:grid-cols-[1fr_330px] lg:pb-26 lg:pt-18">
-					<div class="max-w-4xl self-end">
-						<p class="label mb-5">精選零件 / 效能取向</p>
-						<h1 class="display m-0 text-[clamp(4.1rem,12vw,10.8rem)] font-black leading-[0.92] tracking-[-0.06em]">砌得<br />準<span class="text-accent">。</span></h1>
-					</div>
-					<div class="self-end border-t-2 border-ink pt-4 lg:border-t-0 lg:border-l-2 lg:pl-6">
-						<p class="display m-0 text-2xl font-bold leading-tight tracking-[-0.03em]">先看接口、尺寸和功耗，再揀零件。</p>
-						<p class="mt-5 max-w-[54ch] text-sm leading-6 text-muted">處理器、顯示卡、主機板、記憶體、機箱與散熱，一頁比較主要規格。</p>
-						<a href="/products/" class="mt-7 inline-flex items-center bg-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.14em] text-paper">瀏覽全部零件 →</a>
-					</div>
-				</div>
-			</section>
-
-			<div class="category-rail overflow-x-auto border-b border-line bg-paper">
-				<div class="shell flex min-w-max">
-					{categories.map((category, index) => <a href={`/products/#${category.id}`} class="border-r border-line px-5 py-4 font-mono text-[10px] tracking-[0.13em] first:border-l">{String(index + 1).padStart(2, '0')} / {category.name}</a>)}
-				</div>
-			</div>
-
-			<section id="latest" class="shell py-14 sm:py-20">
-				<div class="mb-8 flex items-end justify-between gap-4 border-b-2 border-ink pb-4">
-					<div><p class="label mb-2">網店新品</p><h2 class="display m-0 text-4xl font-black tracking-[-0.055em] sm:text-6xl">最新上架</h2></div>
-					<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">共 {String(latestProducts.length).padStart(2, '0')} 項</span>
-				</div>
+<BaseLayout>
+	<div class="shell grid gap-5 py-5 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-6 lg:py-8">
+		<aside class="min-w-0"><h2 class="mb-2 mt-0 hidden text-sm text-muted lg:block">商品分類</h2><CategoryNav /></aside>
+		<div class="min-w-0">
+			<section>
+					<div class="mb-4 flex flex-wrap items-center justify-between gap-3"><h1 class="m-0 flex items-center gap-3 text-2xl font-700">最新上架<span class="text-xs font-400 text-muted">{latestProducts.length} 件商品</span></h1><a href="/products/" class="inline-flex min-h-11 items-center text-sm text-muted">查看全部零件 →</a></div>
 				<ProductGrid products={latestProducts} />
-				<div class="mt-8 flex justify-end">
-					<a href="/products/" class="border border-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.12em]">查看全部 {products.length} 件零件 →</a>
-				</div>
 			</section>
-
-			<section id="reference" class="border-y border-line">
-				<div class="shell grid lg:grid-cols-[1.15fr_.85fr]">
-					<div class="py-12 pr-0 sm:py-18 lg:border-r lg:border-line lg:pr-12">
-						<p class="label mb-4">參考配置 / AM5</p>
-						<h2 class="display m-0 max-w-[12ch] text-5xl font-black leading-[1.02] tracking-[-0.05em] sm:text-7xl">1440P 遊戲配置，配搭更清楚。</h2>
-						<p class="mt-7 max-w-[54ch] text-sm leading-6 text-muted">以 Ryzen 7 7800X3D 與 RTX 4070 SUPER 為核心，選件時一併核對插槽、機箱空間、電源和散熱。</p>
-					</div>
-					<ol class="m-0 list-none p-0">
-						{[['01', 'CPU + 主機板', '核對插槽與 BIOS 支援'], ['02', '顯示卡 + 機箱', '核對卡長與佔用槽位'], ['03', '電源供應器', '按整機功耗預留餘量'], ['04', '散熱器', '核對冷排與機箱空間']].map(([n, title, note]) => (
-							<li class="grid grid-cols-[48px_1fr] gap-4 border-b border-line py-5 last:border-b-0 lg:px-8"><span class="font-mono text-[10px] text-accent">{n}</span><div><strong class="display block text-lg tracking-[-0.025em]">{title}</strong><span class="mt-1 block text-xs text-muted">{note}</span></div></li>
-						))}
-					</ol>
-				</div>
-			</section>
-
-			<section class="shell py-12 sm:py-18">
-				<div class="signal-plate grid min-h-[310px] content-between gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_260px]">
-					<div class="self-end"><p class="mb-8 font-mono text-[10px] tracking-[0.16em]">砌機檢查</p><h2 class="display m-0 text-[clamp(3rem,8vw,7rem)] font-black leading-[0.98] tracking-[-0.06em]">規格夾得上，<br />先值得落單。</h2></div>
-					<p class="m-0 self-end border-t border-line pt-4 text-sm leading-6 lg:border-l lg:border-t-0 lg:pl-5">選購前核對 CPU 插槽、記憶體代數、顯示卡尺寸、電源功率和散熱器空間。</p>
-				</div>
-			</section>
-	</BaseLayout>
+				<section class="mt-9"><h2 class="mb-4 text-lg font-600">主機板與散熱</h2><div class="grid gap-4 sm:grid-cols-2">{related.map((product) => <a href={`/products/${productSlug(product)}/`} class="product-link flex min-w-0 overflow-hidden rounded-md border border-line bg-surface"><div class="flex w-28 shrink-0 items-center justify-center bg-photo p-3 sm:w-32"><img src={product.image} alt={product.imageAlt ?? product.name} width="400" height="400" loading="lazy" class="h-28 w-full object-contain mix-blend-multiply" /></div><div class="flex min-w-0 flex-col p-4"><p class="m-0 text-[11px] text-muted">{product.code}</p><h3 class="mb-3 mt-2 text-sm font-500 leading-5">{product.name}</h3><p class="m-0 mt-auto text-base font-600">{product.price}</p></div></a>)}</div></section>
+		</div>
+	</div>
+</BaseLayout>

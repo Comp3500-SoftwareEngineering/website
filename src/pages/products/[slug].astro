@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { categories, products, productSlug } from '../../data/products';
+export function getStaticPaths() {
+	return products.map((product) => ({ params: { slug: productSlug(product) }, props: { product } }));
+}
+const { product } = Astro.props;
+const category = categories.find((item) => item.id === product.category);
+---
+<BaseLayout title={`${product.name} | Comp3500-SoftwareEngineering`}>
+	<div class="shell py-6 sm:py-10">
+		<a href={`/products/#${product.category}`} class="inline-flex min-h-11 items-center text-sm text-muted">← 返回{category?.name ?? '全部零件'}</a>
+		<div class="mt-4 grid gap-6 md:grid-cols-2 md:gap-10">
+				<div class="flex min-h-[280px] items-center justify-center rounded-md bg-photo p-6 sm:min-h-[400px]">
+					{product.image ? <img src={product.image} alt={product.imageAlt ?? product.name} width="800" height="800" class="max-h-[360px] w-full object-contain mix-blend-multiply" fetchpriority="high" /> : <span class="text-sm text-photoInk">暫無商品圖片</span>}
+			</div>
+			<div><p class="text-sm text-muted">{product.code}</p><h1 class="text-2xl font-700">{product.name}</h1><p class="text-sm leading-6 text-muted">{product.spec}</p><p class="mt-6 text-xl font-700">{product.price}</p></div>
+		</div>
+	</div>
+</BaseLayout>
