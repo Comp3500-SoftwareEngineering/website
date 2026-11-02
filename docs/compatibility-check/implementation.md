@@ -10,16 +10,19 @@ Implementation realises the design. The catalogue pages stay as they are. The ne
 | Compatibility rules | `src/lib/compatibility-rules.ts`. It holds the socket, power, memory, storage, and case comparisons, every warning string, and the 400 W headroom. |
 | Check function | `src/lib/check-build.ts`. Its input is the selected parts and its output is a pass or a conflict. It reads part data, then calls the rules for each submitted part. |
 | Check build page | `src/pages/check.astro`. The customer submits four required parts and up to four optional ones, across the eight catalogue categories. The page calls the check function and displays the returned pass or conflict. |
+| Part advice | `src/lib/part-advice.ts`. It holds the three named sets, the reason for each part, and the total read from catalogue prices. The page shows them above the form. |
 
 ## 2. How a submission runs
 
 1. The customer opens the Check build page and chooses four parts from the catalogue.
-2. The customer may also choose a memory kit, a drive, a case, and a cooler, or leave any of them unset.
-3. The page sends the selected identities to the check function.
-4. The check function loads the facts it needs from the part data.
-5. The check function applies every applicable rule: socket and power always, and memory, storage, and case when their part is present.
-6. The function returns a pass, or a conflict with the warnings that failed.
-7. The page shows "這組零件通過相容性檢查。" or the warning text for each failed rule.
+2. The page opens with the first suggested set already applied, so no group starts empty.
+3. The customer may apply another set, or replace any single part. A set fills all eight groups and shows why each part was chosen.
+4. The customer may also choose a memory kit, a drive, a case, and a cooler, or leave any of them unset.
+5. The page sends the selected identities to the check function.
+6. The check function loads the facts it needs from the part data.
+7. The check function applies every applicable rule: socket and power always, and memory, storage, and case when their part is present.
+8. The function returns a pass, or a conflict with the warnings that failed.
+9. The page shows "這組零件通過相容性檢查。" or the warning text for each failed rule.
 
 The page does not compare sockets and does not add wattages. Those steps stay in the rules, behind the check function.
 
@@ -27,6 +30,9 @@ The page does not compare sockets and does not add wattages. Those steps stay in
 
 | Requirement | Where it is realised |
 | --- | --- |
+| Suggest a workable set instead of asking the customer to guess | Part advice, three named sets above the form, each applied in one action. |
+| Show why each suggested part was chosen | A reason under each select, taken from the advice data. |
+| Keep a suggestion from breaking a rule | Advice tests assert that every set passes, matches sockets, and never pairs the Radeon RX 7800 XT with a 750 W supply. |
 | Warn when the CPU and motherboard sockets differ | Socket rule, called by the check function, shown by the page. |
 | Warn when the PSU cannot cover CPU plus GPU with headroom | Power rule, using CPU watts + GPU watts + 400 W. |
 | Warn when the memory generation differs | Memory rule, comparing the kit with the motherboard. |
@@ -52,7 +58,11 @@ The memory, storage, and case rules cannot be made to fail through the page, bec
 
 ## 5. Tests
 
-`tests/compatibility.test.ts` runs with `bun test`. It covers the submissions in section 4, the boundary where the PSU equals the required power, the 400 W headroom, each of the three new comparisons with both a passing and a failing pair, the note that stands in for the cooler rule, that every one of the 32 catalogue parts appears in one of the eight groups, and that a check leaves the catalogue unchanged. All 15 tests pass.
+`tests/compatibility.test.ts` runs with `bun test`. It covers the submissions in section 4, the boundary where the PSU equals the required power, the 400 W headroom, each of the three new comparisons with both a passing and a failing pair, the note that stands in for the cooler rule, that every one of the 32 catalogue parts appears in one of the eight groups, and that a check leaves the catalogue unchanged.
+
+It also covers the three suggested sets: each one names a part of the right kind in all eight groups, passes every rule, totals the catalogue prices to HK$ 14,592, HK$ 8,892, and HK$ 11,692, keeps the processor and the board on the same socket, and never pairs the Radeon RX 7800 XT with a 750 W supply.
+
+All 21 tests pass.
 
 ## 6. Increment boundary
 

@@ -12,6 +12,8 @@ import {
 	SOCKET_RULE,
 	STORAGE_RULE,
 } from '../lib/compatibility-rules';
+import { FIELD_ORDER, PRESETS, formatTotal, presetTotal, resolvePreset } from '../lib/part-advice';
+import type { BuildField } from '../lib/part-advice';
 
 const picked = (kind: ProductKind) => products.filter((product) => product.kind === kind);
 
@@ -39,8 +41,28 @@ const detail = (product: (typeof products)[number]) => {
 	return product.code;
 };
 
-const reference = ['Ryzen 7 7800X3D', 'B650 Steel WiFi', 'GeForce RTX 4070 SUPER', 'RM850e'];
-const referenceIndex = reference.map((name) => products.findIndex((product) => product.name === name));
+const presets = PRESETS.map((preset) => ({
+	id: preset.id,
+	label: preset.label,
+	note: preset.note,
+	total: formatTotal(presetTotal(preset, products)),
+	resolved: resolvePreset(preset, products),
+}));
+
+const defaultPreset = presets[0];
+const defaultParts = defaultPreset.resolved;
+
+const presetData = JSON.stringify(
+	Object.fromEntries(
+		presets.map((preset) => [
+			preset.id,
+			{
+				label: preset.label,
+				parts: Object.fromEntries(FIELD_ORDER.map((field) => [field, { index: preset.resolved[field].index, reason: preset.resolved[field].reason }])),
+			},
+		]),
+	),
+);
 
 const rules = [
 	{ number: '01', title: '插槽', lead: 'CPU 插槽與主機板插槽必須相同。', form: SOCKET_RULE, warning: MESSAGES.socket },
@@ -62,7 +84,33 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 				<p class="label mb-4">相容性檢查 / 全部 {products.length} 件零件</p>
 				<h1 class="display m-0 text-[clamp(3.8rem,10vw,8.5rem)] font-black leading-[1] tracking-[-0.06em]">砌機<br />檢查<span class="text-accent">。</span></h1>
 			</div>
-			<p class="m-0 border-t-2 border-ink pt-4 text-sm leading-6 text-muted sm:border-l-2 sm:border-t-0 sm:pl-6">必選四件零件，其餘四件可選。核對插槽、功耗、記憶體代數、儲存介面與機箱尺寸；未選的零件不會產生警告。</p>
+			<p class="m-0 border-t-2 border-ink pt-4 text-sm leading-6 text-muted sm:border-l-2 sm:border-t-0 sm:pl-6">先揀一套建議配置，八件零件即時填好；再逐件更改或直接檢查。</p>
+		</div>
+	</section>
+
+	<section class="shell border-b border-line py-12 sm:py-16">
+		<div class="mb-8 flex items-end justify-between gap-4 border-b-2 border-ink pb-4">
+			<div>
+				<p class="label mb-2">建議配置 / START HERE</p>
+				<h2 class="display m-0 text-4xl font-black tracking-[-0.055em] sm:text-6xl">不必逐件猜</h2>
+			</div>
+			<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">三個建議 · 全部通過現有規則</span>
+		</div>
+
+		<div class="grid border-l border-t border-line sm:grid-cols-3" role="group" aria-label="建議配置">
+			{presets.map((preset) => (
+				<button type="button" data-preset={preset.id} class="border-r border-b border-line bg-paper p-4 text-left sm:p-5">
+					<span class="label mb-3 block">{preset.label}</span>
+					<span class="display block text-2xl font-bold tracking-[-0.03em]">{preset.total}</span>
+					<span class="mb-0 mt-2 block text-xs leading-6 text-muted">{preset.note}</span>
+					<span class="mt-3 block font-mono text-[10px] tracking-[0.13em] text-accent" data-preset-state={preset.id}>套用 →</span>
+				</button>
+			))}
+		</div>
+
+		<div class="mt-4 flex flex-col gap-3 border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+			<p class="m-0 max-w-[54ch] text-xs leading-6 text-muted">建議只填入零件，不改變任何規則。每件零件下方會列出選它的原因；改動任何一件後，其餘零件保持不變。</p>
+			<button type="button" id="preset-clear" class="border border-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.14em]">自行選擇 →</button>
 		</div>
 	</section>
 
@@ -84,10 +132,11 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 						<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
 						<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink" required>
 							{group.options.map((product) => (
-								<option value={String(products.indexOf(product))} selected={products.indexOf(product) === referenceIndex[index]}>{product.name} — {detail(product)}</option>
+								<option value={String(products.indexOf(product))} selected={products.indexOf(product) === defaultParts[group.id as BuildField].index}>{product.name} — {detail(product)}</option>
 							))}
 						</select>
 						<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
+						<p class="mb-0 mt-2 hidden border-l-2 border-accent pl-2 text-xs leading-6 text-muted" data-hint={group.id}></p>
 					</div>
 				))}
 			</div>
@@ -101,16 +150,17 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 						<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink">
 							<option value="">不選</option>
 							{group.options.map((product) => (
-								<option value={String(products.indexOf(product))}>{product.name} — {detail(product)}</option>
+								<option value={String(products.indexOf(product))} selected={products.indexOf(product) === defaultParts[group.id as BuildField].index}>{product.name} — {detail(product)}</option>
 							))}
 						</select>
 						<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
+						<p class="mb-0 mt-2 hidden border-l-2 border-accent pl-2 text-xs leading-6 text-muted" data-hint={group.id}></p>
 					</div>
 				))}
 			</div>
 
 			<div class="flex flex-col gap-3 border border-t-0 border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-				<p class="m-0 max-w-[54ch] text-xs leading-6 text-muted">預設為首頁的 AM5 參考配置。檢查只讀取零件資料，不會改動目錄、價格或庫存。</p>
+				<p class="m-0 max-w-[54ch] text-xs leading-6 text-muted">檢查只讀取零件資料，不會改動目錄、價格或庫存。</p>
 				<button id="check-submit" type="submit" class="bg-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.14em] text-paper">檢查配置 →</button>
 			</div>
 		</form>
@@ -132,15 +182,99 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 	</section>
 </BaseLayout>
 
+<script type="application/json" id="preset-data" set:html={presetData}></script>
+
 <script>
 	import { products } from '../data/products';
 	import { checkBuild } from '../lib/check-build';
 	import type { CheckResult } from '../lib/check-build';
 	import { MESSAGES } from '../lib/compatibility-rules';
+	import { FIELD_ORDER } from '../lib/part-advice';
+	import type { BuildField } from '../lib/part-advice';
 
 	const form = document.getElementById('check-build');
 	const result = document.getElementById('check-result');
 	const button = document.getElementById('check-submit');
+	const clearButton = document.getElementById('preset-clear');
+	const dataElement = document.getElementById('preset-data');
+
+	interface PresetPayload {
+		label: string;
+		parts: Record<BuildField, { index: number; reason: string }>;
+	}
+
+	const presetPayload: Record<string, PresetPayload> = dataElement?.textContent ? JSON.parse(dataElement.textContent) : {};
+	const presetButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-preset]'));
+
+	const selectOf = (field: BuildField) => {
+		const element = document.getElementById(field);
+		return element instanceof HTMLSelectElement ? element : null;
+	};
+
+	const hintOf = (field: BuildField) => document.querySelector<HTMLElement>(`[data-hint="${field}"]`);
+
+	function showHint(field: BuildField, text: string) {
+		const hint = hintOf(field);
+		if (!hint) return;
+		hint.textContent = text;
+		hint.classList.toggle('hidden', text === '');
+	}
+
+	function setActivePreset(id: string | null) {
+		for (const presetButton of presetButtons) {
+			const active = presetButton.dataset.preset === id;
+			presetButton.classList.toggle('bg-surface', active);
+			presetButton.classList.toggle('bg-paper', !active);
+			presetButton.setAttribute('aria-pressed', String(active));
+
+			const state = presetButton.querySelector<HTMLElement>('[data-preset-state]');
+			if (state) state.textContent = active ? '已套用 ✓' : '套用 →';
+		}
+	}
+
+	function applyPreset(id: string) {
+		const preset = presetPayload[id];
+		if (!preset) return;
+
+		for (const field of FIELD_ORDER) {
+			const part = preset.parts[field];
+			if (!part) continue;
+			const select = selectOf(field);
+			if (select) select.value = String(part.index);
+			showHint(field, part.reason);
+		}
+
+		setActivePreset(id);
+	}
+
+	function clearPreset() {
+		for (const field of FIELD_ORDER) {
+			const select = selectOf(field);
+			if (select && select.querySelector('option[value=""]')) select.value = '';
+			showHint(field, '');
+		}
+		setActivePreset(null);
+	}
+
+	for (const presetButton of presetButtons) {
+		presetButton.addEventListener('click', () => {
+			const id = presetButton.dataset.preset;
+			if (id) applyPreset(id);
+		});
+	}
+
+	clearButton?.addEventListener('click', clearPreset);
+
+	for (const field of FIELD_ORDER) {
+		const select = selectOf(field);
+		select?.addEventListener('change', () => {
+			const hint = hintOf(field);
+			if (hint && !hint.classList.contains('hidden')) {
+				showHint(field, '已改動此零件；其餘零件保持不變。');
+			}
+			setActivePreset(null);
+		});
+	}
 
 	const watts = (value: number) => `${value} W`;
 
@@ -169,7 +303,7 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 					.join('')}</ul>`
 			: '';
 
-		const pairs = [
+		const pairs: Array<[string, string]> = [
 			['CPU 插槽', check.cpuSocket],
 			['主機板插槽', check.boardSocket],
 			['CPU 瓦數', watts(check.cpuWatts)],
@@ -250,4 +384,8 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 	if (button instanceof HTMLButtonElement) {
 		button.removeAttribute('disabled');
 	}
+
+	// The page opens on the first suggested set, so no group starts empty.
+	const firstPreset = presetButtons[0]?.dataset.preset;
+	if (firstPreset) applyPreset(firstPreset);
 </script>

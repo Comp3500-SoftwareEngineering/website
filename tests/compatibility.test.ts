@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { products } from '../src/data/products';
 import type { Product } from '../src/data/products';
 import { checkBuild } from '../src/lib/check-build';
+import { FIELD_ORDER, PRESETS, formatTotal, presetTotal, resolvePreset } from '../src/lib/part-advice';
 import {
 	CHASSIS_RULE,
 	COOLER_NOTE,
@@ -161,5 +162,75 @@ describe('check build', () => {
 		expect(STORAGE_RULE).toContain('M.2');
 		expect(CHASSIS_RULE).toContain('尺寸');
 		expect(MESSAGES.memory).toContain('記憶體');
+	});
+});
+
+describe('part advice', () => {
+	test('offers three named sets with different names', () => {
+		expect(PRESETS.length).toBe(3);
+		expect(new Set(PRESETS.map((preset) => preset.id)).size).toBe(3);
+		expect(new Set(PRESETS.map((preset) => preset.label)).size).toBe(3);
+	});
+
+	test('names a part of the right kind for all eight groups', () => {
+		for (const preset of PRESETS) {
+			const resolved = resolvePreset(preset, products);
+
+			for (const field of FIELD_ORDER) {
+				const product = products[resolved[field].index];
+				expect(product.name).toBe(preset.parts[field].name);
+				expect(product.kind).toBe(field);
+				expect(resolved[field].reason.length).toBeGreaterThan(0);
+			}
+		}
+	});
+
+	test('gives a set that passes every rule', () => {
+		for (const preset of PRESETS) {
+			const resolved = resolvePreset(preset, products);
+			const result = checkBuild({
+				cpu: products[resolved.cpu.index],
+				board: products[resolved.board.index],
+				gpu: products[resolved.gpu.index],
+				psu: products[resolved.psu.index],
+				ram: products[resolved.ram.index],
+				storage: products[resolved.storage.index],
+				chassis: products[resolved.case.index],
+				cooler: products[resolved.cooler.index],
+			});
+
+			expect(result.status).toBe('pass');
+			expect(result.warnings).toEqual([]);
+		}
+	});
+
+	test('totals the eight catalogue prices', () => {
+		const totals = PRESETS.map((preset) => presetTotal(preset, products));
+
+		expect(totals).toEqual([14592, 8892, 11692]);
+		expect(formatTotal(totals[0])).toBe('HK$ 14,592');
+	});
+
+	test('keeps the AM5 processor away from the LGA1700 board in every set', () => {
+		for (const preset of PRESETS) {
+			const resolved = resolvePreset(preset, products);
+			const cpu = products[resolved.cpu.index];
+			const board = products[resolved.board.index];
+
+			expect(cpu.socket).toBe(board.socket);
+		}
+	});
+
+	test('does not offer a Radeon RX 7800 XT behind a 750 W supply', () => {
+		for (const preset of PRESETS) {
+			const resolved = resolvePreset(preset, products);
+			const gpu = products[resolved.gpu.index];
+			const psu = products[resolved.psu.index];
+			const cpu = products[resolved.cpu.index];
+
+			if (gpu.name === 'Radeon RX 7800 XT') {
+				expect(psu.wattage).toBeGreaterThanOrEqual((cpu.wattage ?? 0) + (gpu.wattage ?? 0) + HEADROOM_WATTS);
+			}
+		}
 	});
 });
