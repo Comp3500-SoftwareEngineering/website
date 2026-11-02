@@ -1,43 +1,43 @@
-# Astro Starter Kit: Minimal
+# COMP3500 PC storefront
+
+A Traditional Chinese PC-parts catalogue built with Astro, TypeScript, and UnoCSS.
+The build checker offers three suggested configurations, marks suitable parts, and checks compatibility across eight part groups.
+
+## Run locally
+
+Use Node.js 22.23.4 or later and Bun.
 
 ```sh
-bun create astro@latest -- --template minimal
+bun install
+bun astro dev --background
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Open the local URL printed by Astro. Manage the background server with:
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+```sh
+bun astro dev status
+bun astro dev logs
+bun astro dev stop
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+## Validate changes
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+```sh
+bun test
+bun run check
+bun run build
+```
 
-Any static assets, like images, can be placed in the `public/` directory.
+The tests cover compatibility rules, suggested configurations, prices, and suitable-part marks.
+Astro checks the TypeScript and components, then builds the static site into `dist/`.
 
-## 🧞 Commands
+## Project files
 
-All commands are run from the root of the project, from a terminal:
+- `src/pages/`: home page, product catalogue, and build checker.
+- `src/components/` and `src/layouts/`: shared page markup.
+- `src/data/products.ts`: catalogue specifications and prices.
+- `src/lib/`: compatibility rules, build checks, presets, and suitable-part marks.
+- `src/styles/global.css` and `tokens.css`: shared styles and theme values.
+- `tests/compatibility.test.ts`: automated tests.
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `bun install`             | Installs dependencies                            |
-| `bun dev`             | Starts local dev server at `localhost:4321`      |
-| `bun build`           | Build your production site to `./dist/`          |
-| `bun preview`         | Preview your build locally, before deploying     |
-| `bun astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `bun astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+See [the compatibility-check documentation](docs/compatibility-check/README.md) for the feature specification, design, and current limits.
