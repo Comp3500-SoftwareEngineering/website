@@ -1,89 +1,29 @@
 # Design: Check build
 
-The specification says what Check build must do. This design says how that behaviour is divided. The catalogue remains the source of part facts. The new work is a check in front of that catalogue.
-
-## 1. System context
-
-The customer is outside the system. The customer submits the parts and reads a pass or a conflict. The existing catalogue is inside the system and already holds every fact the rules compare, so this increment does not add a second list of parts.
+## Structure
 
 ```mermaid
 flowchart LR
-  customer((Customer))
-  subgraph storefront [PC storefront]
-    page[Check build page]
-    check[Check function]
-    rules[Compatibility rules]
-    parts[Part data]
-  end
-  customer --> page
-  page --> check
-  check --> rules
-  check --> parts
+  customer((Customer)) --> page[Check build page]
+  page --> check[Check function]
+  check --> rules[Compatibility rules]
+  check --> parts[Catalogue]
+  page --> advice[Suggested builds]
+  page --> suitable[Suitable-part marks]
+  suitable --> rules
 ```
 
-## 2. Architecture
+## Components and interfaces
 
-The increment has four parts. Each one has a single job.
+| Component | Input | Output or responsibility |
+| --- | --- | --- |
+| Catalogue | Part identity | Product kind, specifications, and price |
+| Compatibility rules | Facts needed by one rule | Pass or fail; shared warning text and headroom |
+| Check function | Four required parts and optional parts | Pass or conflict, all warnings, compared values, and cooler note |
+| Suggested builds | Preset and catalogue | Parts, selection reasons, and total price |
+| Suitable-part marks | Candidate part and current selection | Whether the candidate can be marked suitable |
+| Check build page | Customer selections | Form, presets, reasons, suitable marks, and result |
 
-| Part | Job |
-| --- | --- |
-| Part data | Store the catalogue the site already sells, including kind, socket, wattage, memory generation, drive interface, form factor, and cooler class. |
-| Compatibility rules | Decide each warning. Hold the 400 W headroom and every warning string. |
-| Check function | Take the selected parts, read their facts, apply each applicable rule, and return a pass or a conflict. |
-| Check build page | Let the customer submit the parts, call the check function, and show the result. |
+The check function and suitable-part marks use the same compatibility conditions and shared headroom value. The page handles form events and display. Catalogue reads do not change product data.
 
-The page depends on the check function. The check function depends on the part data and the rules. The rules do not depend on the page. The part data does not depend on the rules. A change to the warning text or the 400 W headroom stays in the rules. A change to a product price or a product name stays in the part data. A change to the layout stays on the page.
-
-## 3. Principal objects
-
-| Object | Responsibility |
-| --- | --- |
-| Customer | Choose the four required parts and any of the four optional parts, then read the result. |
-| Part | One catalogue item. A CPU or a motherboard carries a socket. A CPU, a GPU, or a PSU carries a wattage. A memory kit and a motherboard carry a memory generation. A drive carries an interface. A motherboard and a case carry a size. A cooler carries its class. |
-| Socket rule | Compare two sockets. Fail when they differ. |
-| Power rule | Fail when PSU wattage is below CPU wattage + GPU wattage + 400 W. |
-| Memory rule | Compare the memory generation with the motherboard generation. Fail when they differ. |
-| Storage rule | Fail when the drive interface is not M.2. |
-| Case rule | Compare the case size with the motherboard size. Fail when they differ. |
-| Check result | A pass, or a conflict that lists every failed warning, plus a note about the cooler when one is submitted. |
-
-A rule is applicable only when the parts it needs were submitted. The four required parts always make the socket rule and the power rule applicable. The memory, storage, and case rules apply only when their optional part is present.
-
-## 4. Object interfaces
-
-These interfaces are the contracts between the parts. They are not program code.
-
-**Part data**
-
-- In: a request for one catalogue part by its identity.
-- Out: the part kind, and the facts that part carries: socket, wattage, memory generation, drive interface, form factor, or cooler class.
-
-**Compatibility rules**
-
-- In: the facts each rule compares.
-- Out: a warning or no warning, per rule.
-- The 400 W headroom and every warning string are read from here.
-
-**Check function**
-
-- In: one CPU, one motherboard, one GPU, and one PSU; optionally one memory kit, one drive, one case, and one cooler.
-- Out: a pass, or a conflict with every failed warning. The result also carries the values it compared, for display.
-- The function reads part data and calls the rules. It does not format the page.
-
-**Check build page**
-
-- In: the customer's choices for the eight groups.
-- Out: the pass message, or the conflict messages, shown to the customer.
-- The page calls the check function once per submission.
-
-## 5. Rule design
-
-The [functional requirements](specification.md#6-functional-requirements) define each comparison and warning. The storage rule recognises an M.2 interface by its prefix, so catalogue values such as M.2 2280 satisfy it.
-
-The rules are independent. Any subset may fail. The check result is a pass only when every applicable rule passes. Otherwise it is a conflict, and every failed warning is included.
-
-The cooler adds a note about the missing clearance data rather than a compatibility rule.
-
-## 6. What this design leaves alone
-
-The product list, the category list, the home page, and the catalogue page stay in place. Check build is an added page and an added check. It reads the same part data the catalogue already shows.
+The [specification](specification.md#compatibility-rules) defines the comparisons. The [sequence diagram](sequence-diagram.md) shows a submission.
