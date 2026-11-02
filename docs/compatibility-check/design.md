@@ -78,19 +78,11 @@ These interfaces are the contracts between the parts. They are not program code.
 
 ## 5. Rule design
 
-Socket rule: the warning is raised only when the two socket names differ. AM5 matches AM5. LGA1700 matches LGA1700.
-
-Power rule: required power = CPU wattage + GPU wattage + 400 W. The warning is raised when the PSU rated wattage is lower than that sum. An equal wattage is a pass for this rule.
-
-Memory rule: the warning is raised only when the memory generation differs from the motherboard generation. DDR5 matches DDR5.
-
-Storage rule: the warning is raised only when the drive interface does not begin with M.2.
-
-Case rule: the warning is raised only when the case size differs from the motherboard size. ATX matches ATX.
+The [functional requirements](specification.md#6-functional-requirements) define each comparison and warning. The storage rule recognises an M.2 interface by its prefix, so catalogue values such as M.2 2280 satisfy it.
 
 The rules are independent. Any subset may fail. The check result is a pass only when every applicable rule passes. Otherwise it is a conflict, and every failed warning is included.
 
-The cooler has no rule. Its record holds a class, such as 240 mm or dual tower, but no figure for the space it needs, so the check reports that limit instead of inventing a clearance test.
+The cooler adds a note about the missing clearance data rather than a compatibility rule.
 
 ## 6. What this design leaves alone
 

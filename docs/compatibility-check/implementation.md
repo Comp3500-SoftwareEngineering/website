@@ -39,38 +39,22 @@ The page does not compare sockets and does not add wattages. Those steps stay in
 | Mark a part that fits the parts already chosen | Suitable mark, `(合適)` on the option, recomputed after every change. |
 | Claim nothing while a rule is still undecidable | An option stays unmarked until the part the rule needs is selected. |
 | Keep a suggestion from breaking a rule | Advice tests assert that every set passes, matches sockets, and never pairs the Radeon RX 7800 XT with a 750 W supply. |
-| Warn when the CPU and motherboard sockets differ | Socket rule, called by the check function, shown by the page. |
-| Warn when the PSU cannot cover CPU plus GPU with headroom | Power rule, using CPU watts + GPU watts + 400 W. |
-| Warn when the memory generation differs | Memory rule, comparing the kit with the motherboard. |
-| Warn when the drive is not M.2 | Storage rule, reading the drive interface. |
-| Warn when the case and board sizes differ | Case rule, comparing the two sizes. |
-| Raise no warning for an unset optional part | The check calls a rule only when its part is present. |
-| Claim no rule for the cooler | The cooler adds a note, not a warning. |
+| Apply the [specified compatibility checks](specification.md#6-functional-requirements) | Compatibility rules, called by the check function for each submitted part. The cooler adds a note. |
 | Show a pass or a conflict | Check function returns one of those two results. The page renders it. |
 | Keep part data, rules, and the page separate | Three separate units. The page calls the function. The function calls the rules and reads the part data. |
 | Leave the catalogue in place | No catalogue record is created, deleted, or rewritten by a check. |
 
 ## 4. Observed results on the current catalogue
 
-| Submission | Result the check function returns |
-| --- | --- |
-| Ryzen 7 7800X3D, B650 Steel WiFi, GeForce RTX 4070 SUPER, RM850e | Pass. AM5 matches AM5. 120 + 220 + 400 = 740, and the PSU is 850 W. |
-| Ryzen 7 7800X3D, Z790 AORUS ELITE AX, GeForce RTX 4060 Ti, RM850e | Conflict: socket warning only. AM5 differs from LGA1700. 120 + 160 + 400 = 680, and the PSU is 850 W. |
-| Core i7-14700K, MAG B760 TOMAHAWK WIFI, Radeon RX 7800 XT, MAG A750GL PCIE5 | Conflict: power warning only. LGA1700 matches LGA1700. 125 + 263 + 400 = 788, and the PSU is 750 W. |
-| Ryzen 7 7800X3D, MAG B760 TOMAHAWK WIFI, Radeon RX 7800 XT, MAG A750GL PCIE5 | Conflict: both warnings. AM5 differs from LGA1700. 120 + 263 + 400 = 783, and the PSU is 750 W. |
-| The first row plus Flare X5 32 GB, 990 PRO 2 TB, North Mid-Tower, Liquid Freezer III 240 | Pass. DDR5 matches DDR5, M.2 2280 is M.2, ATX matches ATX. The cooler adds one note and no warning. |
-
-The memory, storage, and case rules cannot be made to fail through the page, because every current part satisfies them. Section 9 of the specification records that limit, and the tests call each rule directly.
+The tests cover the [worked examples and catalogue limits](specification.md#9-requirements-validation). They test failing memory, storage, and case comparisons directly because the current catalogue has no conflicting pair for those rules.
 
 ## 5. Tests
 
-`tests/compatibility.test.ts` runs with `bun test`. It covers the submissions in section 4, the boundary where the PSU equals the required power, the 400 W headroom, each of the three new comparisons with both a passing and a failing pair, the note that stands in for the cooler rule, that every one of the 32 catalogue parts appears in one of the eight groups, and that a check leaves the catalogue unchanged.
+Run `bun test` to check `tests/compatibility.test.ts` and see the current results. Coverage includes:
 
-It also covers the three sets: the band order, each one naming a part of the right kind in all eight groups, passing every rule, totalling the catalogue prices to HK$ 14,592, HK$ 12,792, and HK$ 8,892, keeping the processor and the board on the same socket, and never pairing the Radeon RX 7800 XT with a 750 W supply.
-
-The suitable mark is tested against the worked examples: the two B650 boards marked for an AM5 processor and the two LGA1700 boards marked for an Intel one, the 750 W supply left unmarked behind Ryzen 7 7800X3D and Radeon RX 7800 XT but marked behind Ryzen 5 7600, every M.2 drive marked, no cooler marked, and memory and case left unmarked until a board is chosen. One test applies the mark to every part of every set and expects each one marked except the cooler.
-
-All 31 tests pass.
+- Compatibility: worked examples, equal PSU capacity, headroom, optional-part rules, cooler notes, catalogue coverage, and unchanged catalogue data.
+- Suggested builds: performance order, part kinds, compatible combinations, and totals calculated from catalogue prices.
+- Suitable-part marks: matching and conflicting choices, incomplete selections, and every part in each suggested build except the cooler.
 
 ## 6. Increment boundary
 

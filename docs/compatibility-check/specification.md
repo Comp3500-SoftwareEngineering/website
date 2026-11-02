@@ -42,7 +42,7 @@ Conflict: at least one applicable rule fails. The result names each failed rule.
 
 5.3 A customer shall be warned when the PSU cannot cover the CPU plus the GPU with headroom.
 
-5.4 A customer shall see a pass when both checks hold, and a conflict when either check fails.
+5.4 A customer shall see a pass when every applicable check holds, and a conflict when any applicable check fails.
 
 5.5 A customer should be able to add one memory kit, one drive, one case, and one cooler to the check. These four are optional.
 
@@ -66,9 +66,9 @@ Conflict: at least one applicable rule fails. The result names each failed rule.
 
 6.8 The system shall show no power warning when the PSU rated wattage is greater than or equal to the required power.
 
-6.9 The system shall return a pass, "這組零件通過相容性檢查。", when 6.4 and 6.8 both hold.
+6.9 The system shall return a pass, "這組零件通過相容性檢查。", when every applicable rule holds, including the optional-part rules in 6.13–6.15.
 
-6.10 The system shall return a conflict when 6.3 or 6.7 holds. If both hold, the conflict shall contain both warnings.
+6.10 The system shall return a conflict when any applicable rule fails. The conflict shall contain every failed warning.
 
 6.11 The system shall leave every catalogue record unchanged after a check.
 
@@ -124,6 +124,7 @@ These cases use parts already in the catalogue. Required power is CPU watts + GP
 | Socket conflict | Ryzen 7 7800X3D (AM5, 120 W), Z790 AORUS ELITE AX (LGA1700), GeForce RTX 4060 Ti (160 W), RM850e (850 W) | Sockets differ. Required power is 680 W, and 850 W covers it. Conflict with the socket warning only. |
 | Power conflict | Core i7-14700K (LGA1700, 125 W), MAG B760 TOMAHAWK WIFI (LGA1700), Radeon RX 7800 XT (263 W), MAG A750GL PCIE5 (750 W) | Sockets match. Required power is 788 W, and 750 W is short. Conflict with the power warning only. |
 | Both | Ryzen 7 7800X3D (AM5, 120 W), MAG B760 TOMAHAWK WIFI (LGA1700), Radeon RX 7800 XT (263 W), MAG A750GL PCIE5 (750 W) | Sockets differ. Required power is 783 W, and 750 W is short. Conflict with both warnings. |
+| Full build | The pass case plus Flare X5 32 GB, 990 PRO 2 TB, North Mid-Tower, and Liquid Freezer III 240 | Pass. DDR5 matches DDR5, M.2 2280 is M.2, and ATX matches ATX. The cooler adds a note. |
 
 The headroom is 400 W because that figure makes the power rule observable on this catalogue. The smallest PSU is 750 W, and the largest CPU-plus-GPU load is 388 W, so a small percentage margin would never warn. The 400 W reserve is therefore the specified headroom for this increment.
 

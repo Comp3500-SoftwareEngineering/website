@@ -23,10 +23,4 @@ flowchart LR
 | Response | A pass when every applicable rule holds. Otherwise a conflict that states each failed warning. |
 | Comments | The four required parts decide the socket and power rules. An optional part that is not submitted raises no warning. The cooler has no rule. Graphics-card length, cooler clearance, and BIOS support are outside this use case. |
 
-## Short description
-
-Check build is the task a customer performs after choosing a processor, a motherboard, a graphics card, and a power supply, and sometimes a memory kit, a drive, a case, and a cooler as well. The customer wants to know whether that set can be used together. The storefront answers with a pass or a conflict.
-
-A socket conflict means the CPU and the motherboard do not use the same socket. A power conflict means the PSU rated wattage is below the CPU wattage, the GPU wattage, and the 400 W headroom. A memory conflict means the kit's generation differs from the board's. A storage conflict means the drive is not M.2. A case conflict means the case size differs from the board size. The customer can receive any combination of these warnings.
-
-Only the four required parts decide the socket and power rules, so the check still answers when the optional four are left unset. The cooler adds a note instead of a warning, because the catalogue records its class but not the space it needs. The catalogue is only the source of the part facts. This use case adds no new part, changes no existing part, and covers all eight catalogue categories.
+See the [functional requirements](specification.md#6-functional-requirements) for the warning conditions and optional-part behaviour.
