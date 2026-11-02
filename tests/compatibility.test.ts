@@ -3,6 +3,8 @@ import { products } from '../src/data/products';
 import type { Product } from '../src/data/products';
 import { checkBuild } from '../src/lib/check-build';
 import { FIELD_ORDER, PRESETS, formatTotal, presetTotal, resolvePreset } from '../src/lib/part-advice';
+import type { BuildField } from '../src/lib/part-advice';
+import { SUITABLE_SUFFIX, isSuitable } from '../src/lib/suitable-parts';
 import {
 	CHASSIS_RULE,
 	COOLER_NOTE,
@@ -166,10 +168,14 @@ describe('check build', () => {
 });
 
 describe('part advice', () => {
-	test('offers three named sets with different names', () => {
+	test('offers three sets with different ids and labels', () => {
 		expect(PRESETS.length).toBe(3);
 		expect(new Set(PRESETS.map((preset) => preset.id)).size).toBe(3);
 		expect(new Set(PRESETS.map((preset) => preset.label)).size).toBe(3);
+	});
+
+	test('classes the sets by performance, high first', () => {
+		expect(PRESETS.map((preset) => preset.label)).toEqual(['高性能', '中性能', '低性能']);
 	});
 
 	test('names a part of the right kind for all eight groups', () => {
@@ -207,7 +213,7 @@ describe('part advice', () => {
 	test('totals the eight catalogue prices', () => {
 		const totals = PRESETS.map((preset) => presetTotal(preset, products));
 
-		expect(totals).toEqual([14592, 8892, 11692]);
+		expect(totals).toEqual([14592, 12792, 8892]);
 		expect(formatTotal(totals[0])).toBe('HK$ 14,592');
 	});
 
@@ -230,6 +236,84 @@ describe('part advice', () => {
 
 			if (gpu.name === 'Radeon RX 7800 XT') {
 				expect(psu.wattage).toBeGreaterThanOrEqual((cpu.wattage ?? 0) + (gpu.wattage ?? 0) + HEADROOM_WATTS);
+			}
+		}
+	});
+});
+
+describe('suitable marks', () => {
+	const ofKind = (kind: Product['kind']) => products.filter((product) => product.kind === kind);
+	const marked = (field: BuildField, selection: Record<string, Product>) =>
+		ofKind(field)
+			.filter((product) => isSuitable(field, product, selection))
+			.map((product) => product.name);
+
+	test('writes the mark as (合適)', () => {
+		expect(SUITABLE_SUFFIX).toBe('(合適)');
+	});
+
+	test('marks only the boards on the selected processor socket', () => {
+		expect(marked('board', { cpu: find('Ryzen 7 7800X3D') })).toEqual([
+			'B650 Steel WiFi',
+			'TUF GAMING B650-PLUS WIFI',
+		]);
+
+		expect(marked('board', { cpu: find('Core i5-14600K') })).toEqual([
+			'MAG B760 TOMAHAWK WIFI',
+			'Z790 AORUS ELITE AX',
+		]);
+	});
+
+	test('marks no board until a processor is chosen', () => {
+		expect(ofKind('board').some((board) => isSuitable('board', board, {}))).toBe(false);
+	});
+
+	test('marks only the supplies that cover the processor and card', () => {
+		const selection = { cpu: find('Ryzen 7 7800X3D'), gpu: find('Radeon RX 7800 XT') };
+
+		expect(marked('psu', selection)).toEqual(['RM850e', 'Straight Power 12', 'FOCUS GX-1000']);
+	});
+
+	test('marks a 750 W supply once the processor is the low-power one', () => {
+		const selection = { cpu: find('Ryzen 5 7600'), gpu: find('Radeon RX 7800 XT') };
+
+		expect(marked('psu', selection)).toContain('MAG A750GL PCIE5');
+	});
+
+	test('marks no graphics card or supply before both become decidable', () => {
+		const cpu = find('Ryzen 7 7800X3D');
+
+		expect(ofKind('gpu').some((gpu) => isSuitable('gpu', gpu, { cpu }))).toBe(false);
+		expect(ofKind('psu').some((psu) => isSuitable('psu', psu, { cpu }))).toBe(false);
+	});
+
+	test('marks every M.2 drive and no cooler', () => {
+		for (const drive of ofKind('storage')) expect(isSuitable('storage', drive, {})).toBe(true);
+		for (const cooler of ofKind('cooler')) expect(isSuitable('cooler', cooler, {})).toBe(false);
+	});
+
+	test('marks memory and a case only once a board is chosen', () => {
+		const ram = find('Flare X5 32 GB');
+		const chassis = find('4000D Airflow');
+
+		expect(isSuitable('ram', ram, {})).toBe(false);
+		expect(isSuitable('case', chassis, {})).toBe(false);
+
+		const board = find('B650 Steel WiFi');
+		expect(isSuitable('ram', ram, { board })).toBe(true);
+		expect(isSuitable('case', chassis, { board })).toBe(true);
+	});
+
+	test('leaves the parts of every suggested set marked, except the cooler', () => {
+		for (const preset of PRESETS) {
+			const resolved = resolvePreset(preset, products);
+			const selection = Object.fromEntries(
+				FIELD_ORDER.map((field) => [field, products[resolved[field].index]]),
+			) as Record<string, Product>;
+
+			for (const field of FIELD_ORDER) {
+				if (field === 'cooler') continue;
+				expect(isSuitable(field, selection[field], selection)).toBe(true);
 			}
 		}
 	});

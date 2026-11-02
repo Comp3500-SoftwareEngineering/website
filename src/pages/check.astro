@@ -14,6 +14,8 @@ import {
 } from '../lib/compatibility-rules';
 import { FIELD_ORDER, PRESETS, formatTotal, presetTotal, resolvePreset } from '../lib/part-advice';
 import type { BuildField } from '../lib/part-advice';
+import { SUITABLE_SUFFIX, isSuitable } from '../lib/suitable-parts';
+import type { BuildSelection } from '../lib/suitable-parts';
 
 const picked = (kind: ProductKind) => products.filter((product) => product.kind === kind);
 
@@ -52,6 +54,14 @@ const presets = PRESETS.map((preset) => ({
 const defaultPreset = presets[0];
 const defaultParts = defaultPreset.resolved;
 
+const defaultSelection = Object.fromEntries(
+	FIELD_ORDER.map((field) => [field, products[defaultParts[field].index]]),
+) as BuildSelection;
+
+/** The option label, with `(合適)` when the part fits the parts already chosen. */
+const optionLabel = (field: BuildField, product: (typeof products)[number], selection: BuildSelection) =>
+	`${product.name}${isSuitable(field, product, selection) ? SUITABLE_SUFFIX : ''} — ${detail(product)}`;
+
 const presetData = JSON.stringify(
 	Object.fromEntries(
 		presets.map((preset) => [
@@ -84,7 +94,7 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 				<p class="label mb-4">相容性檢查 / 全部 {products.length} 件零件</p>
 				<h1 class="display m-0 text-[clamp(3.8rem,10vw,8.5rem)] font-black leading-[1] tracking-[-0.06em]">砌機<br />檢查<span class="text-accent">。</span></h1>
 			</div>
-			<p class="m-0 border-t-2 border-ink pt-4 text-sm leading-6 text-muted sm:border-l-2 sm:border-t-0 sm:pl-6">先揀一套建議配置，八件零件即時填好；再逐件更改或直接檢查。</p>
+			<p class="m-0 border-t-2 border-ink pt-4 text-sm leading-6 text-muted sm:border-l-2 sm:border-t-0 sm:pl-6">先揀高性能、中性能或低性能，八件零件即時填好；每個選項會標示是否合適，再逐件更改或直接檢查。</p>
 		</div>
 	</section>
 
@@ -94,7 +104,7 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 				<p class="label mb-2">建議配置 / START HERE</p>
 				<h2 class="display m-0 text-4xl font-black tracking-[-0.055em] sm:text-6xl">不必逐件猜</h2>
 			</div>
-			<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">三個建議 · 全部通過現有規則</span>
+			<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">高性能 · 中性能 · 低性能</span>
 		</div>
 
 		<div class="grid border-l border-t border-line sm:grid-cols-3" role="group" aria-label="建議配置">
@@ -109,7 +119,7 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 		</div>
 
 		<div class="mt-4 flex flex-col gap-3 border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-			<p class="m-0 max-w-[54ch] text-xs leading-6 text-muted">建議只填入零件，不改變任何規則。每件零件下方會列出選它的原因；改動任何一件後，其餘零件保持不變。</p>
+			<p class="m-0 max-w-[54ch] text-xs leading-6 text-muted">建議只填入零件，不改變任何規則。能與已選零件配上的選項會標示 (合適)；每件零件下方會列出選它的原因；改動任何一件後，其餘零件保持不變。</p>
 			<button type="button" id="preset-clear" class="border border-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.14em]">自行選擇 →</button>
 		</div>
 	</section>
@@ -131,9 +141,18 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 						<label for={group.id} class="label mb-3 block !text-accent">{String(index + 1).padStart(2, '0')} / {group.en}</label>
 						<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
 						<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink" required>
-							{group.options.map((product) => (
-								<option value={String(products.indexOf(product))} selected={products.indexOf(product) === defaultParts[group.id as BuildField].index}>{product.name} — {detail(product)}</option>
-							))}
+							{group.options.map((product) => {
+								const index = products.indexOf(product);
+								return (
+									<option
+										value={String(index)}
+										selected={index === defaultParts[group.id as BuildField].index}
+										data-detail={detail(product)}
+									>
+										{optionLabel(group.id as BuildField, product, defaultSelection)}
+									</option>
+								);
+							})}
 						</select>
 						<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
 						<p class="mb-0 mt-2 hidden border-l-2 border-accent pl-2 text-xs leading-6 text-muted" data-hint={group.id}></p>
@@ -149,9 +168,18 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 						<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
 						<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink">
 							<option value="">不選</option>
-							{group.options.map((product) => (
-								<option value={String(products.indexOf(product))} selected={products.indexOf(product) === defaultParts[group.id as BuildField].index}>{product.name} — {detail(product)}</option>
-							))}
+							{group.options.map((product) => {
+								const index = products.indexOf(product);
+								return (
+									<option
+										value={String(index)}
+										selected={index === defaultParts[group.id as BuildField].index}
+										data-detail={detail(product)}
+									>
+										{optionLabel(group.id as BuildField, product, defaultSelection)}
+									</option>
+								);
+							})}
 						</select>
 						<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
 						<p class="mb-0 mt-2 hidden border-l-2 border-accent pl-2 text-xs leading-6 text-muted" data-hint={group.id}></p>
@@ -191,6 +219,8 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 	import { MESSAGES } from '../lib/compatibility-rules';
 	import { FIELD_ORDER } from '../lib/part-advice';
 	import type { BuildField } from '../lib/part-advice';
+	import { SUITABLE_SUFFIX, isSuitable } from '../lib/suitable-parts';
+	import type { BuildSelection } from '../lib/suitable-parts';
 
 	const form = document.getElementById('check-build');
 	const result = document.getElementById('check-result');
@@ -232,6 +262,31 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 		}
 	}
 
+	/** Read the eight selects, then mark every option that fits the rest. */
+	function refreshMarks() {
+		const selection: BuildSelection = {};
+
+		for (const field of FIELD_ORDER) {
+			const select = selectOf(field);
+			if (!select || select.value === '') continue;
+			const product = products[Number(select.value)];
+			if (product) selection[field] = product;
+		}
+
+		for (const field of FIELD_ORDER) {
+			const select = selectOf(field);
+			if (!select) continue;
+
+			for (const option of Array.from(select.options)) {
+				if (option.value === '') continue;
+				const product = products[Number(option.value)];
+				if (!product) continue;
+				const suffix = isSuitable(field, product, selection) ? SUITABLE_SUFFIX : '';
+				option.textContent = `${product.name}${suffix} — ${option.dataset.detail ?? ''}`;
+			}
+		}
+	}
+
 	function applyPreset(id: string) {
 		const preset = presetPayload[id];
 		if (!preset) return;
@@ -245,6 +300,7 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 		}
 
 		setActivePreset(id);
+		refreshMarks();
 	}
 
 	function clearPreset() {
@@ -254,6 +310,7 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 			showHint(field, '');
 		}
 		setActivePreset(null);
+		refreshMarks();
 	}
 
 	for (const presetButton of presetButtons) {
@@ -273,6 +330,7 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 				showHint(field, '已改動此零件；其餘零件保持不變。');
 			}
 			setActivePreset(null);
+			refreshMarks();
 		});
 	}
 
