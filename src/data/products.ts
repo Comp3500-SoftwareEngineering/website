@@ -8,6 +8,10 @@ export interface Product {
 	name: string;
 	price: string;
 	spec: string;
+	/** CPU and motherboard socket, e.g. AM5 or LGA1700. */
+	socket?: string;
+	/** Rated power in watts for a CPU, GPU or PSU. */
+	wattage?: number;
 }
 
 export const categories = [
@@ -22,20 +26,20 @@ export const categories = [
 ] as const;
 
 export const products: Product[] = [
-	{ category: 'processors', code: 'CPU / AM5', name: 'Ryzen 7 7800X3D', spec: '8C / 16T · 96 MB L3 · 120 W', price: 'HK$ 2,799', kind: 'cpu', latest: true },
-	{ category: 'processors', code: 'CPU / AM5', name: 'Ryzen 5 7600', spec: '6C / 12T · 38 MB cache · 65 W', price: 'HK$ 1,399', kind: 'cpu' },
-	{ category: 'processors', code: 'CPU / LGA1700', name: 'Core i7-14700K', spec: '20C / 28T · 33 MB cache · 125 W', price: 'HK$ 3,199', kind: 'cpu' },
-	{ category: 'processors', code: 'CPU / LGA1700', name: 'Core i5-14600K', spec: '14C / 20T · 24 MB cache · 125 W', price: 'HK$ 2,299', kind: 'cpu' },
+	{ category: 'processors', code: 'CPU / AM5', name: 'Ryzen 7 7800X3D', spec: '8C / 16T · 96 MB L3 · 120 W', price: 'HK$ 2,799', kind: 'cpu', latest: true, socket: 'AM5', wattage: 120 },
+	{ category: 'processors', code: 'CPU / AM5', name: 'Ryzen 5 7600', spec: '6C / 12T · 38 MB cache · 65 W', price: 'HK$ 1,399', kind: 'cpu', socket: 'AM5', wattage: 65 },
+	{ category: 'processors', code: 'CPU / LGA1700', name: 'Core i7-14700K', spec: '20C / 28T · 33 MB cache · 125 W', price: 'HK$ 3,199', kind: 'cpu', socket: 'LGA1700', wattage: 125 },
+	{ category: 'processors', code: 'CPU / LGA1700', name: 'Core i5-14600K', spec: '14C / 20T · 24 MB cache · 125 W', price: 'HK$ 2,299', kind: 'cpu', socket: 'LGA1700', wattage: 125 },
 
-	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'GeForce RTX 4070 SUPER', spec: '12 GB GDDR6X · 220 W', price: 'HK$ 5,299', kind: 'gpu', latest: true },
-	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'Radeon RX 7800 XT', spec: '16 GB GDDR6 · 263 W', price: 'HK$ 4,299', kind: 'gpu' },
-	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'GeForce RTX 4060 Ti', spec: '8 GB GDDR6 · 160 W', price: 'HK$ 3,399', kind: 'gpu' },
-	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'Radeon RX 7600 XT', spec: '16 GB GDDR6 · 190 W', price: 'HK$ 2,699', kind: 'gpu' },
+	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'GeForce RTX 4070 SUPER', spec: '12 GB GDDR6X · 220 W', price: 'HK$ 5,299', kind: 'gpu', latest: true, wattage: 220 },
+	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'Radeon RX 7800 XT', spec: '16 GB GDDR6 · 263 W', price: 'HK$ 4,299', kind: 'gpu', wattage: 263 },
+	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'GeForce RTX 4060 Ti', spec: '8 GB GDDR6 · 160 W', price: 'HK$ 3,399', kind: 'gpu', wattage: 160 },
+	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'Radeon RX 7600 XT', spec: '16 GB GDDR6 · 190 W', price: 'HK$ 2,699', kind: 'gpu', wattage: 190 },
 
-	{ category: 'motherboards', code: 'BOARD / AM5', name: 'B650 Steel WiFi', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,599', kind: 'board' },
-	{ category: 'motherboards', code: 'BOARD / AM5', name: 'TUF GAMING B650-PLUS WIFI', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,699', kind: 'board' },
-	{ category: 'motherboards', code: 'BOARD / LGA1700', name: 'MAG B760 TOMAHAWK WIFI', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,799', kind: 'board' },
-	{ category: 'motherboards', code: 'BOARD / LGA1700', name: 'Z790 AORUS ELITE AX', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 2,199', kind: 'board' },
+	{ category: 'motherboards', code: 'BOARD / AM5', name: 'B650 Steel WiFi', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,599', kind: 'board', socket: 'AM5' },
+	{ category: 'motherboards', code: 'BOARD / AM5', name: 'TUF GAMING B650-PLUS WIFI', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,699', kind: 'board', socket: 'AM5' },
+	{ category: 'motherboards', code: 'BOARD / LGA1700', name: 'MAG B760 TOMAHAWK WIFI', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,799', kind: 'board', socket: 'LGA1700' },
+	{ category: 'motherboards', code: 'BOARD / LGA1700', name: 'Z790 AORUS ELITE AX', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 2,199', kind: 'board', socket: 'LGA1700' },
 
 	{ category: 'memory', code: 'RAM / DDR5', name: 'Flare X5 32 GB', spec: '2×16 GB · 6000 MT/s · CL30', price: 'HK$ 899', kind: 'ram' },
 	{ category: 'memory', code: 'RAM / DDR5', name: 'Trident Z5 Neo RGB 32 GB', spec: '2×16 GB · 6000 MT/s · CL30', price: 'HK$ 999', kind: 'ram' },
@@ -47,10 +51,10 @@ export const products: Product[] = [
 	{ category: 'storage', code: 'SSD / NVMe', name: 'Crucial T500 1 TB', spec: 'M.2 2280 · PCIe 4.0 · 1 TB', price: 'HK$ 699', kind: 'storage' },
 	{ category: 'storage', code: 'SSD / NVMe', name: 'Kingston KC3000 1 TB', spec: 'M.2 2280 · PCIe 4.0 · 1 TB', price: 'HK$ 599', kind: 'storage' },
 
-	{ category: 'power', code: 'PSU / 850 W', name: 'RM850e', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 899', kind: 'psu' },
-	{ category: 'power', code: 'PSU / 850 W', name: 'Straight Power 12', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Platinum', price: 'HK$ 1,099', kind: 'psu' },
-	{ category: 'power', code: 'PSU / 750 W', name: 'MAG A750GL PCIE5', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 699', kind: 'psu' },
-	{ category: 'power', code: 'PSU / 1000 W', name: 'FOCUS GX-1000', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 1,299', kind: 'psu' },
+	{ category: 'power', code: 'PSU / 850 W', name: 'RM850e', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 899', kind: 'psu', wattage: 850 },
+	{ category: 'power', code: 'PSU / 850 W', name: 'Straight Power 12', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Platinum', price: 'HK$ 1,099', kind: 'psu', wattage: 850 },
+	{ category: 'power', code: 'PSU / 750 W', name: 'MAG A750GL PCIE5', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 699', kind: 'psu', wattage: 750 },
+	{ category: 'power', code: 'PSU / 1000 W', name: 'FOCUS GX-1000', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 1,299', kind: 'psu', wattage: 1000 },
 
 	{ category: 'cases', code: 'CASE / ATX', name: 'North Mid-Tower', spec: 'ATX · mesh panel · tempered glass', price: 'HK$ 1,099', kind: 'case', latest: true },
 	{ category: 'cases', code: 'CASE / ATX', name: 'H6 Flow', spec: 'ATX · dual chamber · tempered glass', price: 'HK$ 999', kind: 'case' },
