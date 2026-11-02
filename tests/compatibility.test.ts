@@ -2,7 +2,21 @@ import { describe, expect, test } from 'bun:test';
 import { products } from '../src/data/products';
 import type { Product } from '../src/data/products';
 import { checkBuild } from '../src/lib/check-build';
-import { HEADROOM_WATTS, MESSAGES, powerIsShort, requiredPower } from '../src/lib/compatibility-rules';
+import {
+	CHASSIS_RULE,
+	COOLER_NOTE,
+	HEADROOM_WATTS,
+	MESSAGES,
+	MEMORY_RULE,
+	POWER_RULE,
+	SOCKET_RULE,
+	STORAGE_RULE,
+	chassisSizeDiffers,
+	memoryGenerationDiffers,
+	powerIsShort,
+	requiredPower,
+	storageNotM2,
+} from '../src/lib/compatibility-rules';
 
 const find = (name: string): Product => {
 	const product = products.find((item) => item.name === name);
@@ -12,6 +26,13 @@ const find = (name: string): Product => {
 
 const build = (cpu: string, board: string, gpu: string, psu: string) =>
 	checkBuild({ cpu: find(cpu), board: find(board), gpu: find(gpu), psu: find(psu) });
+
+const base = () => ({
+	cpu: find('Ryzen 7 7800X3D'),
+	board: find('B650 Steel WiFi'),
+	gpu: find('GeForce RTX 4070 SUPER'),
+	psu: find('RM850e'),
+});
 
 describe('check build', () => {
 	test('passes the AM5 reference configuration', () => {
@@ -68,5 +89,77 @@ describe('check build', () => {
 		const after = products.map((product) => JSON.stringify(product));
 
 		expect(after).toEqual(before);
+	});
+
+	test('offers every catalogue part in one of the eight groups', () => {
+		const kinds = ['cpu', 'board', 'gpu', 'psu', 'ram', 'storage', 'case', 'cooler'];
+		const offered = kinds.flatMap((kind) => products.filter((product) => product.kind === kind));
+
+		expect(products.length).toBe(32);
+		expect(offered.length).toBe(products.length);
+		expect(new Set(offered.map((product) => product.name)).size).toBe(32);
+	});
+
+	test('raises no warning when the optional parts are left unset', () => {
+		const result = checkBuild(base());
+
+		expect(result.status).toBe('pass');
+		expect(result.warnings).toEqual([]);
+		expect(result.notes).toEqual([]);
+	});
+
+	test('passes a full build with all eight parts', () => {
+		const result = checkBuild({
+			...base(),
+			ram: find('Flare X5 32 GB'),
+			storage: find('990 PRO 2 TB'),
+			chassis: find('North Mid-Tower'),
+			cooler: find('Liquid Freezer III 240'),
+		});
+
+		expect(result.status).toBe('pass');
+		expect(result.warnings).toEqual([]);
+		expect(result.notes).toEqual([COOLER_NOTE]);
+	});
+
+	test('checks the memory generation against the motherboard', () => {
+		expect(memoryGenerationDiffers('DDR5', 'DDR5')).toBe(false);
+		expect(memoryGenerationDiffers('DDR4', 'DDR5')).toBe(true);
+
+		const result = checkBuild({ ...base(), ram: find('Fury Beast 64 GB') });
+		expect(result.memoryConflict).toBe(false);
+	});
+
+	test('checks that the drive uses M.2', () => {
+		expect(storageNotM2('M.2 2280')).toBe(false);
+		expect(storageNotM2('SATA 2.5')).toBe(true);
+
+		const result = checkBuild({ ...base(), storage: find('Crucial T500 1 TB') });
+		expect(result.storageConflict).toBe(false);
+	});
+
+	test('checks the case size against the board size', () => {
+		expect(chassisSizeDiffers('ATX', 'ATX')).toBe(false);
+		expect(chassisSizeDiffers('ITX', 'ATX')).toBe(true);
+
+		const result = checkBuild({ ...base(), chassis: find('LANCOOL 216') });
+		expect(result.chassisConflict).toBe(false);
+	});
+
+	test('claims no rule for the cooler', () => {
+		const result = checkBuild({ ...base(), cooler: find('Kraken 280 RGB') });
+
+		expect(result.status).toBe('pass');
+		expect(result.warnings).toEqual([]);
+		expect(result.notes).toEqual([COOLER_NOTE]);
+	});
+
+	test('keeps the rule wording in one place', () => {
+		expect(SOCKET_RULE).toContain('插槽');
+		expect(POWER_RULE).toContain(`${HEADROOM_WATTS} W`);
+		expect(MEMORY_RULE).toContain('記憶體');
+		expect(STORAGE_RULE).toContain('M.2');
+		expect(CHASSIS_RULE).toContain('尺寸');
+		expect(MESSAGES.memory).toContain('記憶體');
 	});
 });

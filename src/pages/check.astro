@@ -2,35 +2,67 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { products } from '../data/products';
 import type { ProductKind } from '../data/products';
-import { HEADROOM_WATTS, MESSAGES, POWER_RULE, SOCKET_RULE } from '../lib/compatibility-rules';
+import {
+	CHASSIS_RULE,
+	COOLER_NOTE,
+	HEADROOM_WATTS,
+	MEMORY_RULE,
+	MESSAGES,
+	POWER_RULE,
+	SOCKET_RULE,
+	STORAGE_RULE,
+} from '../lib/compatibility-rules';
 
 const picked = (kind: ProductKind) => products.filter((product) => product.kind === kind);
 
-const groups = [
+const requiredGroups = [
 	{ id: 'cpu', label: '處理器', en: 'CPU', options: picked('cpu') },
 	{ id: 'board', label: '主機板', en: 'MOTHERBOARD', options: picked('board') },
 	{ id: 'gpu', label: '顯示卡', en: 'GPU', options: picked('gpu') },
 	{ id: 'psu', label: '電源供應器', en: 'PSU', options: picked('psu') },
 ];
 
+const optionalGroups = [
+	{ id: 'ram', label: '記憶體', en: 'MEMORY', options: picked('ram') },
+	{ id: 'storage', label: '儲存裝置', en: 'STORAGE', options: picked('storage') },
+	{ id: 'case', label: '機箱', en: 'CASE', options: picked('case') },
+	{ id: 'cooler', label: '散熱', en: 'COOLER', options: picked('cooler') },
+];
+
 const detail = (product: (typeof products)[number]) => {
 	if (product.socket) return product.socket;
 	if (typeof product.wattage === 'number') return `${product.wattage} W`;
+	if (product.memoryType) return product.memoryType;
+	if (product.storageForm) return product.storageForm;
+	if (product.formFactor) return product.formFactor;
+	if (product.coolerType) return product.coolerType;
 	return product.code;
 };
 
 const reference = ['Ryzen 7 7800X3D', 'B650 Steel WiFi', 'GeForce RTX 4070 SUPER', 'RM850e'];
 const referenceIndex = reference.map((name) => products.findIndex((product) => product.name === name));
+
+const rules = [
+	{ number: '01', title: '插槽', lead: 'CPU 插槽與主機板插槽必須相同。', form: SOCKET_RULE, warning: MESSAGES.socket },
+	{ number: '02', title: '功耗', lead: `電源須覆蓋 CPU + GPU + ${HEADROOM_WATTS} W 餘量。`, form: POWER_RULE, warning: MESSAGES.power },
+	{ number: '03', title: '記憶體', lead: '記憶體代數與主機板標示的代數必須相同。', form: MEMORY_RULE, warning: MESSAGES.memory },
+	{ number: '04', title: '儲存', lead: '儲存裝置須使用 M.2 介面。', form: STORAGE_RULE, warning: MESSAGES.storage },
+	{ number: '05', title: '機箱', lead: '機箱尺寸與主機板尺寸必須相同。', form: CHASSIS_RULE, warning: MESSAGES.chassis },
+	{ number: '06', title: '散熱', lead: '目錄只記錄散熱器類型，未載明支援空間。', form: '未設規則', warning: COOLER_NOTE },
+];
+
+const selectedCount = requiredGroups.reduce((total, group) => total + group.options.length, 0);
+const optionalCount = optionalGroups.reduce((total, group) => total + group.options.length, 0);
 ---
 
-<BaseLayout title="砌機檢查 | Comp3500-SoftwareEngineering" description="提交處理器、主機板、顯示卡與電源供應器，核對插槽與功耗。">
+<BaseLayout title="砌機檢查 | Comp3500-SoftwareEngineering" description="提交零件，核對插槽、功耗、記憶體代數、儲存介面與機箱尺寸。">
 	<section class="rule-grid border-b border-line">
 		<div class="shell grid gap-8 pb-16 pt-12 sm:grid-cols-[1fr_320px] sm:items-end sm:pb-20 sm:pt-14">
 			<div>
-				<p class="label mb-4">相容性檢查 / CPU · 主機板 · 顯示卡 · 電源</p>
+				<p class="label mb-4">相容性檢查 / 全部 {products.length} 件零件</p>
 				<h1 class="display m-0 text-[clamp(3.8rem,10vw,8.5rem)] font-black leading-[1] tracking-[-0.06em]">砌機<br />檢查<span class="text-accent">。</span></h1>
 			</div>
-			<p class="m-0 border-t-2 border-ink pt-4 text-sm leading-6 text-muted sm:border-l-2 sm:border-t-0 sm:pl-6">提交四件零件，核對插槽是否相同，以及電源額定瓦數能否覆蓋處理器、顯示卡與 400 W 餘量。</p>
+			<p class="m-0 border-t-2 border-ink pt-4 text-sm leading-6 text-muted sm:border-l-2 sm:border-t-0 sm:pl-6">必選四件零件，其餘四件可選。核對插槽、功耗、記憶體代數、儲存介面與機箱尺寸；未選的零件不會產生警告。</p>
 		</div>
 	</section>
 
@@ -38,25 +70,46 @@ const referenceIndex = reference.map((name) => products.findIndex((product) => p
 		<div class="mb-8 flex items-end justify-between gap-4 border-b-2 border-ink pb-4">
 			<div>
 				<p class="label mb-2">提交零件 / CHECK BUILD</p>
-				<h2 class="display m-0 text-4xl font-black tracking-[-0.055em] sm:text-6xl">選擇四件零件</h2>
+				<h2 class="display m-0 text-4xl font-black tracking-[-0.055em] sm:text-6xl">選擇零件</h2>
 			</div>
-			<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">線 01 – 04</span>
+			<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">必選 {selectedCount} 件 · 可選 {optionalCount} 件</span>
 		</div>
 
-		<form id="check-build" class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
-			{groups.map((group, index) => (
-				<div class="border-r border-b border-line bg-paper p-4 sm:p-5">
-					<label for={group.id} class="label mb-3 block !text-accent">{String(index + 1).padStart(2, '0')} / {group.en}</label>
-					<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
-					<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink" required>
-						{group.options.map((product) => (
-							<option value={String(products.indexOf(product))} selected={products.indexOf(product) === referenceIndex[index]}>{product.name} — {detail(product)}</option>
-						))}
-					</select>
-					<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
-				</div>
-			))}
-			<div class="col-span-full flex flex-col gap-3 border-r border-b border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+		<form id="check-build">
+			<p class="label mb-3">必選 / REQUIRED</p>
+			<div class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
+				{requiredGroups.map((group, index) => (
+					<div class="border-r border-b border-line bg-paper p-4 sm:p-5">
+						<label for={group.id} class="label mb-3 block !text-accent">{String(index + 1).padStart(2, '0')} / {group.en}</label>
+						<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
+						<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink" required>
+							{group.options.map((product) => (
+								<option value={String(products.indexOf(product))} selected={products.indexOf(product) === referenceIndex[index]}>{product.name} — {detail(product)}</option>
+							))}
+						</select>
+						<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
+					</div>
+				))}
+			</div>
+
+			<p class="label mb-3 mt-8">可選 / OPTIONAL</p>
+			<div class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
+				{optionalGroups.map((group, index) => (
+					<div class="border-r border-b border-line bg-paper p-4 sm:p-5">
+						<label for={group.id} class="label mb-3 block">{String(index + 5).padStart(2, '0')} / {group.en}</label>
+						<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
+						<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink">
+							<option value="">不選</option>
+							{group.options.map((product) => (
+								<option value={String(products.indexOf(product))}>{product.name} — {detail(product)}</option>
+							))}
+						</select>
+						<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
+					</div>
+				))}
+			</div>
+
+			<div class="flex flex-col gap-3 border border-t-0 border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
 				<p class="m-0 max-w-[54ch] text-xs leading-6 text-muted">預設為首頁的 AM5 參考配置。檢查只讀取零件資料，不會改動目錄、價格或庫存。</p>
 				<button id="check-submit" type="submit" class="bg-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.14em] text-paper">檢查配置 →</button>
 			</div>
@@ -66,19 +119,15 @@ const referenceIndex = reference.map((name) => products.findIndex((product) => p
 	</section>
 
 	<section class="shell py-12 sm:py-16">
-		<div class="grid border-l border-t border-line sm:grid-cols-2">
-			<div class="border-r border-b border-line p-5 sm:p-6">
-				<p class="label mb-3">規則 01 / 插槽</p>
-				<p class="display m-0 text-2xl font-bold tracking-[-0.03em]">CPU 插槽與主機板插槽必須相同。</p>
-				<p class="mb-0 mt-3 font-mono text-[11px] leading-6 text-muted">{SOCKET_RULE}</p>
-				<p class="mb-0 mt-3 text-xs leading-6 text-muted">插槽不同時顯示：{MESSAGES.socket}</p>
-			</div>
-			<div class="border-r border-b border-line p-5 sm:p-6">
-				<p class="label mb-3">規則 02 / 功耗</p>
-				<p class="display m-0 text-2xl font-bold tracking-[-0.03em]">電源須覆蓋 CPU + GPU + {HEADROOM_WATTS} W 餘量。</p>
-				<p class="mb-0 mt-3 font-mono text-[11px] leading-6 text-muted">{POWER_RULE}</p>
-				<p class="mb-0 mt-3 text-xs leading-6 text-muted">瓦數不足時顯示：{MESSAGES.power}</p>
-			</div>
+		<div class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-3">
+			{rules.map((rule) => (
+				<div class="border-r border-b border-line p-5 sm:p-6">
+					<p class="label mb-3">規則 {rule.number} / {rule.title}</p>
+					<p class="display m-0 text-2xl font-bold tracking-[-0.03em]">{rule.lead}</p>
+					<p class="mb-0 mt-3 font-mono text-[11px] leading-6 text-muted">{rule.form}</p>
+					<p class="mb-0 mt-3 text-xs leading-6 text-muted">{rule.warning}</p>
+				</div>
+			))}
 		</div>
 	</section>
 </BaseLayout>
@@ -114,25 +163,41 @@ const referenceIndex = reference.map((name) => products.findIndex((product) => p
 					.join('')}</ul>`
 			: '';
 
-		const details = [
-			row('CPU 插槽', check.cpuSocket),
-			row('主機板插槽', check.boardSocket),
-			row('CPU 瓦數', watts(check.cpuWatts)),
-			row('GPU 瓦數', watts(check.gpuWatts)),
-			row('餘量', watts(check.headroomWatts)),
-			row('需要功率', `≥ ${watts(check.requiredPower)}`),
-			row('電源額定', watts(check.ratedPower)),
-		].join('');
+		const notes = check.notes.length
+			? `<ul class="m-0 mt-5 list-none space-y-2 p-0 border-t border-line pt-3">${check.notes
+					.map((note) => `<li class="text-xs leading-6 text-muted">備註：${note}</li>`)
+					.join('')}</ul>`
+			: '';
+
+		const pairs = [
+			['CPU 插槽', check.cpuSocket],
+			['主機板插槽', check.boardSocket],
+			['CPU 瓦數', watts(check.cpuWatts)],
+			['GPU 瓦數', watts(check.gpuWatts)],
+			['餘量', watts(check.headroomWatts)],
+			['需要功率', `≥ ${watts(check.requiredPower)}`],
+			['電源額定', watts(check.ratedPower)],
+			['主機板記憶體', check.boardMemoryType],
+			['主機板尺寸', check.boardForm],
+		];
+
+		if (check.ramType) pairs.push(['記憶體代數', check.ramType]);
+		if (check.storageForm) pairs.push(['儲存介面', check.storageForm]);
+		if (check.chassisForm) pairs.push(['機箱尺寸', check.chassisForm]);
+		if (check.coolerType) pairs.push(['散熱類型', check.coolerType]);
+
+		const details = pairs.map(([term, value]) => row(term, value)).join('');
 
 		result.innerHTML = `
 			<div class="border-2 ${accent} bg-surface p-6 sm:p-8">
 				<div class="flex items-baseline justify-between gap-4 border-b border-line pb-4">
 					<p class="label m-0">檢查結果 / ${pass ? 'PASS' : 'CONFLICT'}</p>
-					<span class="font-mono text-[10px] tracking-[0.14em] text-muted">${pass ? '兩項規則通過' : `${check.warnings.length} 項警告`}</span>
+					<span class="font-mono text-[10px] tracking-[0.14em] text-muted">${pass ? '適用的規則全部通過' : `${check.warnings.length} 項警告`}</span>
 				</div>
 				<h2 class="display m-0 mt-6 text-[clamp(2.4rem,6vw,4.5rem)] font-black leading-[1.02] tracking-[-0.055em] ${pass ? 'text-accent' : ''}">${pass ? '通過' : '衝突'}<span class="text-accent">。</span></h2>
 				<p class="mt-4 max-w-[54ch] text-sm leading-6 ${pass ? 'text-ink' : 'text-muted'}">${pass ? MESSAGES.pass : '這組零件未能通過全部規則，請按下列警告更換零件。'}</p>
 				${warnings}
+				${notes}
 				<dl class="m-0 mt-8 grid border-t border-line sm:grid-cols-2 sm:gap-x-8">${details}</dl>
 			</div>`;
 	}
@@ -159,12 +224,23 @@ const referenceIndex = reference.map((name) => products.findIndex((product) => p
 			const psu = pick('psu');
 
 			if (!cpu || !board || !gpu || !psu) {
-				renderError('請為四件零件各選一項，然後再檢查一次。');
+				renderError('請為處理器、主機板、顯示卡與電源供應器各選一項，然後再檢查一次。');
 				return;
 			}
 
 			try {
-				render(checkBuild({ cpu, board, gpu, psu }));
+				render(
+					checkBuild({
+						cpu,
+						board,
+						gpu,
+						psu,
+						ram: pick('ram'),
+						storage: pick('storage'),
+						chassis: pick('case'),
+						cooler: pick('cooler'),
+					}),
+				);
 			} catch (error) {
 				renderError(error instanceof Error ? error.message : '零件資料不足，無法完成檢查。');
 			}
