@@ -1,0 +1,177 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { products } from '../data/products';
+import type { ProductKind } from '../data/products';
+import { HEADROOM_WATTS, MESSAGES, POWER_RULE, SOCKET_RULE } from '../lib/compatibility-rules';
+
+const picked = (kind: ProductKind) => products.filter((product) => product.kind === kind);
+
+const groups = [
+	{ id: 'cpu', label: '處理器', en: 'CPU', options: picked('cpu') },
+	{ id: 'board', label: '主機板', en: 'MOTHERBOARD', options: picked('board') },
+	{ id: 'gpu', label: '顯示卡', en: 'GPU', options: picked('gpu') },
+	{ id: 'psu', label: '電源供應器', en: 'PSU', options: picked('psu') },
+];
+
+const detail = (product: (typeof products)[number]) => {
+	if (product.socket) return product.socket;
+	if (typeof product.wattage === 'number') return `${product.wattage} W`;
+	return product.code;
+};
+
+const reference = ['Ryzen 7 7800X3D', 'B650 Steel WiFi', 'GeForce RTX 4070 SUPER', 'RM850e'];
+const referenceIndex = reference.map((name) => products.findIndex((product) => product.name === name));
+---
+
+<BaseLayout title="砌機檢查 | Comp3500-SoftwareEngineering" description="提交處理器、主機板、顯示卡與電源供應器，核對插槽與功耗。">
+	<section class="rule-grid border-b border-line">
+		<div class="shell grid gap-8 pb-16 pt-12 sm:grid-cols-[1fr_320px] sm:items-end sm:pb-20 sm:pt-14">
+			<div>
+				<p class="label mb-4">相容性檢查 / CPU · 主機板 · 顯示卡 · 電源</p>
+				<h1 class="display m-0 text-[clamp(3.8rem,10vw,8.5rem)] font-black leading-[1] tracking-[-0.06em]">砌機<br />檢查<span class="text-accent">。</span></h1>
+			</div>
+			<p class="m-0 border-t-2 border-ink pt-4 text-sm leading-6 text-muted sm:border-l-2 sm:border-t-0 sm:pl-6">提交四件零件，核對插槽是否相同，以及電源額定瓦數能否覆蓋處理器、顯示卡與 400 W 餘量。</p>
+		</div>
+	</section>
+
+	<section class="shell border-b border-line py-12 sm:py-16">
+		<div class="mb-8 flex items-end justify-between gap-4 border-b-2 border-ink pb-4">
+			<div>
+				<p class="label mb-2">提交零件 / CHECK BUILD</p>
+				<h2 class="display m-0 text-4xl font-black tracking-[-0.055em] sm:text-6xl">選擇四件零件</h2>
+			</div>
+			<span class="hidden font-mono text-[10px] tracking-[0.14em] sm:block">線 01 – 04</span>
+		</div>
+
+		<form id="check-build" class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
+			{groups.map((group, index) => (
+				<div class="border-r border-b border-line bg-paper p-4 sm:p-5">
+					<label for={group.id} class="label mb-3 block !text-accent">{String(index + 1).padStart(2, '0')} / {group.en}</label>
+					<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
+					<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink" required>
+						{group.options.map((product) => (
+							<option value={String(products.indexOf(product))} selected={products.indexOf(product) === referenceIndex[index]}>{product.name} — {detail(product)}</option>
+						))}
+					</select>
+					<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
+				</div>
+			))}
+			<div class="col-span-full flex flex-col gap-3 border-r border-b border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+				<p class="m-0 max-w-[54ch] text-xs leading-6 text-muted">預設為首頁的 AM5 參考配置。檢查只讀取零件資料，不會改動目錄、價格或庫存。</p>
+				<button id="check-submit" type="submit" class="bg-ink px-5 py-3 font-mono text-[11px] leading-none tracking-[0.14em] text-paper">檢查配置 →</button>
+			</div>
+		</form>
+
+		<div id="check-result" class="mt-8" aria-live="polite"></div>
+	</section>
+
+	<section class="shell py-12 sm:py-16">
+		<div class="grid border-l border-t border-line sm:grid-cols-2">
+			<div class="border-r border-b border-line p-5 sm:p-6">
+				<p class="label mb-3">規則 01 / 插槽</p>
+				<p class="display m-0 text-2xl font-bold tracking-[-0.03em]">CPU 插槽與主機板插槽必須相同。</p>
+				<p class="mb-0 mt-3 font-mono text-[11px] leading-6 text-muted">{SOCKET_RULE}</p>
+				<p class="mb-0 mt-3 text-xs leading-6 text-muted">插槽不同時顯示：{MESSAGES.socket}</p>
+			</div>
+			<div class="border-r border-b border-line p-5 sm:p-6">
+				<p class="label mb-3">規則 02 / 功耗</p>
+				<p class="display m-0 text-2xl font-bold tracking-[-0.03em]">電源須覆蓋 CPU + GPU + {HEADROOM_WATTS} W 餘量。</p>
+				<p class="mb-0 mt-3 font-mono text-[11px] leading-6 text-muted">{POWER_RULE}</p>
+				<p class="mb-0 mt-3 text-xs leading-6 text-muted">瓦數不足時顯示：{MESSAGES.power}</p>
+			</div>
+		</div>
+	</section>
+</BaseLayout>
+
+<script>
+	import { products } from '../data/products';
+	import { checkBuild } from '../lib/check-build';
+	import type { CheckResult } from '../lib/check-build';
+	import { MESSAGES } from '../lib/compatibility-rules';
+
+	const form = document.getElementById('check-build');
+	const result = document.getElementById('check-result');
+	const button = document.getElementById('check-submit');
+
+	const watts = (value: number) => `${value} W`;
+
+	function row(term: string, value: string) {
+		return `<div class="grid grid-cols-[1fr_auto] items-baseline gap-4 border-b border-line py-3 last:border-b-0"><dt class="font-mono text-[10px] uppercase tracking-[0.13em] text-muted">${term}</dt><dd class="m-0 font-mono text-[11px] tracking-[0.06em]">${value}</dd></div>`;
+	}
+
+	function render(check: CheckResult) {
+		if (!result) return;
+
+		const pass = check.status === 'pass';
+		const accent = pass ? 'border-accent' : 'border-ink';
+
+		const warnings = check.warnings.length
+			? `<ul class="m-0 mt-5 list-none space-y-3 p-0">${check.warnings
+					.map(
+						(warning, index) =>
+							`<li class="grid grid-cols-[32px_1fr] gap-3 border-t border-line pt-3"><span class="font-mono text-[10px] text-accent">0${index + 1}</span><span class="text-sm leading-6">${warning}</span></li>`,
+					)
+					.join('')}</ul>`
+			: '';
+
+		const details = [
+			row('CPU 插槽', check.cpuSocket),
+			row('主機板插槽', check.boardSocket),
+			row('CPU 瓦數', watts(check.cpuWatts)),
+			row('GPU 瓦數', watts(check.gpuWatts)),
+			row('餘量', watts(check.headroomWatts)),
+			row('需要功率', `≥ ${watts(check.requiredPower)}`),
+			row('電源額定', watts(check.ratedPower)),
+		].join('');
+
+		result.innerHTML = `
+			<div class="border-2 ${accent} bg-surface p-6 sm:p-8">
+				<div class="flex items-baseline justify-between gap-4 border-b border-line pb-4">
+					<p class="label m-0">檢查結果 / ${pass ? 'PASS' : 'CONFLICT'}</p>
+					<span class="font-mono text-[10px] tracking-[0.14em] text-muted">${pass ? '兩項規則通過' : `${check.warnings.length} 項警告`}</span>
+				</div>
+				<h2 class="display m-0 mt-6 text-[clamp(2.4rem,6vw,4.5rem)] font-black leading-[1.02] tracking-[-0.055em] ${pass ? 'text-accent' : ''}">${pass ? '通過' : '衝突'}<span class="text-accent">。</span></h2>
+				<p class="mt-4 max-w-[54ch] text-sm leading-6 ${pass ? 'text-ink' : 'text-muted'}">${pass ? MESSAGES.pass : '這組零件未能通過全部規則，請按下列警告更換零件。'}</p>
+				${warnings}
+				<dl class="m-0 mt-8 grid border-t border-line sm:grid-cols-2 sm:gap-x-8">${details}</dl>
+			</div>`;
+	}
+
+	function renderError(message: string) {
+		if (!result) return;
+		result.innerHTML = `<div class="border-2 border-ink bg-surface p-6 sm:p-8"><p class="label m-0">檢查結果 / ERROR</p><p class="mt-4 max-w-[54ch] text-sm leading-6">${message}</p></div>`;
+	}
+
+	if (form instanceof HTMLFormElement) {
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+
+			const data = new FormData(form);
+			const pick = (field: string) => {
+				const raw = data.get(field);
+				if (typeof raw !== 'string' || raw === '') return undefined;
+				return products[Number(raw)];
+			};
+
+			const cpu = pick('cpu');
+			const board = pick('board');
+			const gpu = pick('gpu');
+			const psu = pick('psu');
+
+			if (!cpu || !board || !gpu || !psu) {
+				renderError('請為四件零件各選一項，然後再檢查一次。');
+				return;
+			}
+
+			try {
+				render(checkBuild({ cpu, board, gpu, psu }));
+			} catch (error) {
+				renderError(error instanceof Error ? error.message : '零件資料不足，無法完成檢查。');
+			}
+		});
+	}
+
+	if (button instanceof HTMLButtonElement) {
+		button.removeAttribute('disabled');
+	}
+</script>
