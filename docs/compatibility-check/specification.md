@@ -8,9 +8,9 @@ The storefront already lists PC parts for a customer to compare. This increment 
 
 This increment includes the Check build task only.
 
-In this increment the customer can submit one CPU, one motherboard, one GPU, and one PSU, and can read a pass or a conflict. A conflict can carry a socket warning, a power warning, or both.
+In this increment the customer can submit one CPU, one motherboard, one GPU, and one PSU, and can read a pass or a conflict. A conflict can carry a socket warning, a power warning, a memory warning, a storage warning, a case warning, or any combination of them. The customer may also submit one memory kit, one drive, one case, and one cooler; each of those four is optional.
 
-Case clearance, cooler clearance, memory generation, BIOS versions, prices, and stock stay outside this increment. No catalogue page is replaced.
+Graphics-card length, cooler height, cooler socket support, and BIOS versions stay outside this increment, because the catalogue stores no figure for them. Memory generation, drive interface, and case size are inside the increment, because the catalogue already stores those facts. No catalogue page is replaced.
 
 ## 3. Users
 
@@ -30,9 +30,9 @@ Headroom: 400 W reserved above the CPU wattage and the GPU wattage. Motherboard,
 
 Required power: CPU wattage + GPU wattage + 400 W.
 
-Pass: both rules hold.
+Pass: every applicable rule holds. A rule is applicable when the parts it needs have been submitted.
 
-Conflict: at least one rule fails. The result names each failed rule.
+Conflict: at least one applicable rule fails. The result names each failed rule.
 
 ## 5. User requirements
 
@@ -43,6 +43,10 @@ Conflict: at least one rule fails. The result names each failed rule.
 5.3 A customer shall be warned when the PSU cannot cover the CPU plus the GPU with headroom.
 
 5.4 A customer shall see a pass when both checks hold, and a conflict when either check fails.
+
+5.5 A customer should be able to add one memory kit, one drive, one case, and one cooler to the check. These four are optional.
+
+5.6 A customer should be warned when the memory generation, the drive interface, or the case size does not fit the selected motherboard.
 
 ## 6. Functional requirements
 
@@ -68,29 +72,43 @@ Conflict: at least one rule fails. The result names each failed rule.
 
 6.11 The system shall leave every catalogue record unchanged after a check.
 
+6.12 The system shall accept an optional memory kit, drive, case, and cooler only when each one is a catalogue part of the matching kind.
+
+6.13 The system shall warn, "記憶體代數與主機板標示的代數不相同。", when the memory generation differs from the motherboard's stored generation.
+
+6.14 The system shall warn, "儲存裝置不是 M.2 介面。", when the drive's stored interface is not M.2.
+
+6.15 The system shall warn, "機箱與主機板的尺寸不相同。", when the case size differs from the motherboard size.
+
+6.16 The system shall raise no warning for an optional part that is not submitted, so the four required parts alone still give a complete answer.
+
+6.17 The system shall claim no compatibility rule for the cooler, because the catalogue stores its class but not the space it needs.
+
 ## 7. Non-functional requirements
 
 7.1 The system shall show the pass or the conflict on the Check build page after the customer submits the parts.
 
-7.2 The system shall be able to show the socket warning and the power warning at the same time.
+7.2 The system shall be able to show the socket warning and the power warning at the same time, together with any other failed warning.
 
-7.3 The system shall keep the part catalogue, the compatibility rules, and the Check build page as separate parts. The page shall call the check. It shall not contain the socket rule or the power rule.
+7.3 The system shall keep the part catalogue, the compatibility rules, and the Check build page as separate parts. The page shall call the check. It shall not contain any compatibility rule.
 
 7.4 The headroom shall be the single value 400 W, kept with the rules, so a later change of that value has one place to edit.
+
+7.5 The rules shall read only facts the catalogue already stores. A check shall not infer a clearance figure that the catalogue does not hold.
 
 ## 8. Structured specification: Check build
 
 Function: check build.
 
-Description: compare the submitted CPU, motherboard, GPU, and PSU, then return a pass or a conflict.
+Description: compare the submitted parts, then return a pass or a conflict.
 
-Inputs: one catalogue CPU, one catalogue motherboard, one catalogue GPU, and one catalogue PSU, submitted by the customer.
+Inputs: one catalogue CPU, one catalogue motherboard, one catalogue GPU, and one catalogue PSU, submitted by the customer. Optionally, one catalogue memory kit, one catalogue drive, one catalogue case, and one catalogue cooler.
 
-Outputs: a pass message, or a conflict with the socket warning, the power warning, or both.
+Outputs: a pass message, or a conflict with each failed warning: socket, power, memory, storage, or case.
 
-Action: read the socket and the wattage from the existing part data. Apply the socket rule and the power rule. Do not write to the catalogue.
+Action: read the socket, the wattage, the memory generation, the drive interface, and the form factor from the existing part data. Apply the rule for each submitted part. Do not write to the catalogue.
 
-Pre-condition: each submitted part belongs to the existing catalogue and has the required kind. The CPU and the motherboard each have a socket. The CPU, the GPU, and the PSU each have a wattage.
+Pre-condition: each submitted part belongs to the existing catalogue and has the required kind. The CPU and the motherboard each have a socket. The CPU, the GPU, and the PSU each have a wattage. A submitted memory kit and motherboard each have a memory generation. A submitted drive has an interface. A submitted case and the motherboard each have a size.
 
 Post-condition: the customer can read a pass or a conflict. The catalogue records are the same as before the check.
 
@@ -108,3 +126,5 @@ These cases use parts already in the catalogue. Required power is CPU watts + GP
 | Both | Ryzen 7 7800X3D (AM5, 120 W), MAG B760 TOMAHAWK WIFI (LGA1700), Radeon RX 7800 XT (263 W), MAG A750GL PCIE5 (750 W) | Sockets differ. Required power is 783 W, and 750 W is short. Conflict with both warnings. |
 
 The headroom is 400 W because that figure makes the power rule observable on this catalogue. The smallest PSU is 750 W, and the largest CPU-plus-GPU load is 388 W, so a small percentage margin would never warn. The 400 W reserve is therefore the specified headroom for this increment.
+
+The memory, storage, and case rules pass for every combination the current catalogue can form. Every memory kit is DDR5 and every motherboard states DDR5. Every drive is M.2 2280. Every case is ATX and every motherboard is ATX. These three rules are therefore tested directly rather than through a conflicting pair, because the catalogue holds no part that would fail them. The tests in section 5 of [implementation.md](implementation.md) do exactly that, and a later catalogue entry can exercise each rule through the page.

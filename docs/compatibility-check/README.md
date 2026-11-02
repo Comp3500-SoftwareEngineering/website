@@ -9,10 +9,18 @@ This folder records one increment of the PC storefront. The part catalogue stays
 | 3 | Sequence diagram | [sequence-diagram.md](sequence-diagram.md) |
 | 4 | Design | [design.md](design.md) |
 | 5 | Implementation | [implementation.md](implementation.md) |
+| — | Catalogue coverage | [catalogue-coverage.md](catalogue-coverage.md) |
 
-The check has two rules.
+The check has five rules, each of which applies only when the parts it needs are present.
 
 1. Warn when the CPU socket and the motherboard socket differ.
 2. Warn when the PSU rated wattage is below the CPU wattage plus the GPU wattage plus 400 W of headroom.
+3. Warn when the memory generation differs from the motherboard's.
+4. Warn when the drive is not M.2.
+5. Warn when the case size differs from the motherboard size.
 
-A result is a pass when both rules hold. A result is a conflict when one or both rules fail. These documents describe that increment. They do not contain program code.
+The first two rules always apply, because their four parts are required. The last three apply only when the memory kit, the drive, or the case is submitted. The cooler has no rule. A result is a pass when every applicable rule holds, and a conflict otherwise.
+
+The check page offers all 32 catalogue parts across eight groups: four required and four optional. [catalogue-coverage.md](catalogue-coverage.md) records how each group is used and which rules can fail on the current catalogue.
+
+These documents describe that increment. They do not contain program code.
