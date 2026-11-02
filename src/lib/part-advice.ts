@@ -1,10 +1,13 @@
 /**
  * Part advice.
  *
- * Three named sets that a customer can apply in one action, so the eight groups
- * do not have to be guessed. Every entry names a part that already exists in the
- * catalogue, and every set passes the current compatibility rules. The advice
- * adds no rule and no product; it only fills the form.
+ * Three sets, classed 高性能, 中性能, and 低性能, that a customer can apply in one
+ * action, so the eight groups do not have to be guessed. Every entry names a part
+ * that already exists in the catalogue, and every set passes the current
+ * compatibility rules. The advice adds no rule and no product; it only fills the
+ * form. The class comes from the stored price: the high band pairs the most
+ * expensive graphics card with the latest processor, the low band pairs the two
+ * cheapest, and the middle band takes the pair nearest the average price.
  */
 import type { Product } from '../data/products';
 
@@ -26,13 +29,13 @@ export interface Preset {
 
 export const PRESETS: Preset[] = [
 	{
-		id: '1440p',
-		label: '1440p 遊戲',
-		note: '首頁的 AM5 參考配置，1440p 遊戲取向。',
+		id: 'high',
+		label: '高性能',
+		note: '價格最高的一組，配 4070 SUPER。',
 		parts: {
-			cpu: { name: 'Ryzen 7 7800X3D', reason: 'AM5、120 W，首頁 1440p 配置所用的處理器。' },
+			cpu: { name: 'Ryzen 7 7800X3D', reason: 'AM5、120 W，目錄中標示為最新的處理器。' },
 			board: { name: 'B650 Steel WiFi', reason: 'AM5、DDR5、ATX，與處理器同插槽。' },
-			gpu: { name: 'GeForce RTX 4070 SUPER', reason: '220 W，與上一件處理器配成首頁配置。' },
+			gpu: { name: 'GeForce RTX 4070 SUPER', reason: '220 W，目錄中價格最高的顯示卡。' },
 			psu: { name: 'RM850e', reason: '850 W。需要功率 120 + 220 + 400 = 740 W，850 W 足夠。' },
 			ram: { name: 'Flare X5 32 GB', reason: 'DDR5，與主機板同代數；32 GB 夠用。' },
 			storage: { name: '990 PRO 2 TB', reason: 'M.2 2280，2 TB 可放遊戲。' },
@@ -41,11 +44,26 @@ export const PRESETS: Preset[] = [
 		},
 	},
 	{
-		id: 'entry',
-		label: '入門遊戲',
-		note: '價格較低，八件零件齊備。',
+		id: 'mid',
+		label: '中性能',
+		note: '價格介乎高低之間，配 7800 XT。',
 		parts: {
-			cpu: { name: 'Ryzen 5 7600', reason: 'AM5、65 W，目錄中功耗最低的處理器。' },
+			cpu: { name: 'Core i5-14600K', reason: 'LGA1700、125 W，價格最接近四顆處理器的平均值。' },
+			board: { name: 'MAG B760 TOMAHAWK WIFI', reason: 'LGA1700、DDR5、ATX，與處理器同插槽。' },
+			gpu: { name: 'Radeon RX 7800 XT', reason: '263 W，價格最接近四張顯示卡的平均值。' },
+			psu: { name: 'RM850e', reason: '850 W。需要功率 125 + 263 + 400 = 788 W，850 W 足夠，750 W 不足。' },
+			ram: { name: 'Vengeance RGB 32 GB', reason: 'DDR5，與主機板同代數。' },
+			storage: { name: 'Crucial T500 1 TB', reason: 'M.2 2280，1 TB 容量。' },
+			case: { name: 'H6 Flow', reason: 'ATX，與主機板同尺寸。' },
+			cooler: { name: 'NH-D15 chromax.black', reason: '雙塔風冷，應對 125 W 處理器。' },
+		},
+	},
+	{
+		id: 'low',
+		label: '低性能',
+		note: '價格最低的一組，八件零件齊備。',
+		parts: {
+			cpu: { name: 'Ryzen 5 7600', reason: 'AM5、65 W，目錄中價格最低的處理器。' },
 			board: { name: 'B650 Steel WiFi', reason: 'AM5、DDR5、ATX，與處理器同插槽。' },
 			gpu: { name: 'Radeon RX 7600 XT', reason: '190 W，目錄中價格最低的顯示卡。' },
 			psu: { name: 'MAG A750GL PCIE5', reason: '750 W。需要功率 65 + 190 + 400 = 655 W，750 W 足夠。' },
@@ -53,21 +71,6 @@ export const PRESETS: Preset[] = [
 			storage: { name: 'Kingston KC3000 1 TB', reason: 'M.2 2280，1 TB 是較小的容量。' },
 			case: { name: '4000D Airflow', reason: 'ATX，與主機板同尺寸，價格最低的機箱。' },
 			cooler: { name: 'Peerless Assassin 120 SE', reason: '雙塔風冷，65 W 處理器用價格最低的散熱器。' },
-		},
-	},
-	{
-		id: 'intel',
-		label: 'Intel 遊戲',
-		note: '由 Intel 處理器開始，主機板同為 LGA1700。',
-		parts: {
-			cpu: { name: 'Core i5-14600K', reason: 'LGA1700、125 W，兩顆 Intel 處理器中價格較低。' },
-			board: { name: 'MAG B760 TOMAHAWK WIFI', reason: 'LGA1700、DDR5、ATX，與處理器同插槽。' },
-			gpu: { name: 'GeForce RTX 4060 Ti', reason: '160 W，750 W 電源仍可覆蓋 125 W 處理器。' },
-			psu: { name: 'MAG A750GL PCIE5', reason: '750 W。需要功率 125 + 160 + 400 = 685 W，750 W 足夠。' },
-			ram: { name: 'Vengeance RGB 32 GB', reason: 'DDR5，與主機板同代數。' },
-			storage: { name: 'Crucial T500 1 TB', reason: 'M.2 2280，1 TB 容量。' },
-			case: { name: 'H6 Flow', reason: 'ATX，與主機板同尺寸。' },
-			cooler: { name: 'NH-D15 chromax.black', reason: '雙塔風冷，應對 125 W 處理器。' },
 		},
 	},
 ];
