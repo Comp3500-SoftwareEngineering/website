@@ -217,6 +217,15 @@ describe('part advice', () => {
 		expect(formatTotal(totals[0])).toBe('HK$ 14,592');
 	});
 
+	test('rejects a suggested set when a named part is missing from the catalogue', () => {
+		const preset = PRESETS[0];
+		const missingName = preset.parts.storage.name;
+		const catalogue = products.filter((product) => product.name !== missingName);
+
+		expect(() => resolvePreset(preset, catalogue)).toThrow(`建議配置缺少零件：${missingName}`);
+		expect(() => presetTotal(preset, catalogue)).toThrow(`建議配置缺少零件：${missingName}`);
+	});
+
 	test('keeps the AM5 processor away from the LGA1700 board in every set', () => {
 		for (const preset of PRESETS) {
 			const resolved = resolvePreset(preset, products);

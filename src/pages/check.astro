@@ -24,14 +24,14 @@ const requiredGroups = [
 	{ id: 'board', label: '主機板', en: 'MOTHERBOARD', options: picked('board') },
 	{ id: 'gpu', label: '顯示卡', en: 'GPU', options: picked('gpu') },
 	{ id: 'psu', label: '電源供應器', en: 'PSU', options: picked('psu') },
-];
+] as const;
 
 const optionalGroups = [
 	{ id: 'ram', label: '記憶體', en: 'MEMORY', options: picked('ram') },
 	{ id: 'storage', label: '儲存裝置', en: 'STORAGE', options: picked('storage') },
 	{ id: 'case', label: '機箱', en: 'CASE', options: picked('case') },
 	{ id: 'cooler', label: '散熱', en: 'COOLER', options: picked('cooler') },
-];
+] as const;
 
 const detail = (product: (typeof products)[number]) => {
 	if (product.socket) return product.socket;
@@ -68,7 +68,7 @@ const presetData = JSON.stringify(
 			preset.id,
 			{
 				label: preset.label,
-				parts: Object.fromEntries(FIELD_ORDER.map((field) => [field, { index: preset.resolved[field].index, reason: preset.resolved[field].reason }])),
+				parts: preset.resolved,
 			},
 		]),
 	),
@@ -134,58 +134,39 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 		</div>
 
 		<form id="check-build">
-			<p class="label mb-3">必選 / REQUIRED</p>
-			<div class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
-				{requiredGroups.map((group, index) => (
-					<div class="border-r border-b border-line bg-paper p-4 sm:p-5">
-						<label for={group.id} class="label mb-3 block !text-accent">{String(index + 1).padStart(2, '0')} / {group.en}</label>
-						<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
-						<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink" required>
-							{group.options.map((product) => {
-								const index = products.indexOf(product);
-								return (
-									<option
-										value={String(index)}
-										selected={index === defaultParts[group.id as BuildField].index}
-										data-detail={detail(product)}
-									>
-										{optionLabel(group.id as BuildField, product, defaultSelection)}
-									</option>
-								);
-							})}
-						</select>
-						<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
-						<p class="mb-0 mt-2 hidden border-l-2 border-accent pl-2 text-xs leading-6 text-muted" data-hint={group.id}></p>
+			{[
+				{ groups: requiredGroups, required: true, label: '必選 / REQUIRED', offset: 1 },
+				{ groups: optionalGroups, required: false, label: '可選 / OPTIONAL', offset: requiredGroups.length + 1 },
+			].map(({ groups, required, label, offset }) => (
+				<>
+					<p class:list={['label mb-3', { 'mt-8': !required }]}>{label}</p>
+					<div class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
+						{groups.map((group, index) => (
+							<div class="border-r border-b border-line bg-paper p-4 sm:p-5">
+								<label for={group.id} class:list={['label mb-3 block', { '!text-accent': required }]}>{String(index + offset).padStart(2, '0')} / {group.en}</label>
+								<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
+								<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink" required={required}>
+									{!required && <option value="">不選</option>}
+									{group.options.map((product) => {
+										const index = products.indexOf(product);
+										return (
+											<option
+												value={String(index)}
+												selected={index === defaultParts[group.id].index}
+												data-detail={detail(product)}
+											>
+												{optionLabel(group.id, product, defaultSelection)}
+											</option>
+										);
+									})}
+								</select>
+								<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
+								<p class="mb-0 mt-2 hidden border-l-2 border-accent pl-2 text-xs leading-6 text-muted" data-hint={group.id}></p>
+							</div>
+						))}
 					</div>
-				))}
-			</div>
-
-			<p class="label mb-3 mt-8">可選 / OPTIONAL</p>
-			<div class="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
-				{optionalGroups.map((group, index) => (
-					<div class="border-r border-b border-line bg-paper p-4 sm:p-5">
-						<label for={group.id} class="label mb-3 block">{String(index + 5).padStart(2, '0')} / {group.en}</label>
-						<span class="display mb-3 block text-lg font-bold tracking-[-0.025em]">{group.label}</span>
-						<select id={group.id} name={group.id} class="w-full border border-line bg-paper px-3 py-3 font-mono text-[11px] leading-5 text-ink">
-							<option value="">不選</option>
-							{group.options.map((product) => {
-								const index = products.indexOf(product);
-								return (
-									<option
-										value={String(index)}
-										selected={index === defaultParts[group.id as BuildField].index}
-										data-detail={detail(product)}
-									>
-										{optionLabel(group.id as BuildField, product, defaultSelection)}
-									</option>
-								);
-							})}
-						</select>
-						<p class="mb-0 mt-3 font-mono text-[10px] leading-5 tracking-[0.07em] text-muted">{group.options.length} 件可選</p>
-						<p class="mb-0 mt-2 hidden border-l-2 border-accent pl-2 text-xs leading-6 text-muted" data-hint={group.id}></p>
-					</div>
-				))}
-			</div>
+				</>
+			))}
 
 			<div class="flex flex-col gap-3 border border-t-0 border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
 				<p class="m-0 max-w-[54ch] text-xs leading-6 text-muted">檢查只讀取零件資料，不會改動目錄、價格或庫存。</p>
@@ -224,7 +205,6 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 
 	const form = document.getElementById('check-build');
 	const result = document.getElementById('check-result');
-	const button = document.getElementById('check-submit');
 	const clearButton = document.getElementById('preset-clear');
 	const dataElement = document.getElementById('preset-data');
 
@@ -438,11 +418,6 @@ const optionalCount = optionalGroups.reduce((total, group) => total + group.opti
 			}
 		});
 	}
-
-	if (button instanceof HTMLButtonElement) {
-		button.removeAttribute('disabled');
-	}
-
 	// The page opens on the first suggested set, so no group starts empty.
 	const firstPreset = presetButtons[0]?.dataset.preset;
 	if (firstPreset) applyPreset(firstPreset);

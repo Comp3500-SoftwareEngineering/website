@@ -9,9 +9,9 @@
  * expensive graphics card with the latest processor, the low band pairs the two
  * cheapest, and the middle band takes the pair nearest the average price.
  */
-import type { Product } from '../data/products';
+import type { Product, ProductKind } from '../data/products';
 
-export type BuildField = 'cpu' | 'board' | 'gpu' | 'psu' | 'ram' | 'storage' | 'case' | 'cooler';
+export type BuildField = ProductKind;
 
 export interface PresetPart {
 	/** Catalogue name, matched exactly. */
@@ -77,7 +77,6 @@ export const PRESETS: Preset[] = [
 
 export interface ResolvedPart {
 	index: number;
-	name: string;
 	reason: string;
 }
 
@@ -85,17 +84,6 @@ export type ResolvedPreset = Record<BuildField, ResolvedPart>;
 
 /** The order the page uses for its eight groups. */
 export const FIELD_ORDER: BuildField[] = ['cpu', 'board', 'gpu', 'psu', 'ram', 'storage', 'case', 'cooler'];
-
-export const FIELD_LABELS: Record<BuildField, string> = {
-	cpu: '處理器',
-	board: '主機板',
-	gpu: '顯示卡',
-	psu: '電源供應器',
-	ram: '記憶體',
-	storage: '儲存裝置',
-	case: '機箱',
-	cooler: '散熱',
-};
 
 /** Turn a preset's names into catalogue positions, so the page can select them. */
 export function resolvePreset(preset: Preset, catalogue: Product[]): ResolvedPreset {
@@ -107,7 +95,7 @@ export function resolvePreset(preset: Preset, catalogue: Product[]): ResolvedPre
 		if (index === -1) {
 			throw new Error(`建議配置缺少零件：${part.name}`);
 		}
-		resolved[field] = { index, name: part.name, reason: part.reason };
+		resolved[field] = { index, reason: part.reason };
 	}
 
 	return resolved;
@@ -120,12 +108,8 @@ function priceValue(price: string): number {
 
 /** Total of the eight parts, read from the catalogue prices. */
 export function presetTotal(preset: Preset, catalogue: Product[]): number {
-	return FIELD_ORDER.reduce((total, field) => {
-		const name = preset.parts[field].name;
-		const product = catalogue.find((item) => item.name === name);
-		if (!product) throw new Error(`建議配置缺少零件：${name}`);
-		return total + priceValue(product.price);
-	}, 0);
+	const resolved = resolvePreset(preset, catalogue);
+	return FIELD_ORDER.reduce((total, field) => total + priceValue(catalogue[resolved[field].index].price), 0);
 }
 
 export function formatTotal(total: number): string {
