@@ -11,15 +11,9 @@ const path = Astro.url.pathname;
 			<input id="site-search" name="q" type="search" placeholder="Search parts, brands or models" class="input h-12 w-full bg-raised pl-4 pr-14 text-base text-ink placeholder:text-muted" />
 			<button type="submit" aria-label="Search products" class="btn btn-ghost btn-square absolute right-0 top-0 z-control h-12 w-12 color-active"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></button>
 		</form>
-		<div class="col-start-2 row-start-1 flex items-center gap-2 md:col-start-auto md:row-start-auto md:gap-5">
-		<nav class="flex items-center gap-6 text-sm" aria-label="Main navigation">
+		<nav class="col-start-2 row-start-1 flex items-center gap-6 text-sm md:col-start-auto md:row-start-auto" aria-label="Main navigation">
 			<a href="/" class="hidden min-h-11 items-center md:inline-flex" aria-current={path === '/' ? 'page' : undefined}>Home</a>
 			<a href="/products/" class="inline-flex min-h-11 items-center" aria-current={path === '/products/' ? 'page' : undefined}>Components</a>
 		</nav>
-		<button class="btn btn-ghost btn-square min-h-11 min-w-11" type="button" data-theme-toggle aria-label="Dark mode" aria-pressed="true" hidden>
-			<svg class="theme-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></svg>
-			<svg class="theme-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" /></svg>
-		</button>
-		</div>
 	</div>
 </header>

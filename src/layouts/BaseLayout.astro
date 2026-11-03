@@ -15,38 +15,9 @@ const {
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 	<head>
 		<meta charset="UTF-8" />
-		<script is:inline id="theme-init">
-			const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-			let chosenTheme;
-			try {
-				const saved = window.localStorage.getItem('comp3500-theme');
-				if (saved === 'light' || saved === 'dark') chosenTheme = saved;
-			} catch { /* Storage can be blocked; switching still works for this page. */ }
-
-			function applyTheme(theme) {
-				document.documentElement.dataset.theme = theme;
-				document.querySelector('[data-theme-toggle]')?.setAttribute('aria-pressed', String(theme === 'dark'));
-			}
-			applyTheme(chosenTheme ?? (systemTheme.matches ? 'dark' : 'light'));
-
-			document.addEventListener('DOMContentLoaded', () => {
-				const toggle = document.querySelector('[data-theme-toggle]');
-				if (!toggle) return;
-				toggle.hidden = false;
-				applyTheme(document.documentElement.dataset.theme);
-				toggle.addEventListener('click', () => {
-					chosenTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-					applyTheme(chosenTheme);
-					try { window.localStorage.setItem('comp3500-theme', chosenTheme); } catch { /* Keep the in-memory choice. */ }
-				});
-			});
-			systemTheme.addEventListener('change', (event) => {
-				if (!chosenTheme) applyTheme(event.matches ? 'dark' : 'light');
-			});
-		</script>
 		<meta name="viewport" content="width=device-width" />
 		<meta name="description" content={description} />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />

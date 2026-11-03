@@ -49,7 +49,6 @@ h1, h2, h3 { font-style: normal; min-width: 0; overflow-wrap: anywhere; text-wra
 header nav a { padding-inline: 8px; border-radius: 6px; transition: background-color var(--duration-state) ease; }
 header nav a:hover { background: var(--color-hover); }
 header nav a[aria-current] { color: var(--color-ink); text-decoration: underline; text-underline-offset: 6px; }
-[data-theme='dark'] .theme-sun, [data-theme='light'] .theme-moon { display: none; }
 [hidden] { display: none !important; }
 .category-nav { overflow-x: auto; scrollbar-width: thin; }
 .category-nav ul { display: flex; width: max-content; gap: 4px; padding: 2px; margin: 0; list-style: none; }

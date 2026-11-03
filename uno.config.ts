@@ -3,7 +3,7 @@ import { presetDaisy } from '@ameinhardt/unocss-preset-daisy';
 
 export default defineConfig({
 	// Newer daisyUI releases currently fail in the community preset's CSS parser.
-	presets: [presetDaisy({ themes: ['light', 'dark'] }), presetWind4()],
+	presets: [presetDaisy({ themes: ['light'] }), presetWind4()],
 	separators: [':'],
 	theme: {
 		colors: {
