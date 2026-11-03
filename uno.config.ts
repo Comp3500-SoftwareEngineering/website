@@ -1,7 +1,10 @@
-import { defineConfig, presetWind3 } from 'unocss';
+import { defineConfig, presetWind4 } from 'unocss';
+import { presetDaisy } from '@ameinhardt/unocss-preset-daisy';
 
 export default defineConfig({
-	presets: [presetWind3()],
+	// Newer daisyUI releases currently fail in the community preset's CSS parser.
+	presets: [presetDaisy({ themes: ['light', 'dark'] }), presetWind4()],
+	separators: [':'],
 	theme: {
 		colors: {
 			ink: 'var(--color-ink)',
@@ -9,16 +12,24 @@ export default defineConfig({
 			surface: 'var(--color-surface)',
 			raised: 'var(--color-surface-raised)',
 			accent: 'var(--color-accent)',
-			line: 'var(--color-line)',
 			muted: 'var(--color-muted)',
 			accentInk: 'var(--color-accent-ink)',
 			photo: 'var(--color-photo)',
 			photoInk: 'var(--color-photo-ink)',
-			controlLine: 'var(--color-control-line)',
 		},
 	},
 	shortcuts: {
 		shell: 'mx-auto w-full max-w-[1280px] px-4 sm:px-6',
-		label: 'font-mono text-[10px] uppercase tracking-[0.16em] text-muted',
+		'color-base': 'text-ink',
+		'color-secondary': 'text-muted',
+		'color-active': 'text-accent',
+		'bg-base': 'bg-paper',
+		'bg-secondary': 'bg-surface',
+		'btn-action': 'btn btn-ghost min-h-11 text-sm',
+		'z-control': 'z-2',
+		'section-heading': 'm-0 text-xl font-650 tracking-tight sm:text-2xl',
+		'catalogue-grid': 'grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6',
+		'catalogue-list': 'flex flex-col',
+		'product-meta': 'm-0 text-xs font-mono tabular-nums text-muted',
 	},
 });

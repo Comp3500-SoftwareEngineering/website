@@ -1,20 +1,25 @@
 ---
 const path = Astro.url.pathname;
 ---
-<header class="border-b border-line bg-surface">
-	<div class="shell grid gap-3 py-3 md:h-[72px] md:grid-cols-[220px_minmax(0,1fr)_auto] md:items-center md:gap-8 md:py-0">
+<header class="bg-secondary">
+	<div class="shell grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-3 md:min-h-[84px] md:grid-cols-[184px_minmax(0,1fr)_auto] md:items-center md:gap-8">
 		<div class="flex items-center justify-between">
-			<a href="/" class="inline-flex min-h-11 items-center text-xl font-800 tracking-tight" aria-label="Comp3500 首頁">COMP<span class="text-accent">/</span>3500</a>
-			<a href="/products/" class="flex min-h-11 items-center text-sm md:hidden">全部零件</a>
+			<a href="/" class="inline-flex min-h-11 flex-col justify-center" aria-label="Comp3500 home"><span class="text-xl font-800 tracking-tight sm:text-2xl">COMP<span class="text-accent">/</span>3500</span><span class="mt-1 text-xs tracking-wide text-muted">PC components</span></a>
 		</div>
-		<form action="/products/" role="search" class="relative w-full">
-			<label class="sr-only" for="site-search">搜尋零件</label>
-			<input id="site-search" name="q" type="search" placeholder="搜尋零件、品牌或型號" class="h-11 w-full rounded-md border border-controlLine bg-paper pl-4 pr-14 text-sm text-ink placeholder:text-muted" />
-			<button type="submit" aria-label="搜尋商品" class="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-md border-0 bg-transparent text-muted hover:text-ink"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></button>
+		<form action="/products/" role="search" class="relative col-span-2 row-start-2 w-full md:col-span-1 md:row-start-auto">
+			<label class="sr-only" for="site-search">Search components</label>
+			<input id="site-search" name="q" type="search" placeholder="Search parts, brands or models" class="input h-12 w-full bg-raised pl-4 pr-14 text-base text-ink placeholder:text-muted" />
+			<button type="submit" aria-label="Search products" class="btn btn-ghost btn-square absolute right-0 top-0 z-control h-12 w-12 color-active"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></button>
 		</form>
-		<nav class="hidden items-center gap-6 text-sm md:flex" aria-label="主要導覽">
-			<a href="/" class="inline-flex min-h-11 items-center" aria-current={path === '/' ? 'page' : undefined}>首頁</a>
-			<a href="/products/" class="inline-flex min-h-11 items-center" aria-current={path === '/products/' ? 'page' : undefined}>全部零件</a>
+		<div class="col-start-2 row-start-1 flex items-center gap-2 md:col-start-auto md:row-start-auto md:gap-5">
+		<nav class="flex items-center gap-6 text-sm" aria-label="Main navigation">
+			<a href="/" class="hidden min-h-11 items-center md:inline-flex" aria-current={path === '/' ? 'page' : undefined}>Home</a>
+			<a href="/products/" class="inline-flex min-h-11 items-center" aria-current={path === '/products/' ? 'page' : undefined}>Components</a>
 		</nav>
+		<button class="btn btn-ghost btn-square min-h-11 min-w-11" type="button" data-theme-toggle aria-label="Dark mode" aria-pressed="true" hidden>
+			<svg class="theme-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></svg>
+			<svg class="theme-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" /></svg>
+		</button>
+		</div>
 	</div>
 </header>

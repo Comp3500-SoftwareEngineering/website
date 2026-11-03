@@ -22,6 +22,13 @@ test('all products have unique detail routes and known categories', () => {
 	}
 });
 
+test('catalogue display text is English', () => {
+	for (const category of categories) assert.doesNotMatch(category.name, /\p{Script=Han}/u);
+	for (const product of products) {
+		assert.doesNotMatch([product.name, product.spec, product.code, product.imageAlt ?? ''].join(' '), /\p{Script=Han}/u);
+	}
+});
+
 test('brand metadata makes Intel and NVIDIA products discoverable', () => {
 	const searchable = (product) => `${product.name} ${(product.searchBrands ?? []).join(' ')}`;
 	assert.equal(products.filter((product) => matchesSearch(searchable(product), 'Intel')).length, 2);

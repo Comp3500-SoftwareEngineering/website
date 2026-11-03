@@ -5,14 +5,20 @@ import { categories, products } from '../../data/products';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 const sections = categories.map((category) => ({ ...category, products: products.filter((product) => product.category === category.id) }));
 ---
-<BaseLayout title="全部零件 | Comp3500-SoftwareEngineering" description="瀏覽處理器、顯示卡、主機板、記憶體及其他砌機零件。">
-	<div class="shell grid gap-5 py-5 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-6 lg:py-8">
-		<aside class="min-w-0"><h2 class="mb-2 mt-0 hidden text-sm text-muted lg:block">商品分類</h2><CategoryNav /></aside>
+<BaseLayout title="All components | Comp3500-SoftwareEngineering" description="Browse processors, graphics cards, motherboards, memory and other PC components.">
+	<div class="shell grid gap-6 py-5 lg:grid-cols-[184px_minmax(0,1fr)] lg:gap-8 lg:py-8">
+		<aside class="min-w-0"><div class="lg:sticky lg:top-6"><h2 class="mb-4 mt-0 hidden text-sm font-500 color-secondary lg:block">Categories</h2><CategoryNav /></div></aside>
 		<div class="min-w-0">
-				<div class="mb-5 flex flex-wrap items-center justify-between gap-3"><h1 class="m-0 text-2xl font-700">全部零件</h1><span id="result-count" class="text-sm text-muted" aria-live="polite">共 {products.length} 件商品</span></div>
-				<div id="search-state" hidden class="mb-5 flex flex-wrap items-center gap-3 text-sm text-muted"><span id="search-summary" class="break-all"></span><a href="/products/" class="inline-flex min-h-11 items-center text-accent">清除搜尋 ×</a></div>
-			<div id="empty-results" hidden class="rounded-md border border-line p-6 text-sm">找不到符合的零件。 <a href="/products/" class="text-accent underline">清除搜尋</a></div>
-			{sections.map((section) => <section id={section.id} class="mb-9 scroll-mt-4" data-section><h2 class="mb-4 text-xl font-700">{section.name}</h2><ProductGrid products={section.products} /></section>)}
+			<nav aria-label="Breadcrumb" class="breadcrumbs mb-4 p-0 text-xs color-secondary"><ul><li><a href="/">Home</a></li><li aria-current="page">All components</li></ul></nav>
+			<div class="mb-7 flex flex-wrap items-end justify-between gap-3"><h1 class="m-0 text-3xl font-650 tracking-tight">All components</h1><span id="result-count" class="product-meta" aria-live="polite">Products: {products.length}</span></div>
+			<div id="search-state" hidden class="mb-5 flex flex-wrap items-center gap-3 text-sm text-muted"><span id="search-summary" class="break-all"></span><a href="/products/" class="inline-flex min-h-11 items-center text-accent">Clear search ×</a></div>
+			<div id="empty-results" hidden class="catalogue-panel p-6 text-sm">No matching components. <a href="/products/" class="text-accent underline">Clear search</a></div>
+			{sections.map((section) => (
+				<section id={section.id} class="catalogue-panel mb-6 scroll-mt-6" data-section>
+					<div class="catalogue-section-title"><h2 class="m-0 text-base font-600">{section.name}</h2><span class="product-meta" data-section-count>Items: {section.products.length}</span></div>
+					<ProductGrid products={section.products} presentation="list" />
+				</section>
+			))}
 		</div>
 	</div>
 </BaseLayout>
@@ -24,7 +30,7 @@ const sections = categories.map((category) => ({ ...category, products: products
 	const searchState = document.querySelector<HTMLElement>('#search-state');
 	const searchSummary = document.querySelector('#search-summary');
 	if (searchState) searchState.hidden = !query.trim();
-	if (searchSummary) searchSummary.textContent = `搜尋「${query}」`;
+	if (searchSummary) searchSummary.textContent = `Results for “${query}”`;
 	let count = 0;
 	document.querySelectorAll<HTMLElement>('[data-section]').forEach((section) => {
 		let sectionCount = 0;
@@ -34,10 +40,12 @@ const sections = categories.map((category) => ({ ...category, products: products
 			if (matches) sectionCount++;
 		});
 		section.hidden = sectionCount === 0;
+		const sectionLabel = section.querySelector('[data-section-count]');
+		if (sectionLabel) sectionLabel.textContent = `Items: ${sectionCount}`;
 		count += sectionCount;
 	});
 	const resultCount = document.querySelector('#result-count');
-	if (resultCount) resultCount.textContent = `共 ${count} 件商品`;
+	if (resultCount) resultCount.textContent = `Products: ${count}`;
 	const empty = document.querySelector<HTMLElement>('#empty-results');
 	if (empty) empty.hidden = count !== 0;
 </script>

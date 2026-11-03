@@ -1,0 +1,18 @@
+---
+import type { ProductKind } from '../data/products';
+interface Props { kind?: ProductKind }
+const { kind } = Astro.props;
+const paths: Record<ProductKind, string> = {
+	cpu: 'M7 7h10v10H7z M9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4',
+	gpu: 'M3 6h18v12H3z M7 10h3v4H7zm7 0h3v4h-3zM6 18v3m4-3v3',
+	board: 'M5 3h14v18H5z M8 6h6v6H8zm0 10h8m0-10v6',
+	ram: 'M3 7h18v9H3z M6 10h2m3 0h2m3 0h2M6 16v3m4-3v3m4-3v3m4-3v3',
+	storage: 'M3 7h18v10H3z M7 10h5v4H7zm9 0v4M5 17v2m14-2v2',
+	psu: 'M4 4h16v16H4z M8 8h8v8H8zm2-2v2m4-2v2m-4 8v2m4-2v2',
+	case: 'M6 3h12v18H6z M9 6h6m-6 4h6m-6 4h6m-6 4h2',
+	cooler: 'M5 5h14v14H5z M9 9h6v6H9zM8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3',
+};
+---
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+	<path d={kind ? paths[kind] : 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z'} />
+</svg>

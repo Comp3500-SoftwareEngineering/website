@@ -1,12 +1,15 @@
 ---
-import { categories } from '../data/products';
+import { categories, products } from '../data/products';
+import PartIcon from './PartIcon.astro';
+interface Props { horizontal?: boolean }
+const { horizontal = false } = Astro.props;
 const isCatalogue = Astro.url.pathname === '/products/';
 ---
-<nav aria-label="商品分類" class="category-nav overflow-x-auto lg:overflow-visible">
-	<div class="flex w-max gap-1 lg:w-auto lg:flex-col">
-		<a href="/products/" class="category-link" aria-current={isCatalogue ? 'page' : undefined}>全部零件</a>
-		{categories.map((category) => <a href={`/products/#${category.id}`} data-category={category.id} class="category-link justify-between gap-4">{category.name}<span class="hidden text-xs text-muted lg:block">↗</span></a>)}
-	</div>
+<nav aria-label="Product categories" class:list={['category-nav', { 'category-horizontal': horizontal }]}>
+	<ul>
+		<li><a href="/products/" class="category-link" aria-current={isCatalogue ? 'page' : undefined}><PartIcon /><span>All components</span></a></li>
+		{categories.map((category) => <li><a href={`/products/#${category.id}`} data-category={category.id} class="category-link"><PartIcon kind={products.find((product) => product.category === category.id)?.kind} /><span>{category.name}</span><span class="category-count">{products.filter((product) => product.category === category.id).length}</span></a></li>)}
+	</ul>
 </nav>
 
 <script>

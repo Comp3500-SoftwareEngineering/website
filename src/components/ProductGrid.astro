@@ -1,21 +1,27 @@
 ---
 import { categories, productSlug } from '../data/products';
 import type { Product } from '../data/products';
-interface Props { products: Product[] }
-const { products } = Astro.props;
+import PartIcon from './PartIcon.astro';
+interface Props { products: Product[]; presentation?: 'grid' | 'list' }
+const { products, presentation = 'grid' } = Astro.props;
 ---
-<div class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+<div class:list={['product-collection', presentation === 'list' ? 'catalogue-list' : 'catalogue-grid']}>
 	{products.map((product) => (
-			<article class="min-w-0 rounded-md border border-line bg-surface" data-product data-search={`${product.name} ${product.code} ${product.spec} ${(product.searchBrands ?? []).join(' ')} ${categories.find((category) => category.id === product.category)?.name ?? ''}`}>
-				<a href={`/products/${productSlug(product)}/`} class="product-link flex h-full flex-col">
-					<div class="flex h-[130px] shrink-0 items-center justify-center overflow-hidden rounded-t-md bg-photo p-3 lg:h-[180px]">
-						{product.image ? <img src={product.image} alt={product.imageAlt ?? product.name} width="800" height="800" class="h-full w-full object-contain mix-blend-multiply" loading="lazy" decoding="async" /> : <span class="text-xs text-photoInk">暫無商品圖片</span>}
-					</div>
-					<div class="flex flex-1 flex-col p-3 sm:p-4">
-					<p class="m-0 text-[11px] text-muted">{product.code}</p>
-					<h3 class="mb-0 mt-2 text-[14px] font-600 leading-5 sm:text-base">{product.name}</h3>
-					<p class="mb-0 mt-2 text-xs leading-5 text-muted">{product.spec}</p>
-						<p class="mb-0 mt-auto pt-4 text-lg font-700 tabular-nums">{product.price}</p>
+		<article class="product-entry min-w-0" data-product data-search={`${product.name} ${product.code} ${product.spec} ${(product.searchBrands ?? []).join(' ')} ${categories.find((category) => category.id === product.category)?.name ?? ''}`}>
+			<a href={`/products/${productSlug(product)}/`} class="product-link">
+				<div class:list={['product-media', { 'has-photo': !!product.image }]}>
+					{product.image
+						? <img src={product.image} alt={product.imageAlt ?? product.name} width="800" height="800" loading="lazy" decoding="async" />
+						: <><PartIcon kind={product.kind} /><span>No image</span></>}
+				</div>
+				<div class="product-copy min-w-0">
+					<p class="product-meta">{product.code}</p>
+					<h3>{product.name}</h3>
+				</div>
+				<p class="product-spec">{product.spec}</p>
+				<div class="product-purchase">
+					<p class="product-price">{product.price}</p>
+					<span class="product-action">View specs<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></span>
 				</div>
 			</a>
 		</article>

@@ -14,14 +14,14 @@ export interface Product {
 }
 
 export const categories = [
-	{ id: 'processors', name: '處理器' },
-	{ id: 'graphics', name: '顯示卡' },
-	{ id: 'motherboards', name: '主機板' },
-	{ id: 'memory', name: '記憶體' },
-	{ id: 'storage', name: '儲存裝置' },
-	{ id: 'power', name: '電源供應器' },
-	{ id: 'cases', name: '機箱' },
-	{ id: 'cooling', name: '散熱' },
+	{ id: 'processors', name: 'Processors' },
+	{ id: 'graphics', name: 'Graphics cards' },
+	{ id: 'motherboards', name: 'Motherboards' },
+	{ id: 'memory', name: 'Memory' },
+	{ id: 'storage', name: 'Storage' },
+	{ id: 'power', name: 'Power supplies' },
+	{ id: 'cases', name: 'Cases' },
+	{ id: 'cooling', name: 'Cooling' },
 ] as const;
 
 export const products: Product[] = [
@@ -55,15 +55,15 @@ export const products: Product[] = [
 	{ category: 'power', code: 'PSU / 750 W', name: 'MAG A750GL PCIE5', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 699', kind: 'psu', searchBrands: ['MSI'] },
 	{ category: 'power', code: 'PSU / 1000 W', name: 'FOCUS GX-1000', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 1,299', kind: 'psu', searchBrands: ['Seasonic', '海韻'] },
 
-	{ category: 'cases', code: 'CASE / ATX', name: 'Fractal Design North Mid-Tower', spec: 'ATX · 胡桃木面板 · 強化玻璃', price: 'HK$ 1,099', kind: 'case', latest: true, image: '/images/products/north.webp' },
-	{ category: 'cases', code: 'CASE / ATX', name: 'H6 Flow', spec: 'ATX · 雙艙設計 · 強化玻璃', price: 'HK$ 999', kind: 'case', searchBrands: ['NZXT'] },
-	{ category: 'cases', code: 'CASE / ATX', name: '4000D Airflow', spec: 'ATX · 通風面板 · 強化玻璃', price: 'HK$ 699', kind: 'case', searchBrands: ['Corsair'] },
-	{ category: 'cases', code: 'CASE / ATX', name: 'LANCOOL 216', spec: 'ATX · 網孔面板 · 強化玻璃', price: 'HK$ 799', kind: 'case', searchBrands: ['Lian Li', '聯力'] },
+	{ category: 'cases', code: 'CASE / ATX', name: 'Fractal Design North Mid-Tower', spec: 'ATX · Walnut front panel · Tempered glass', price: 'HK$ 1,099', kind: 'case', latest: true, image: '/images/products/north.webp' },
+	{ category: 'cases', code: 'CASE / ATX', name: 'H6 Flow', spec: 'ATX · Dual-chamber · Tempered glass', price: 'HK$ 999', kind: 'case', searchBrands: ['NZXT'] },
+	{ category: 'cases', code: 'CASE / ATX', name: '4000D Airflow', spec: 'ATX · Airflow front panel · Tempered glass', price: 'HK$ 699', kind: 'case', searchBrands: ['Corsair'] },
+	{ category: 'cases', code: 'CASE / ATX', name: 'LANCOOL 216', spec: 'ATX · Mesh front panel · Tempered glass', price: 'HK$ 799', kind: 'case', searchBrands: ['Lian Li', '聯力'] },
 
-	{ category: 'cooling', code: 'COOLER / 240', name: 'Liquid Freezer III 240', spec: '2×120 mm · 一體式水冷', price: 'HK$ 899', kind: 'cooler', searchBrands: ['ARCTIC'] },
-	{ category: 'cooling', code: 'COOLER / DUAL TOWER', name: 'Thermalright Peerless Assassin 120 SE', spec: '2×120 mm · 雙塔風冷', price: 'HK$ 299', kind: 'cooler', image: '/images/products/peerless-assassin.webp' },
-	{ category: 'cooling', code: 'COOLER / DUAL TOWER', name: 'NH-D15 chromax.black', spec: '2×140 mm · 雙塔風冷', price: 'HK$ 899', kind: 'cooler', searchBrands: ['Noctua'] },
-	{ category: 'cooling', code: 'COOLER / 280', name: 'Kraken 280 RGB', spec: '2×140 mm · 一體式水冷', price: 'HK$ 1,399', kind: 'cooler', searchBrands: ['NZXT'] },
+	{ category: 'cooling', code: 'COOLER / 240', name: 'Liquid Freezer III 240', spec: '2×120 mm · AIO liquid cooler', price: 'HK$ 899', kind: 'cooler', searchBrands: ['ARCTIC'] },
+	{ category: 'cooling', code: 'COOLER / DUAL TOWER', name: 'Thermalright Peerless Assassin 120 SE', spec: '2×120 mm · Dual-tower air cooler', price: 'HK$ 299', kind: 'cooler', image: '/images/products/peerless-assassin.webp' },
+	{ category: 'cooling', code: 'COOLER / DUAL TOWER', name: 'NH-D15 chromax.black', spec: '2×140 mm · Dual-tower air cooler', price: 'HK$ 899', kind: 'cooler', searchBrands: ['Noctua'] },
+	{ category: 'cooling', code: 'COOLER / 280', name: 'Kraken 280 RGB', spec: '2×140 mm · AIO liquid cooler', price: 'HK$ 1,399', kind: 'cooler', searchBrands: ['NZXT'] },
 ];
 
 export const latestProducts = products.filter((product) => product.latest);

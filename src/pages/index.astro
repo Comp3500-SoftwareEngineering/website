@@ -2,18 +2,22 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ProductGrid from '../components/ProductGrid.astro';
 import CategoryNav from '../components/CategoryNav.astro';
-import { latestProducts, products, productSlug } from '../data/products';
+import { latestProducts, products } from '../data/products';
 const related = products.filter((product) => product.image && !product.latest);
 ---
 <BaseLayout>
-	<div class="shell grid gap-5 py-5 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-6 lg:py-8">
-		<aside class="min-w-0"><h2 class="mb-2 mt-0 hidden text-sm text-muted lg:block">商品分類</h2><CategoryNav /></aside>
-		<div class="min-w-0">
-			<section>
-					<div class="mb-4 flex flex-wrap items-center justify-between gap-3"><h1 class="m-0 flex items-center gap-3 text-2xl font-700">最新上架<span class="text-xs font-400 text-muted">{latestProducts.length} 件商品</span></h1><a href="/products/" class="inline-flex min-h-11 items-center text-sm text-muted">查看全部零件 →</a></div>
-				<ProductGrid products={latestProducts} />
-			</section>
-				<section class="mt-9"><h2 class="mb-4 text-lg font-600">主機板與散熱</h2><div class="grid gap-4 sm:grid-cols-2">{related.map((product) => <a href={`/products/${productSlug(product)}/`} class="product-link flex min-w-0 overflow-hidden rounded-md border border-line bg-surface"><div class="flex w-28 shrink-0 items-center justify-center bg-photo p-3 sm:w-32"><img src={product.image} alt={product.imageAlt ?? product.name} width="400" height="400" loading="lazy" class="h-28 w-full object-contain mix-blend-multiply" /></div><div class="flex min-w-0 flex-col p-4"><p class="m-0 text-[11px] text-muted">{product.code}</p><h3 class="mb-3 mt-2 text-sm font-500 leading-5">{product.name}</h3><p class="m-0 mt-auto text-base font-600">{product.price}</p></div></a>)}</div></section>
-		</div>
+	<div class="bg-secondary"><div class="shell py-2"><CategoryNav horizontal /></div></div>
+	<div class="shell py-6 sm:py-10">
+		<section id="latest">
+			<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+				<div><h1 class="m-0 text-3xl font-650 tracking-tight sm:text-4xl">New arrivals</h1><p class="mb-0 mt-3 text-sm color-secondary">Processors, graphics cards and parts for your next build.</p></div>
+				<a href="/products/" class="btn-action">Browse components<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></a>
+			</div>
+			<ProductGrid products={latestProducts} />
+		</section>
+		<section class="mt-12">
+			<h2 class="section-heading mb-5">Motherboards & cooling</h2>
+			<div class="catalogue-panel"><ProductGrid products={related} presentation="list" /></div>
+		</section>
 	</div>
 </BaseLayout>
