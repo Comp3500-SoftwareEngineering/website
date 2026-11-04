@@ -9,8 +9,8 @@ const sections = categories.map((category) => ({ ...category, products: products
 	<div class="shell grid gap-6 py-5 lg:grid-cols-[184px_minmax(0,1fr)] lg:gap-8 lg:py-8">
 		<aside class="min-w-0"><div class="lg:sticky lg:top-6"><h2 class="mb-4 mt-0 hidden text-sm font-500 color-secondary lg:block">Categories</h2><CategoryNav /></div></aside>
 		<div class="min-w-0">
-			<nav aria-label="Breadcrumb" class="breadcrumbs mb-4 p-0 text-xs color-secondary"><ul><li><a href="/">Home</a></li><li aria-current="page">All components</li></ul></nav>
-			<div class="mb-7 flex flex-wrap items-end justify-between gap-3"><h1 class="m-0 text-3xl font-650 tracking-tight">All components</h1><span id="result-count" class="product-meta" aria-live="polite">Products: {products.length}</span></div>
+			<nav aria-label="Breadcrumb" class="breadcrumbs mb-4 hidden p-0 text-xs color-secondary sm:block"><ul><li><a href="/">Home</a></li><li aria-current="page">All components</li></ul></nav>
+			<div class="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-7"><h1 class="m-0 text-2xl font-650 tracking-tight sm:text-3xl">All components</h1><span id="result-count" class="product-meta" aria-live="polite">Products: {products.length}</span></div>
 			<div id="search-state" hidden class="mb-5 flex flex-wrap items-center gap-3 text-sm text-muted"><span id="search-summary" class="break-all"></span><a href="/products/" class="inline-flex min-h-11 items-center text-accent">Clear search ×</a></div>
 			<div id="empty-results" hidden class="catalogue-panel p-6 text-sm">No matching components. <a href="/products/" class="text-accent underline">Clear search</a></div>
 			{sections.map((section) => (
@@ -24,28 +24,31 @@ const sections = categories.map((category) => ({ ...category, products: products
 </BaseLayout>
 <script>
 	import { matchesSearch } from '../../lib/catalogue';
-	const query = new URLSearchParams(window.location.search).get('q') ?? '';
-	const search = document.querySelector<HTMLInputElement>('#site-search');
-	if (search) search.value = query;
-	const searchState = document.querySelector<HTMLElement>('#search-state');
-	const searchSummary = document.querySelector('#search-summary');
-	if (searchState) searchState.hidden = !query.trim();
-	if (searchSummary) searchSummary.textContent = `Results for “${query}”`;
-	let count = 0;
-	document.querySelectorAll<HTMLElement>('[data-section]').forEach((section) => {
-		let sectionCount = 0;
-		section.querySelectorAll<HTMLElement>('[data-product]').forEach((product) => {
-			const matches = matchesSearch(product.dataset.search ?? '', query);
-			product.hidden = !matches;
-			if (matches) sectionCount++;
+	document.addEventListener('astro:page-load', () => {
+		const resultCount = document.querySelector('#result-count');
+		if (!resultCount) return;
+		const query = new URLSearchParams(window.location.search).get('q') ?? '';
+		const search = document.querySelector<HTMLInputElement>('#site-search');
+		if (search) search.value = query;
+		const searchState = document.querySelector<HTMLElement>('#search-state');
+		const searchSummary = document.querySelector('#search-summary');
+		if (searchState) searchState.hidden = !query.trim();
+		if (searchSummary) searchSummary.textContent = `Results for “${query}”`;
+		let count = 0;
+		document.querySelectorAll<HTMLElement>('[data-section]').forEach((section) => {
+			let sectionCount = 0;
+			section.querySelectorAll<HTMLElement>('[data-product]').forEach((product) => {
+				const matches = matchesSearch(product.dataset.search ?? '', query);
+				product.hidden = !matches;
+				if (matches) sectionCount++;
+			});
+			section.hidden = sectionCount === 0;
+			const sectionLabel = section.querySelector('[data-section-count]');
+			if (sectionLabel) sectionLabel.textContent = `Items: ${sectionCount}`;
+			count += sectionCount;
 		});
-		section.hidden = sectionCount === 0;
-		const sectionLabel = section.querySelector('[data-section-count]');
-		if (sectionLabel) sectionLabel.textContent = `Items: ${sectionCount}`;
-		count += sectionCount;
+		resultCount.textContent = `Products: ${count}`;
+		const empty = document.querySelector<HTMLElement>('#empty-results');
+		if (empty) empty.hidden = count !== 0;
 	});
-	const resultCount = document.querySelector('#result-count');
-	if (resultCount) resultCount.textContent = `Products: ${count}`;
-	const empty = document.querySelector<HTMLElement>('#empty-results');
-	if (empty) empty.hidden = count !== 0;
 </script>

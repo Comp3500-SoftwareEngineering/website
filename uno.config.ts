@@ -28,7 +28,7 @@ export default defineConfig({
 		'btn-action': 'btn btn-ghost min-h-11 text-sm',
 		'z-control': 'z-2',
 		'section-heading': 'm-0 text-xl font-650 tracking-tight sm:text-2xl',
-		'catalogue-grid': 'grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6',
+		'catalogue-grid': 'grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-y-8 lg:grid-cols-4 lg:gap-x-6',
 		'catalogue-list': 'flex flex-col',
 		'product-meta': 'm-0 text-xs font-mono tabular-nums text-muted',
 	},

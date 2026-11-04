@@ -5,7 +5,14 @@ interface Props { horizontal?: boolean }
 const { horizontal = false } = Astro.props;
 const isCatalogue = Astro.url.pathname === '/products/';
 ---
-<nav aria-label="Product categories" class:list={['category-nav', { 'category-horizontal': horizontal }]}>
+<label class="category-picker grid gap-2 lg:hidden">
+	<span>Browse categories</span>
+	<select data-category-select>
+		<option value="">All components ({products.length})</option>
+		{categories.map((category) => <option value={category.id}>{category.name} ({products.filter((product) => product.category === category.id).length})</option>)}
+	</select>
+</label>
+<nav aria-label="Product categories" class:list={['category-nav hidden lg:block', { 'category-horizontal': horizontal }]}>
 	<ul>
 		<li><a href="/products/" class="category-link" aria-current={isCatalogue ? 'page' : undefined}><PartIcon /><span>All components</span></a></li>
 		{categories.map((category) => <li><a href={`/products/#${category.id}`} data-category={category.id} class="category-link"><PartIcon kind={products.find((product) => product.category === category.id)?.kind} /><span>{category.name}</span><span class="category-count">{products.filter((product) => product.category === category.id).length}</span></a></li>)}
@@ -13,13 +20,33 @@ const isCatalogue = Astro.url.pathname === '/products/';
 </nav>
 
 <script>
+	import { navigate } from 'astro:transitions/client';
+
 	function highlightCategory() {
 		const hash = window.location.hash.slice(1);
-		for (const link of document.querySelectorAll<HTMLAnchorElement>('.category-link')) {
-			if (link.dataset.category === hash || (!hash && !link.dataset.category && window.location.pathname === '/products/')) link.setAttribute('aria-current', 'location');
+		const links = document.querySelectorAll<HTMLAnchorElement>('.category-link');
+		const category = Array.from(links).find((link) => link.dataset.category === hash)?.dataset.category ?? '';
+		for (const link of links) {
+			if (link.dataset.category === category || (!category && !link.dataset.category && window.location.pathname === '/products/')) link.setAttribute('aria-current', 'location');
 			else link.removeAttribute('aria-current');
 		}
+		const select = document.querySelector<HTMLSelectElement>('[data-category-select]');
+		if (select) select.value = category;
 	}
-	highlightCategory();
+	document.addEventListener('astro:page-load', () => {
+		highlightCategory();
+		document.querySelector<HTMLSelectElement>('[data-category-select]')?.addEventListener('change', async (event) => {
+			const select = event.currentTarget;
+			if (select instanceof HTMLSelectElement) {
+				await navigate(select.value ? `/products/#${encodeURIComponent(select.value)}` : '/products/');
+				highlightCategory();
+			}
+		});
+	});
 	window.addEventListener('hashchange', highlightCategory);
+	window.addEventListener('popstate', highlightCategory);
+	// ClientRouter's same-page hash links use pushState, which does not fire hashchange.
+	document.addEventListener('click', (event) => {
+		if (event.target instanceof Element && event.target.closest('a[href*="#"]')) requestAnimationFrame(highlightCategory);
+	});
 </script>
