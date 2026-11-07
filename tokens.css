@@ -1,6 +1,6 @@
 /* Neutral state hierarchy inspired by https://vercel.com/geist/colors. */
 /* Project rules: English UI, borderless surfaces and hover states; retain keyboard focus outlines. */
-:root, :root[data-theme='light'] {
+:root {
 	color-scheme: light;
 	--color-paper: #fafafa;
 	--color-surface: #ffffff;
@@ -26,22 +26,4 @@
 	--font-display: 'Geist Variable', sans-serif;
 	--font-body: 'Geist Variable', sans-serif;
 	--font-mono: 'Geist Mono Variable', monospace;
-}
-
-/* daisyUI components and UnoCSS utilities share the same palette. */
-:root[data-theme='light'] {
-	--color-base-100: var(--color-surface);
-	--color-base-200: var(--color-paper);
-	--color-base-300: var(--color-surface-raised);
-	--color-base-content: var(--color-ink);
-	--color-primary: var(--color-accent);
-	--color-primary-content: var(--color-accent-ink);
-	--color-accent-content: var(--color-accent-ink);
-	--color-neutral: var(--color-surface-raised);
-	--color-neutral-content: var(--color-ink);
-	--radius-box: 0.75rem;
-	--radius-field: 0.5rem;
-	--border: 0px;
-	--depth: 0;
-	--noise: 0;
 }

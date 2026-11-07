@@ -1,9 +1,7 @@
 import { defineConfig, presetWind4 } from 'unocss';
-import { presetDaisy } from '@ameinhardt/unocss-preset-daisy';
 
 export default defineConfig({
-	// Newer daisyUI releases currently fail in the community preset's CSS parser.
-	presets: [presetDaisy({ themes: ['light'] }), presetWind4()],
+	presets: [presetWind4()],
 	separators: [':'],
 	theme: {
 		colors: {
@@ -25,7 +23,7 @@ export default defineConfig({
 		'color-active': 'text-accent',
 		'bg-base': 'bg-paper',
 		'bg-secondary': 'bg-surface',
-		'btn-action': 'btn btn-ghost min-h-11 text-sm',
+		'btn-action': 'inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-600',
 		'z-control': 'z-2',
 		'section-heading': 'm-0 text-xl font-650 tracking-tight sm:text-2xl',
 		'catalogue-grid': 'grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-y-8 lg:grid-cols-4 lg:gap-x-6',

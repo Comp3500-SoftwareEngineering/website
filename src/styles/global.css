@@ -10,17 +10,17 @@ a:focus-visible, input:focus-visible, button:focus-visible, summary:focus-visibl
 button:disabled { cursor: not-allowed; opacity: 0.5; }
 button, input { font: inherit; }
 button { cursor: pointer; }
-button.btn-ghost { background: transparent; border: 0; box-shadow: none; color: var(--color-muted); transition: background-color var(--duration-state) ease, color var(--duration-state) ease; }
+button.btn-ghost { background: transparent; border: 0; color: var(--color-muted); transition: background-color var(--duration-state) ease, color var(--duration-state) ease; }
 button.btn-ghost:hover { background: var(--color-hover); color: var(--color-ink); }
 button.btn-ghost:active:not(:disabled) { background: var(--color-pressed); color: var(--color-ink); }
-a.btn-action { background: var(--color-ink); color: var(--color-paper); border: 0; box-shadow: none; transition: background-color var(--duration-state) ease; }
+a.btn-action { background: var(--color-ink); color: var(--color-paper); transition: background-color var(--duration-state) ease; }
 a.btn-action:hover { background: var(--color-primary-hover); }
 a.btn-action:active { background: var(--color-primary-pressed); }
 a.btn-action:focus-visible, button.btn-ghost:focus-visible { outline-color: var(--color-focus); }
-a.btn-action:active:not(.btn-active), button.btn:active:not(.btn-active) { translate: none; }
 input::placeholder { color: var(--color-muted); }
-input.input { border: 0; box-shadow: none; }
-input.input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+input[type='search'] { border: 0; }
+.breadcrumbs ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.breadcrumbs li + li::before { content: '/'; margin-right: 8px; opacity: 0.5; }
 h1, h2, h3 { font-style: normal; min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .product-link { display: grid; height: 100%; color: var(--color-ink); border-radius: 8px; transition: background-color var(--duration-state) ease; }
 .product-link:hover { color: var(--color-ink); }
