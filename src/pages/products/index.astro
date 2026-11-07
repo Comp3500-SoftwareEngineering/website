@@ -33,24 +33,19 @@ const sections = categories.map((category) => ({ ...category, products: products
 		const params = new URLSearchParams(window.location.search);
 		const query = params.get('q') ?? '';
 		const category = categories.find((item) => item.id === params.get('category'));
-		const heading = document.querySelector('#catalogue-heading');
-		if (heading) heading.textContent = category?.name ?? 'All components';
-		const breadcrumb = document.querySelector('#catalogue-breadcrumb');
-		if (breadcrumb) breadcrumb.textContent = category?.name ?? 'All components';
-		document.title = `${category?.name ?? 'All components'} | Comp3500-SoftwareEngineering`;
+		const label = category?.name ?? 'All components';
+		document.querySelector('#catalogue-heading')!.textContent = label;
+		document.querySelector('#catalogue-breadcrumb')!.textContent = label;
+		document.title = `${label} | Comp3500-SoftwareEngineering`;
 		document.querySelectorAll<HTMLAnchorElement>('[data-clear-search]').forEach((link) => {
 			link.href = category ? `/products/?category=${category.id}` : '/products/';
 		});
-		const search = document.querySelector<HTMLInputElement>('#site-search');
-		if (search) search.value = query;
-		const searchState = document.querySelector<HTMLElement>('#search-state');
-		const searchSummary = document.querySelector('#search-summary');
-		if (searchState) searchState.hidden = !query.trim();
-		if (searchSummary) searchSummary.textContent = `Results for “${query}”`;
+		document.querySelector<HTMLInputElement>('#site-search')!.value = query;
+		document.querySelector<HTMLElement>('#search-state')!.hidden = !query.trim();
+		document.querySelector('#search-summary')!.textContent = `Results for “${query}”`;
 		let count = 0;
 		document.querySelectorAll<HTMLElement>('[data-section]').forEach((section) => {
-			const title = section.querySelector<HTMLElement>('.catalogue-section-title');
-			if (title) title.hidden = !!category;
+			section.querySelector<HTMLElement>('.catalogue-section-title')!.hidden = !!category;
 			let sectionCount = 0;
 			section.querySelectorAll<HTMLElement>('[data-product]').forEach((product) => {
 				const matches = (!category || section.id === category.id) && matchesSearch(product.dataset.search ?? '', query);
@@ -58,12 +53,10 @@ const sections = categories.map((category) => ({ ...category, products: products
 				if (matches) sectionCount++;
 			});
 			section.hidden = sectionCount === 0;
-			const sectionLabel = section.querySelector('[data-section-count]');
-			if (sectionLabel) sectionLabel.textContent = `Items: ${sectionCount}`;
+			section.querySelector('[data-section-count]')!.textContent = `Items: ${sectionCount}`;
 			count += sectionCount;
 		});
 		resultCount.textContent = `Products: ${count}`;
-		const empty = document.querySelector<HTMLElement>('#empty-results');
-		if (empty) empty.hidden = count !== 0;
+		document.querySelector<HTMLElement>('#empty-results')!.hidden = count !== 0;
 	});
 </script>
