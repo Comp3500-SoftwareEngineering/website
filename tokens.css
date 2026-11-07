@@ -9,13 +9,11 @@
 	--color-pressed: #dedede;
 	--color-ink: #171717;
 	--color-accent: #171717;
-	--color-accent-ink: #fafafa;
 	--color-primary-hover: #383838;
 	--color-primary-pressed: #0a0a0a;
 	--color-focus: #0070f3;
 	--color-muted: #666666;
 	--color-photo: #f0f0f0;
-	--color-photo-ink: #555555;
 	--gradient-page: radial-gradient(ellipse 56rem 30rem at 80% 8rem, rgb(0 112 243 / 0.07), transparent 70%), radial-gradient(ellipse 40rem 24rem at 20% 12rem, rgb(126 65 210 / 0.04), transparent 70%);
 	--gradient-surface: linear-gradient(145deg, #ffffff, #fafafa 70%);
 	--gradient-media: linear-gradient(135deg, #fafafa, #e8e8e8);
@@ -23,7 +21,6 @@
 	--duration-press: 80ms;
 	--duration-release: 180ms;
 	--ease-release: cubic-bezier(0.2, 0.8, 0.2, 1);
-	--font-display: 'Geist Variable', sans-serif;
 	--font-body: 'Geist Variable', sans-serif;
 	--font-mono: 'Geist Mono Variable', monospace;
 }
