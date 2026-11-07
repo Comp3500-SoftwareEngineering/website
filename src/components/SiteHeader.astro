@@ -10,7 +10,7 @@ const path = Astro.url.pathname;
 			<input id="search-category" name="category" type="hidden" disabled />
 			<label class="sr-only" for="site-search">Search components</label>
 			<input id="site-search" name="q" type="search" placeholder="Search components" class="h-12 rounded-lg w-full bg-raised pl-4 pr-14 text-base text-ink placeholder:text-muted" />
-			<button type="submit" aria-label="Search products" class="btn-ghost absolute inline-flex items-center justify-center rounded-lg right-0 top-0 z-2 h-12 w-12 color-active"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></button>
+			<button type="submit" aria-label="Search products" class="btn-ghost absolute inline-flex items-center justify-center rounded-lg right-0 top-0 z-2 h-12 w-12 text-accent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></button>
 		</form>
 		<nav class="col-start-2 row-start-1 flex items-center gap-6 text-sm md:col-start-auto md:row-start-auto" aria-label="Main navigation">
 			<a href="/" class="hidden min-h-11 items-center md:inline-flex" aria-current={path === '/' ? 'page' : undefined}>Home</a>

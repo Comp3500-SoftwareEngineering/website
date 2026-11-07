@@ -16,8 +16,6 @@ export default defineConfig({
 	},
 	shortcuts: {
 		shell: 'mx-auto w-full max-w-[1280px] px-4 sm:px-6',
-		'color-secondary': 'text-muted',
-		'color-active': 'text-accent',
 		'bg-secondary': 'bg-surface',
 		'btn-action': 'inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-600',
 		'section-heading': 'm-0 text-xl font-650 tracking-tight sm:text-2xl',
