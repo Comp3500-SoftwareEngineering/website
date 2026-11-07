@@ -7,6 +7,7 @@ const path = Astro.url.pathname;
 			<a href="/" class="inline-flex min-h-11 flex-col justify-center" aria-label="Comp3500 home"><span class="text-xl font-800 tracking-tight sm:text-2xl">COMP<span class="text-accent">/</span>3500</span><span class="mt-1 hidden text-xs tracking-wide text-muted sm:block">PC components</span></a>
 		</div>
 		<form action="/products/" role="search" class="relative col-span-2 row-start-2 w-full md:col-span-1 md:row-start-auto">
+			<input id="search-category" name="category" type="hidden" disabled />
 			<label class="sr-only" for="site-search">Search components</label>
 			<input id="site-search" name="q" type="search" placeholder="Search components" class="input h-12 w-full bg-raised pl-4 pr-14 text-base text-ink placeholder:text-muted" />
 			<button type="submit" aria-label="Search products" class="btn btn-ghost btn-square absolute right-0 top-0 z-control h-12 w-12 color-active"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></button>

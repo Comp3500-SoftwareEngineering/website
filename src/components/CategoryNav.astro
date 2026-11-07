@@ -4,49 +4,69 @@ import PartIcon from './PartIcon.astro';
 interface Props { horizontal?: boolean }
 const { horizontal = false } = Astro.props;
 const isCatalogue = Astro.url.pathname === '/products/';
+const items = [
+	{ id: '', name: 'All components', count: products.length, kind: undefined },
+	...categories.map((category) => ({
+		...category,
+		count: products.filter((product) => product.category === category.id).length,
+		kind: products.find((product) => product.category === category.id)?.kind,
+	})),
+];
 ---
-<label class="category-picker grid gap-2 lg:hidden">
-	<span>Browse categories</span>
-	<select data-category-select>
-		<option value="">All components ({products.length})</option>
-		{categories.map((category) => <option value={category.id}>{category.name} ({products.filter((product) => product.category === category.id).length})</option>)}
-	</select>
-</label>
+<details class="category-browser lg:hidden">
+	<summary class="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-4 text-sm font-550">
+		<PartIcon /><span>Browse categories</span>
+		<svg class="category-chevron ml-auto" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+	</summary>
+	<nav aria-label="Product categories" class="px-2 pb-2">
+		<ul class="m-0 grid grid-cols-2 list-none gap-1 p-0 sm:grid-cols-3">
+			{items.map((item) => (
+				<li class:list={['min-w-0', { 'col-span-2 sm:col-span-3': !item.id }]}>
+					<a href={item.id ? `/products/?category=${item.id}` : '/products/'} data-category={item.id} class="category-link category-choice" aria-current={isCatalogue && !item.id ? 'page' : undefined}>
+						<PartIcon kind={item.kind} />
+						<span class="category-choice-copy"><span>{item.name}</span><span class="category-choice-count">{item.count} items</span></span>
+						<svg class="category-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+					</a>
+				</li>
+			))}
+		</ul>
+	</nav>
+</details>
 <nav aria-label="Product categories" class:list={['category-nav hidden lg:block', { 'category-horizontal': horizontal }]}>
 	<ul>
-		<li><a href="/products/" class="category-link" aria-current={isCatalogue ? 'page' : undefined}><PartIcon /><span>All components</span></a></li>
-		{categories.map((category) => <li><a href={`/products/#${category.id}`} data-category={category.id} class="category-link"><PartIcon kind={products.find((product) => product.category === category.id)?.kind} /><span>{category.name}</span><span class="category-count">{products.filter((product) => product.category === category.id).length}</span></a></li>)}
+		{items.map((item) => (
+			<li><a href={item.id ? `/products/?category=${item.id}` : '/products/'} data-category={item.id} class="category-link" aria-current={isCatalogue && !item.id ? 'page' : undefined}>
+				<PartIcon kind={item.kind} /><span>{item.name}</span><span class="category-count">{item.count}</span>
+			</a></li>
+		))}
 	</ul>
 </nav>
 
 <script>
-	import { navigate } from 'astro:transitions/client';
-
-	function highlightCategory() {
-		const hash = window.location.hash.slice(1);
-		const links = document.querySelectorAll<HTMLAnchorElement>('.category-link');
-		const category = Array.from(links).find((link) => link.dataset.category === hash)?.dataset.category ?? '';
-		for (const link of links) {
-			if (link.dataset.category === category || (!category && !link.dataset.category && window.location.pathname === '/products/')) link.setAttribute('aria-current', 'location');
-			else link.removeAttribute('aria-current');
-		}
-		const select = document.querySelector<HTMLSelectElement>('[data-category-select]');
-		if (select) select.value = category;
-	}
+	import { categories } from '../data/products';
 	document.addEventListener('astro:page-load', () => {
-		highlightCategory();
-		document.querySelector<HTMLSelectElement>('[data-category-select]')?.addEventListener('change', async (event) => {
-			const select = event.currentTarget;
-			if (select instanceof HTMLSelectElement) {
-				await navigate(select.value ? `/products/#${encodeURIComponent(select.value)}` : '/products/');
-				highlightCategory();
-			}
+		const params = new URLSearchParams(location.search);
+		const isCatalogue = location.pathname === '/products/';
+		const category = categories.find((item) => item.id === params.get('category'));
+		document.querySelectorAll<HTMLAnchorElement>('.category-link').forEach((link) => {
+			if (isCatalogue && link.dataset.category === (category?.id ?? '')) link.setAttribute('aria-current', 'page');
+			else link.removeAttribute('aria-current');
+			const url = new URL(link.href);
+			if (isCatalogue && params.get('q')) url.searchParams.set('q', params.get('q') ?? '');
+			link.href = `${url.pathname}${url.search}`;
 		});
+		const input = document.querySelector<HTMLInputElement>('#search-category');
+		if (input) {
+			input.value = isCatalogue ? category?.id ?? '' : '';
+			input.disabled = !input.value;
+		}
 	});
-	window.addEventListener('hashchange', highlightCategory);
-	window.addEventListener('popstate', highlightCategory);
-	// ClientRouter's same-page hash links use pushState, which does not fire hashchange.
-	document.addEventListener('click', (event) => {
-		if (event.target instanceof Element && event.target.closest('a[href*="#"]')) requestAnimationFrame(highlightCategory);
+	document.addEventListener('keydown', (event) => {
+		if (event.key !== 'Escape') return;
+		const browser = document.querySelector<HTMLDetailsElement>('.category-browser[open]');
+		if (browser) {
+			browser.open = false;
+			browser.querySelector('summary')?.focus();
+		}
 	});
 </script>

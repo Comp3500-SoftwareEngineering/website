@@ -28,7 +28,7 @@ try {
 			const columns = getComputedStyle(document.querySelector('.catalogue-grid')).gridTemplateColumns.split(' ').length;
 			if (columns !== ${width < 640 ? 1 : width < 1024 ? 2 : 4}) throw Error('Incorrect responsive columns');
 			if (${width} < 640 && document.querySelector('.product-action').getBoundingClientRect().height < 44) throw Error('Small mobile action');
-			if (${width} < 1024 && getComputedStyle(document.querySelector('.category-picker')).display === 'none') throw Error('Missing mobile categories');
+			if (${width} < 1024 && getComputedStyle(document.querySelector('.category-browser')).display === 'none') throw Error('Missing mobile categories');
 		`);
 	}
 	browser('click', 'a.btn-action');
@@ -36,14 +36,18 @@ try {
 	for (const product of products) {
 		// Keep automated history updates below Chromium's navigation flood limit.
 		browser('wait', '500');
+		browser('click', 'header nav a[href="/products/"]');
+		wait("!location.search && document.querySelector('#result-count')?.textContent === 'Products: 32'");
 		const route = `/products/${productSlug(product)}/`;
 		browser('click', `main .product-link[href="${route}"]`);
 		wait(`location.pathname === ${JSON.stringify(route)} && document.querySelector('main h1')?.textContent === ${JSON.stringify(product.name)}`);
 		check(`if (document.title !== ${JSON.stringify(`${product.name} | Comp3500-SoftwareEngineering`)}) throw Error('Stale page title');`);
-		browser('click', `main a[href="/products/#${product.category}"]`);
-		wait(`location.pathname === '/products/' && document.querySelector('[data-category-select]')?.value === '${product.category}' && document.querySelector('#result-count')?.textContent === 'Products: 32'`);
+		browser('click', `main a[href="/products/?category=${product.category}"]`);
+		wait(`location.pathname === '/products/' && new URLSearchParams(location.search).get('category') === '${product.category}' && document.querySelector('#result-count')?.textContent === 'Products: 4'`);
 		check();
 	}
+	browser('click', '.category-nav [data-category=""]');
+	wait("!location.search && document.querySelector('#result-count')?.textContent === 'Products: 32'");
 	search('Intel', 2);
 	search('NVIDIA', 2);
 	browser('back');
@@ -57,28 +61,73 @@ try {
 	browser('click', '#empty-results a');
 	wait("!location.search && document.querySelector('#result-count')?.textContent === 'Products: 32'");
 	for (const category of ['graphics', 'memory']) {
-		browser('click', `[data-category="${category}"]`);
-		wait(`location.hash === '#${category}' && document.querySelector('[data-category="${category}"]')?.hasAttribute('aria-current')`);
+		browser('click', `.category-nav [data-category="${category}"]`);
+		wait(`new URLSearchParams(location.search).get('category') === '${category}' && document.querySelector('.category-nav [data-category="${category}"]')?.hasAttribute('aria-current')`);
 		check();
 	}
 	browser('back');
-	wait("location.hash === '#graphics' && document.querySelector('[data-category=graphics]')?.hasAttribute('aria-current')");
+	wait("new URLSearchParams(location.search).get('category') === 'graphics' && document.querySelector('.category-nav [data-category=graphics]')?.hasAttribute('aria-current')");
 	check();
 	browser('set', 'viewport', '390', '844');
 	for (const category of categories) {
-		browser('select', '[data-category-select]', category.id);
-		wait(`location.hash === '#${category.id}' && document.querySelector('[data-category-select]')?.value === '${category.id}' && document.querySelector('[data-category="${category.id}"]')?.hasAttribute('aria-current')`);
-		check();
+		browser('click', '.category-browser summary');
+		browser('click', `.category-browser [data-category="${category.id}"]`);
+		wait(`new URLSearchParams(location.search).get('category') === '${category.id}' && document.querySelector('#catalogue-heading')?.textContent === '${category.name}' && document.querySelector('.category-browser [data-category="${category.id}"]')?.hasAttribute('aria-current')`);
+		check(`
+			if (document.querySelector('.category-browser').open) throw Error('Category panel stayed open after selection');
+			if (document.querySelectorAll('[data-product]:not([hidden])').length !== 4) throw Error('Category did not filter products');
+			if (document.querySelectorAll('[data-section]:not([hidden])').length !== 1) throw Error('Unrelated categories visible');
+		`);
 	}
+	for (const width of [320, 390, 768]) {
+		browser('set', 'viewport', String(width), '844');
+		browser('click', '.category-browser summary');
+		check(`
+			const panel = document.querySelector('.category-browser');
+			const results = document.querySelector('[data-section]:not([hidden])');
+			if (panel.getBoundingClientRect().bottom > results.getBoundingClientRect().top) throw Error('Categories obscure products');
+			if (document.documentElement.scrollWidth > innerWidth) throw Error('Category panel overflow');
+			for (const link of panel.querySelectorAll('a')) {
+				if (link.getBoundingClientRect().height < 44 || link.scrollWidth > link.clientWidth) throw Error('Unusable category target');
+			}
+		`);
+		browser('press', 'Escape');
+		check("if (document.querySelector('.category-browser').open || document.activeElement !== document.querySelector('.category-browser summary')) throw Error('Escape did not restore focus');");
+	}
+	browser('set', 'viewport', '390', '844');
+	browser('click', '.category-browser summary');
+	browser('click', '.category-browser [data-category="graphics"]');
+	wait("document.querySelector('#catalogue-heading')?.textContent === 'Graphics cards'");
+	search('NVIDIA', 2);
+	check("if (new URLSearchParams(location.search).get('category') !== 'graphics') throw Error('Search lost category');");
+	browser('click', '.category-browser summary');
+	browser('click', '.category-browser [data-category="processors"]');
+	wait("document.querySelector('#catalogue-heading')?.textContent === 'Processors' && document.querySelector('#result-count')?.textContent === 'Products: 0'");
+	check("if (document.querySelector('#site-search').value !== 'NVIDIA') throw Error('Category change lost search');");
+	browser('click', '#empty-results a');
+	wait("document.querySelector('#result-count')?.textContent === 'Products: 4' && !new URLSearchParams(location.search).has('q')");
+	check("if (new URLSearchParams(location.search).get('category') !== 'processors') throw Error('Clear search lost category');");
+	browser('focus', '.category-browser summary');
+	browser('press', 'Enter');
+	check("if (!document.querySelector('.category-browser').open) throw Error('Keyboard could not open categories');");
+	browser('click', '.category-browser [data-category="processors"]');
+	wait("!document.querySelector('.category-browser')?.open && document.querySelector('#result-count')?.textContent === 'Products: 4'");
+	check();
 	browser('focus', '.skip-link');
 	browser('press', 'Enter');
-	wait("location.hash === '#top' && document.querySelector('[data-category-select]')?.value === ''");
+	wait("location.hash === '#top' && document.querySelector('.category-browser [data-category=processors]')?.hasAttribute('aria-current')");
 	check();
 	browser('focus', '#site-search');
 	check("if (getComputedStyle(document.activeElement).outlineStyle !== 'solid') throw Error('Missing keyboard focus');");
+	for (const [category, title] of [['graphics', 'Graphics cards'], ['unknown', 'All components']]) {
+		browser('open', `${baseUrl}/products/?category=${category}&q=NVIDIA`);
+		wait(`document.querySelector('#catalogue-heading')?.textContent === '${title}' && document.querySelector('#result-count')?.textContent === 'Products: 2'`);
+		browser('eval', 'window.navigationProbe = { document, time: performance.timeOrigin };');
+		check(`if (!document.querySelector('.category-browser [data-category="${category === 'unknown' ? '' : category}"]')?.hasAttribute('aria-current')) throw Error('Incorrect direct-load category');`);
+	}
 	console.log(`Navigation passed for ${products.length} product routes, repeated search, history, mobile categories and responsive layouts.`);
 } catch (error) {
-	console.error(browser('eval', `({ url: location.href, category: document.querySelector('[data-category-select]')?.value, count: document.querySelector('#result-count')?.textContent })`));
+	console.error(browser('eval', `({ url: location.href, category: document.querySelector('#catalogue-heading')?.textContent, count: document.querySelector('#result-count')?.textContent })`));
 	console.error(browser('console'));
 	console.error(browser('errors'));
 	throw error;

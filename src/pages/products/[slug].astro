@@ -10,7 +10,7 @@ const category = categories.find((item) => item.id === product.category);
 ---
 <BaseLayout title={`${product.name} | Comp3500-SoftwareEngineering`}>
 	<div class="shell py-6 sm:py-10">
-		<a href={`/products/#${product.category}`} class="inline-flex min-h-11 items-center text-sm text-muted">← Back to {category?.name ?? 'all components'}</a>
+		<a href={`/products/?category=${product.category}`} class="inline-flex min-h-11 items-center text-sm text-muted">← Back to {category?.name ?? 'all components'}</a>
 		<div class:list={['mt-4 grid gap-6 md:gap-x-10', { 'md:grid-cols-2 md:grid-rows-[auto_1fr]': !!product.image }]}>
 			<div class:list={['min-w-0 max-w-[65ch]', { 'md:col-start-2': !!product.image }]}><p class="mb-2 mt-0 text-sm color-secondary">{category?.name}</p><h1 class="m-0 text-2xl font-650 leading-tight tracking-tight sm:text-4xl">{product.name}</h1></div>
 				{product.image && <div class="flex aspect-square items-center justify-center rounded-xl bg-photo p-6 md:col-start-1 md:row-span-2 md:row-start-1 md:min-h-[400px] md:aspect-auto">
