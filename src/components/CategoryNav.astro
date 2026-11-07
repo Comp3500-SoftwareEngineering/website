@@ -4,6 +4,7 @@ import PartIcon from './PartIcon.astro';
 interface Props { horizontal?: boolean }
 const { horizontal = false } = Astro.props;
 const isCatalogue = Astro.url.pathname === '/products/';
+const href = (id: string) => (id ? `/products/?category=${id}` : '/products/');
 const items = [
 	{ id: '', name: 'All components', count: products.length, kind: undefined },
 	...categories.map((category) => ({
@@ -22,7 +23,7 @@ const items = [
 		<ul class="m-0 grid grid-cols-2 list-none gap-1 p-0 sm:grid-cols-3">
 			{items.map((item) => (
 				<li class:list={['min-w-0', { 'col-span-2 sm:col-span-3': !item.id }]}>
-					<a href={item.id ? `/products/?category=${item.id}` : '/products/'} data-category={item.id} class="category-link category-choice" aria-current={isCatalogue && !item.id ? 'page' : undefined}>
+					<a href={href(item.id)} data-category={item.id} class="category-link category-choice" aria-current={isCatalogue && !item.id ? 'page' : undefined}>
 						<PartIcon kind={item.kind} />
 						<span class="category-choice-copy"><span>{item.name}</span><span class="category-choice-count">{item.count} items</span></span>
 						<svg class="category-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -35,7 +36,7 @@ const items = [
 <nav aria-label="Product categories" class:list={['category-nav hidden lg:block', { 'category-horizontal': horizontal }]}>
 	<ul>
 		{items.map((item) => (
-			<li><a href={item.id ? `/products/?category=${item.id}` : '/products/'} data-category={item.id} class="category-link" aria-current={isCatalogue && !item.id ? 'page' : undefined}>
+			<li><a href={href(item.id)} data-category={item.id} class="category-link" aria-current={isCatalogue && !item.id ? 'page' : undefined}>
 				<PartIcon kind={item.kind} /><span>{item.name}</span><span class="category-count">{item.count}</span>
 			</a></li>
 		))}
