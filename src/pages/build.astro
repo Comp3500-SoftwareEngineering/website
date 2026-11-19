@@ -1,0 +1,606 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PartIcon from '../components/PartIcon.astro';
+import { products, productSlug } from '../data/products';
+import { formatHkd, slots } from '../lib/custom-build';
+import { slotChips } from '../lib/part-filter';
+
+const partsIn = (slot: string) => products.filter((product) => product.category === slot);
+---
+
+<BaseLayout title="Custom build | Comp3500-SoftwareEngineering" description="Pick one part for each category, set quantities and see the total for your PC build.">
+	<noscript><p class="shell pt-6 text-sm text-muted">Custom build needs JavaScript.</p></noscript>
+	<div id="custom-build" class="shell py-6 sm:py-8" data-view="parts">
+		<h1 class="m-0 text-2xl font-650 tracking-tight sm:text-3xl">Custom build</h1>
+		<div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<div class="flex min-w-0 items-center gap-2">
+				<div id="build-tabs" class="build-tabs" role="group" aria-label="Builds"></div>
+				<button id="build-add" type="button" class="btn-ghost build-text-button">New build</button>
+			</div>
+			<div id="build-actions" class="flex flex-wrap gap-1">
+				<button id="build-rename" type="button" class="btn-ghost build-text-button">Rename</button>
+				<button id="build-share" type="button" class="btn-ghost build-text-button">Share</button>
+				<button id="build-delete" type="button" class="btn-ghost build-text-button">Delete</button>
+			</div>
+			<div id="build-confirm" class="flex flex-wrap items-center gap-2" hidden>
+				<p id="build-confirm-text" class="m-0 text-sm"></p>
+				<button id="build-confirm-delete" type="button" class="btn-ghost build-text-button">Delete</button>
+				<button id="build-confirm-cancel" type="button" class="btn-ghost build-text-button">Cancel</button>
+			</div>
+		</div>
+		<p id="build-status" class="mb-0 mt-3 min-h-5 text-sm text-muted" aria-live="polite"></p>
+		<p id="build-save-status" class="mt-2 text-sm" role="status"></p>
+		<div id="build-match" class="mt-3" aria-live="polite">
+			<p id="build-match-status" class="m-0 text-sm font-600"></p>
+			<ul id="build-match-notes" class="m-0 mt-2 list-none p-0 text-sm"></ul>
+		</div>
+		<div id="build-share-fallback" class="mt-3 flex flex-wrap items-center gap-3" hidden>
+			<label class="text-sm" for="build-share-link">Copy this link</label>
+			<input id="build-share-link" class="build-field min-w-0 flex-1" type="text" readonly />
+		</div>
+
+		<div id="build-columns" class="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
+			<div class="catalogue-panel">
+				{slots.map((slot, index) => (
+					<div class="build-slot" data-slot={slot.id} aria-current={index === 0 ? 'true' : undefined}>
+						<button type="button" class="build-slot-select" data-select-slot aria-label={`${slot.name}: Not selected`}>
+							<span class="build-media" aria-hidden="true">
+								<img data-photo alt="" width="64" height="64" hidden />
+								<span data-icon><PartIcon kind={slot.kind} /></span>
+							</span>
+							<span class="min-w-0">
+								<span class="block text-sm font-600">{slot.name}</span>
+								<span class="product-meta" data-slot-code hidden></span>
+								<span class="mt-1 block text-base font-600" data-slot-part>Not selected</span>
+								<span class="product-spec" data-slot-spec hidden></span>
+							</span>
+						</button>
+						<div class="build-slot-side">
+							<div class="build-quantity" data-quantity-controls hidden>
+								<button type="button" class="btn-ghost build-step" data-decrease disabled aria-label="Decrease quantity">−</button>
+								<span data-qty class="min-w-4 text-center text-sm font-650 tabular-nums">1</span>
+								<button type="button" class="btn-ghost build-step" data-increase aria-label="Increase quantity">+</button>
+							</div>
+							<div class="text-right">
+								<p class="product-price" data-line></p>
+								<p class="product-meta" data-line-detail hidden></p>
+							</div>
+							<button type="button" class="btn-ghost build-step" data-remove hidden aria-label="Remove">×</button>
+						</div>
+						<p class="build-slot-warning" data-slot-warning hidden></p>
+					</div>
+				))}
+			</div>
+
+			<section id="build-picker" class="build-picker catalogue-panel" aria-label="Part picker">
+				<div class="p-4">
+					<label class="sr-only" for="picker-slot">Slot</label>
+					<select id="picker-slot" class="build-field w-full">
+						{slots.map((slot) => <option value={slot.id}>{slot.name}</option>)}
+					</select>
+					<details id="picker-filters" class="build-filters mt-4" open>
+						<summary>Filters</summary>
+						<div class="mt-3">
+							{slots.map((slot) => (
+								<div class="build-chips" data-chips={slot.id} hidden={slot.id !== 'processors'}>
+									{slotChips(partsIn(slot.id)).map((chip) => (
+										<button type="button" class="build-chip" data-chip={chip} aria-pressed="false">{chip}</button>
+									))}
+								</div>
+							))}
+							<div class="build-match mt-3" role="group" aria-label="Match">
+								<button type="button" data-match="all" aria-pressed="true">Match all</button>
+								<button type="button" data-match="any" aria-pressed="false">Match any</button>
+							</div>
+							<div class="build-match mt-3" role="group" aria-label="Compatibility">
+								<button type="button" data-compat="on" aria-pressed="true">Compatible only</button>
+								<button type="button" data-compat="off" aria-pressed="false">Show all parts</button>
+							</div>
+						</div>
+					</details>
+					<div class="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px]">
+						<div>
+							<label class="sr-only" for="picker-search">Search parts</label>
+							<input id="picker-search" class="build-field w-full" type="search" placeholder="Search parts" />
+						</div>
+						<div>
+							<label class="sr-only" for="picker-sort">Sort</label>
+							<select id="picker-sort" class="build-field w-full">
+								<option value="default">Default order</option>
+								<option value="price-asc">Price: low to high</option>
+								<option value="price-desc">Price: high to low</option>
+							</select>
+						</div>
+					</div>
+					<p id="picker-count" class="product-meta mb-0 mt-3">Parts: {partsIn('processors').length}</p>
+				</div>
+				<div class="build-results">
+					{slots.map((slot) => (
+						<div data-results={slot.id} hidden={slot.id !== 'processors'}>
+							{partsIn(slot.id).map((product) => (
+								<button type="button" class="build-result" data-part={productSlug(product)} data-slot={slot.id} aria-pressed="false">
+									<span class="build-media" aria-hidden="true">
+										{product.image
+											? <img src={product.image} alt="" width="48" height="48" />
+											: <PartIcon kind={product.kind} />}
+									</span>
+									<span class="min-w-0 flex-1 text-left">
+										<span class="product-meta">{product.code}</span>
+										<span class="mt-1 block text-base font-600">{product.name}</span>
+										<span class="product-spec">{product.spec}</span>
+									</span>
+									<span class="text-right">
+										<span class="product-price">{product.price}</span>
+										<span class="product-meta mt-1 block" data-fit hidden>Fits</span>
+										<span class="product-meta mt-1 block" data-select-label>Select</span>
+									</span>
+								</button>
+							))}
+						</div>
+					))}
+					<p id="picker-empty" class="m-0 px-4 py-6 text-sm" hidden>No matching parts. <button id="picker-clear" type="button" class="btn-ghost build-text-button">Clear filters</button></p>
+				</div>
+			</section>
+		</div>
+
+		<section id="build-summary" class="catalogue-panel mt-6" hidden>
+			<h2 class="m-0 px-4 py-4 text-base font-600 sm:px-5">Summary</h2>
+			<div class="build-summary-table">
+				<div class="build-summary-head"><span>Slot</span><span>Part</span><span>Quantity</span><span>Unit price</span><span>Line total</span></div>
+				{slots.map((slot) => (
+					<div class="build-summary-row" data-summary-slot={slot.id}>
+						<span class="font-600">{slot.name}</span>
+						<span><span data-summary-part>Not selected</span><a data-summary-link class="underline" hidden></a></span>
+						<span class="build-summary-value"><span class="build-summary-label">Quantity</span><span data-summary-qty>—</span></span>
+						<span class="build-summary-value"><span class="build-summary-label">Unit price</span><span data-summary-unit>—</span></span>
+						<span class="build-summary-value"><span class="build-summary-label">Line total</span><span data-summary-line>—</span></span>
+					</div>
+				))}
+				<div class="build-summary-row build-summary-total"><span>Total</span><span id="build-summary-total">{formatHkd(0)}</span></div>
+			</div>
+		</section>
+
+		<div id="build-bar" class="build-bar">
+			<p id="build-selected" class="m-0 text-sm text-muted">0 of {slots.length} selected</p>
+			<p class="m-0 text-sm">Total <span id="build-total" class="text-3xl font-650 tabular-nums">{formatHkd(0)}</span></p>
+			<a id="build-next" class="btn-action" href="/build/?view=summary"><span id="build-next-label">View summary</span></a>
+		</div>
+	</div>
+</BaseLayout>
+
+<script>
+	import { navigate } from 'astro:transitions/client';
+	import { products, productSlug } from '../data/products';
+	import {
+		STORAGE_KEY,
+		activeBuild,
+		addBuild,
+		buildTotal,
+		choosePart,
+		decodeShare,
+		deleteBuild,
+		encodeShare,
+		findPart,
+		formatHkd,
+		lineTotal,
+		removePart,
+		renameBuild,
+		restoreShared,
+		selectedCount,
+		setQuantity,
+		slots,
+		switchBuild,
+	} from '../lib/custom-build';
+	import { evaluateBuild, filterOptions, productFits } from '../lib/build-match';
+	import { filterParts } from '../lib/part-filter';
+	import type { MatchMode, SortOrder } from '../lib/part-filter';
+	import type { BuildState, SlotId } from '../lib/custom-build';
+	import { BuildSession } from '../lib/build-session';
+
+	const session = new BuildSession(() => window.localStorage, navigator.locks);
+	window.addEventListener('beforeunload', (event) => {
+		if (session.dirty) event.preventDefault();
+	});
+
+	document.addEventListener('astro:page-load', async () => {
+		const root = document.querySelector<HTMLElement>('#custom-build');
+		if (!root) return;
+		const field = <ElementType extends Element>(selector: string) => root.querySelector<ElementType>(selector);
+
+		const showSaveStatus = () => {
+			const status = document.querySelector('#build-save-status');
+			if (status) status.textContent = session.message;
+		};
+		const write = async (value: BuildState) => {
+			const pending = session.save(value);
+			showSaveStatus();
+			const saved = await pending;
+			showSaveStatus();
+			return saved;
+		};
+
+		session.refresh();
+		let state = session.state;
+		const shared = decodeShare(location.search);
+		if (shared) {
+			state = restoreShared(state, shared);
+			const saved = await write(state);
+			if (!root.isConnected) return;
+			if (saved) {
+				navigate('/build/', { history: 'replace' });
+				return;
+			}
+		}
+
+		const view = new URLSearchParams(location.search).get('view') === 'summary' ? 'summary' : 'parts';
+		const firstEmpty = () => slots.find((slot) => !activeBuild(state).parts[slot.id])?.id ?? slots[0].id;
+		let activeSlot: SlotId = firstEmpty();
+		let query = '';
+		let selectedChips: string[] = [];
+		let mode: MatchMode = 'all';
+		let sort: SortOrder = 'default';
+		let compatOnly = true;
+		let confirming = false;
+		let statusTimer = 0;
+
+		const setStatus = (text: string, temporary = false) => {
+			const status = field<HTMLElement>('#build-status');
+			if (!status) return;
+			status.textContent = text;
+			window.clearTimeout(statusTimer);
+			if (temporary) statusTimer = window.setTimeout(() => { if (status.textContent === text) status.textContent = ''; }, 2000);
+		};
+
+		const render = () => {
+			showSaveStatus();
+			const build = activeBuild(state);
+			const match = evaluateBuild(build);
+			root.dataset.view = view;
+			field<HTMLElement>('#build-columns')!.hidden = view === 'summary';
+			field<HTMLElement>('#build-summary')!.hidden = view !== 'summary';
+			field<HTMLElement>('#build-share-fallback')!.hidden = true;
+
+			const tabs = field<HTMLElement>('#build-tabs')!;
+			const focused = document.activeElement instanceof HTMLButtonElement && tabs.contains(document.activeElement)
+				? document.activeElement.dataset.buildId : undefined;
+			tabs.replaceChildren();
+			for (const item of state.builds) {
+				const tab = document.createElement('button');
+				tab.type = 'button';
+				tab.className = 'build-tab';
+				tab.dataset.buildId = item.id;
+				tab.textContent = item.name;
+				tab.setAttribute('aria-pressed', String(item.id === build.id));
+				tab.addEventListener('click', () => activate(item.id));
+				tabs.append(tab);
+				if (item.id === focused) tab.focus();
+			}
+
+			field<HTMLButtonElement>('#build-share')!.disabled = selectedCount(build) === 0;
+			field<HTMLElement>('#build-actions')!.hidden = confirming;
+			field<HTMLElement>('#build-confirm')!.hidden = !confirming;
+			field<HTMLElement>('#build-confirm-text')!.textContent = `Delete “${build.name}”?`;
+
+			for (const slot of slots) {
+				const row = root.querySelector<HTMLElement>(`[data-slot="${slot.id}"]`)!;
+				const part = build.parts[slot.id];
+				const product = part ? findPart(slot.id, part.slug) : undefined;
+				const chosen = product ? `${slot.name}: ${product.name}` : `${slot.name}: Not selected`;
+				row.toggleAttribute('data-filled', Boolean(product));
+				if (slot.id === activeSlot) row.setAttribute('aria-current', 'true');
+				else row.removeAttribute('aria-current');
+				row.querySelector('[data-select-slot]')!.setAttribute('aria-label', chosen);
+				row.querySelector('[data-slot-part]')!.textContent = product ? product.name : 'Not selected';
+				const code = row.querySelector<HTMLElement>('[data-slot-code]')!;
+				const spec = row.querySelector<HTMLElement>('[data-slot-spec]')!;
+				code.hidden = !product;
+				spec.hidden = !product;
+				code.textContent = product?.code ?? '';
+				spec.textContent = product?.spec ?? '';
+				const controls = row.querySelector<HTMLElement>('[data-quantity-controls]')!;
+				controls.hidden = !product;
+				row.querySelector('[data-qty]')!.textContent = product ? String(part!.quantity) : '';
+				row.querySelector('[data-line]')!.textContent = product ? formatHkd(lineTotal(slot.id, part!)) : '';
+				const detail = row.querySelector<HTMLElement>('[data-line-detail]')!;
+				const several = Boolean(product && part!.quantity > 1);
+				detail.hidden = !several;
+				detail.textContent = several ? `${part!.quantity} × ${product!.price}` : '';
+				const photo = row.querySelector<HTMLImageElement>('[data-photo]')!;
+				const icon = row.querySelector<HTMLElement>('[data-icon]')!;
+				if (product?.image) {
+					photo.src = product.image;
+					photo.alt = '';
+					photo.hidden = false;
+					icon.hidden = true;
+				} else {
+					photo.hidden = true;
+					photo.removeAttribute('src');
+					icon.hidden = false;
+				}
+				const remove = row.querySelector<HTMLButtonElement>('[data-remove]')!;
+				remove.hidden = !product;
+				if (product) remove.setAttribute('aria-label', `Remove ${product.name}`);
+				row.querySelector<HTMLButtonElement>('[data-decrease]')!.disabled = !product || part!.quantity <= 1;
+				row.querySelector<HTMLButtonElement>('[data-increase]')!.disabled = !product || part!.quantity >= 9;
+				const slotNotes = match.warnings.filter((item) => item.slotIds.includes(slot.id));
+				const slotWarning = row.querySelector<HTMLElement>('[data-slot-warning]')!;
+				slotWarning.hidden = slotNotes.length === 0;
+				slotWarning.textContent = slotNotes.map((item) => item.message).join(' ');
+
+				const summary = root.querySelector<HTMLElement>(`[data-summary-slot="${slot.id}"]`)!;
+				const summaryName = summary.querySelector<HTMLElement>('[data-summary-part]')!;
+				const summaryLink = summary.querySelector<HTMLAnchorElement>('[data-summary-link]')!;
+				summaryName.textContent = product ? product.name : 'Not selected';
+				summaryName.hidden = Boolean(product);
+				summaryLink.hidden = !product;
+				if (product) {
+					summaryLink.href = `/products/${productSlug(product)}/`;
+					summaryLink.textContent = product.name;
+				}
+				summary.querySelector('[data-summary-qty]')!.textContent = product ? String(part!.quantity) : '—';
+				summary.querySelector('[data-summary-unit]')!.textContent = product ? product.price : '—';
+				summary.querySelector('[data-summary-line]')!.textContent = product ? formatHkd(lineTotal(slot.id, part!)) : '—';
+			}
+
+			field<HTMLSelectElement>('#picker-slot')!.value = activeSlot;
+			const search = field<HTMLInputElement>('#picker-search')!;
+			if (search.value !== query) search.value = query;
+			field<HTMLSelectElement>('#picker-sort')!.value = sort;
+			for (const button of root.querySelectorAll<HTMLButtonElement>('[data-match]')) {
+				button.setAttribute('aria-pressed', String(button.dataset.match === mode));
+			}
+			for (const button of root.querySelectorAll<HTMLButtonElement>('[data-compat]')) {
+				button.setAttribute('aria-pressed', String((button.dataset.compat === 'on') === compatOnly));
+			}
+			for (const group of root.querySelectorAll<HTMLElement>('[data-chips]')) group.hidden = group.dataset.chips !== activeSlot;
+			for (const chip of root.querySelectorAll<HTMLButtonElement>(`[data-chips="${activeSlot}"] [data-chip]`)) {
+				chip.setAttribute('aria-pressed', String(selectedChips.some((item) => item.toLowerCase() === chip.dataset.chip?.toLowerCase())));
+			}
+			for (const results of root.querySelectorAll<HTMLElement>('[data-results]')) results.hidden = results.dataset.results !== activeSlot;
+			const filtered = filterParts(
+				products.filter((product) => product.category === activeSlot),
+				{ query, chips: selectedChips, mode, sort },
+			);
+			const visible = compatOnly ? filterOptions(activeSlot, build, filtered) : filtered;
+			const list = root.querySelector<HTMLElement>(`[data-results="${activeSlot}"]`)!;
+			for (const product of visible) list.append(list.querySelector(`[data-part="${productSlug(product)}"]`)!);
+			for (const row of list.querySelectorAll<HTMLElement>('[data-part]')) {
+				const chosen = build.parts[activeSlot]?.slug === row.dataset.part;
+				const product = row.dataset.part ? findPart(activeSlot, row.dataset.part) : undefined;
+				row.hidden = !visible.some((item) => productSlug(item) === row.dataset.part);
+				row.setAttribute('aria-pressed', String(chosen));
+				row.querySelector('[data-select-label]')!.textContent = chosen ? 'Selected' : 'Select';
+				const fit = row.querySelector<HTMLElement>('[data-fit]')!;
+				fit.hidden = compatOnly || !product || !productFits(product, build);
+			}
+			field<HTMLElement>('#picker-count')!.textContent = `Parts: ${visible.length}`;
+			field<HTMLElement>('#picker-empty')!.hidden = visible.length !== 0;
+
+			const statusLabel = match.status === 'needs_attention' ? 'Needs attention' : match.status === 'incomplete' ? 'Incomplete' : 'Compatible';
+			field<HTMLElement>('#build-match-status')!.textContent = statusLabel;
+			const notes = field<HTMLElement>('#build-match-notes')!;
+			notes.replaceChildren();
+			for (const item of match.warnings) {
+				const line = document.createElement('li');
+				line.textContent = item.message;
+				notes.append(line);
+			}
+
+			const count = selectedCount(build);
+			field<HTMLElement>('#build-selected')!.textContent = `${count} of ${slots.length} selected`;
+			const total = formatHkd(buildTotal(build));
+			field<HTMLElement>('#build-total')!.textContent = total;
+			field<HTMLElement>('#build-summary-total')!.textContent = total;
+			const next = field<HTMLAnchorElement>('#build-next')!;
+			const label = field<HTMLElement>('#build-next-label')!;
+			if (view === 'summary') {
+				label.textContent = 'Back to parts';
+				next.href = '/build/';
+			} else {
+				label.textContent = 'View summary';
+				next.href = '/build/?view=summary';
+			}
+		};
+
+		const activate = (id: string) => {
+			confirming = false;
+			state = switchBuild(state, id);
+			activeSlot = firstEmpty();
+			query = '';
+			selectedChips = [];
+			write(state);
+			render();
+		};
+
+		const changeSlot = (slot: SlotId) => {
+			activeSlot = slot;
+			query = '';
+			selectedChips = [];
+			render();
+			if (window.innerWidth < 1024) field<HTMLElement>('#build-picker')!.scrollIntoView({ block: 'nearest' });
+		};
+
+		field<HTMLSelectElement>('#picker-slot')!.addEventListener('change', (event) => {
+			changeSlot((event.currentTarget as HTMLSelectElement).value as SlotId);
+		});
+		field<HTMLInputElement>('#picker-search')!.addEventListener('input', (event) => {
+			query = (event.currentTarget as HTMLInputElement).value;
+			render();
+		});
+		field<HTMLSelectElement>('#picker-sort')!.addEventListener('change', (event) => {
+			sort = (event.currentTarget as HTMLSelectElement).value as SortOrder;
+			render();
+		});
+		for (const button of root.querySelectorAll<HTMLButtonElement>('[data-match]')) {
+			button.addEventListener('click', () => {
+				mode = button.dataset.match as MatchMode;
+				render();
+			});
+		}
+		for (const button of root.querySelectorAll<HTMLButtonElement>('[data-compat]')) {
+			button.addEventListener('click', () => {
+				compatOnly = button.dataset.compat === 'on';
+				render();
+			});
+		}
+		field<HTMLButtonElement>('#picker-clear')!.addEventListener('click', () => {
+			query = '';
+			selectedChips = [];
+			render();
+		});
+		field<HTMLButtonElement>('#build-add')!.addEventListener('click', () => {
+			confirming = false;
+			state = addBuild(state);
+			activeSlot = firstEmpty();
+			query = '';
+			selectedChips = [];
+			write(state);
+			render();
+		});
+		field<HTMLButtonElement>('#build-rename')!.addEventListener('click', () => {
+			const tab = root.querySelector<HTMLButtonElement>(`[data-build-id="${activeBuild(state).id}"]`);
+			if (!tab) return;
+			const input = document.createElement('input');
+			input.type = 'text';
+			input.maxLength = 24;
+			input.value = activeBuild(state).name;
+			input.className = 'build-field build-rename';
+			input.setAttribute('aria-label', 'Rename');
+			tab.replaceWith(input);
+			input.focus();
+			input.select();
+			let settled = false;
+			const finish = (save: boolean) => {
+				if (settled) return;
+				settled = true;
+				const restoreFocus = document.activeElement === input;
+				if (save) {
+					state = renameBuild(state, input.value);
+					write(state);
+				}
+				render();
+				if (restoreFocus) field<HTMLButtonElement>('#build-rename')!.focus();
+			};
+			input.addEventListener('keydown', (event) => {
+				if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+				if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+			});
+			input.addEventListener('blur', () => finish(true));
+		});
+		field<HTMLButtonElement>('#build-delete')!.addEventListener('click', () => {
+			if (selectedCount(activeBuild(state)) === 0) {
+				state = deleteBuild(state);
+				activeSlot = firstEmpty();
+				query = '';
+				selectedChips = [];
+				write(state);
+				render();
+				return;
+			}
+			confirming = true;
+			render();
+			field<HTMLButtonElement>('#build-confirm-cancel')!.focus();
+		});
+		field<HTMLButtonElement>('#build-confirm-delete')!.addEventListener('click', () => {
+			confirming = false;
+			state = deleteBuild(state);
+			activeSlot = firstEmpty();
+			query = '';
+			selectedChips = [];
+			write(state);
+			render();
+		});
+		field<HTMLButtonElement>('#build-confirm-cancel')!.addEventListener('click', () => {
+			confirming = false;
+			render();
+		});
+		field<HTMLButtonElement>('#build-share')!.addEventListener('click', async () => {
+			const build = activeBuild(state);
+			if (selectedCount(build) === 0) return;
+			const link = `${location.origin}/build/?${encodeShare(build)}`;
+			try {
+				await navigator.clipboard.writeText(link);
+				field<HTMLElement>('#build-share-fallback')!.hidden = true;
+				setStatus('Link copied', true);
+			} catch {
+				const fallback = field<HTMLElement>('#build-share-fallback')!;
+				const input = field<HTMLInputElement>('#build-share-link')!;
+				fallback.hidden = false;
+				input.value = link;
+				input.focus();
+				input.select();
+			}
+		});
+
+		root.addEventListener('click', (event) => {
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const chip = target.closest<HTMLButtonElement>('[data-chip]');
+			if (chip?.dataset.chip) {
+				const label = chip.dataset.chip;
+				const index = selectedChips.findIndex((item) => item.toLowerCase() === label.toLowerCase());
+				selectedChips = index === -1 ? [...selectedChips, label] : selectedChips.filter((_, item) => item !== index);
+				render();
+				return;
+			}
+			const decrease = target.closest('[data-decrease]');
+			const increase = target.closest('[data-increase]');
+			if (decrease || increase) {
+				const slot = target.closest<HTMLElement>('[data-slot]')!.dataset.slot as SlotId;
+				const part = activeBuild(state).parts[slot];
+				if (!part) return;
+				state = setQuantity(state, slot, part.quantity + (increase ? 1 : -1));
+				write(state);
+				render();
+				return;
+			}
+			const remove = target.closest('[data-remove]');
+			if (remove) {
+				const row = target.closest<HTMLElement>('[data-slot]')!;
+				const slot = slots.find((item) => item.id === row.dataset.slot)!;
+				state = removePart(state, slot.id);
+				write(state);
+				render();
+				setStatus(`${slot.name}: Not selected`);
+				return;
+			}
+			const result = target.closest<HTMLButtonElement>('[data-part]');
+			if (result?.dataset.part && result.dataset.slot === activeSlot) {
+				const product = findPart(activeSlot, result.dataset.part);
+				const slot = slots.find((item) => item.id === activeSlot)!;
+				state = choosePart(state, activeSlot, result.dataset.part);
+				write(state);
+				render();
+				if (product) setStatus(`${slot.name}: ${product.name}`);
+				root.querySelector<HTMLButtonElement>(`[data-results="${activeSlot}"] [data-part="${result.dataset.part}"]`)?.focus();
+				if (window.innerWidth < 1024) root.querySelector(`[data-slot="${activeSlot}"]`)?.scrollIntoView({ block: 'nearest' });
+				return;
+			}
+			const slotButton = target.closest('[data-select-slot]');
+			if (slotButton) changeSlot(slotButton.closest<HTMLElement>('[data-slot]')!.dataset.slot as SlotId);
+		});
+
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape' || !root.isConnected || !confirming) return;
+			confirming = false;
+			render();
+		};
+		document.addEventListener('keydown', onKey);
+		const onStorage = (event: StorageEvent) => {
+			if (event.key !== STORAGE_KEY && event.key !== null) return;
+			if (field('#build-tabs input')) return;
+			session.refresh();
+			state = session.state;
+			confirming = false;
+			render();
+		};
+		window.addEventListener('storage', onStorage);
+		document.addEventListener('astro:before-swap', () => {
+			document.removeEventListener('keydown', onKey);
+			window.removeEventListener('storage', onStorage);
+			window.clearTimeout(statusTimer);
+		}, { once: true });
+
+		render();
+	});
+</script>
