@@ -10,7 +10,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 
 <BaseLayout title="Custom build | Comp3500-SoftwareEngineering" description="Pick one part for each category, set quantities and see the total for your PC build.">
 	<noscript><p class="shell pt-6 text-sm text-muted">Custom build needs JavaScript.</p></noscript>
-	<div id="custom-build" class="shell py-6 sm:py-8" data-view="parts">
+	<div id="custom-build" class="shell py-6 sm:py-8">
 		<h1 class="m-0 text-2xl font-650 tracking-tight sm:text-3xl">Custom build</h1>
 		<div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 			<div class="flex min-w-0 items-center gap-2">
@@ -138,7 +138,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 							))}
 						</div>
 					))}
-					<p id="picker-empty" class="m-0 px-4 py-6 text-sm" hidden>No matching parts. <button id="picker-clear" type="button" class="btn-ghost build-text-button">Clear filters</button></p>
+					<p id="picker-empty" class="m-0 px-4 py-6 text-sm" hidden>No matching parts. <button id="picker-clear" type="button" class="btn-ghost build-text-button">Show all parts</button></p>
 				</div>
 			</section>
 		</div>
@@ -255,7 +255,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			showSaveStatus();
 			const build = activeBuild(state);
 			const match = evaluateBuild(build);
-			root.dataset.view = view;
 			field<HTMLElement>('#build-columns')!.hidden = view === 'summary';
 			field<HTMLElement>('#build-summary')!.hidden = view !== 'summary';
 			field<HTMLElement>('#build-share-fallback')!.hidden = true;
@@ -286,7 +285,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 				const part = build.parts[slot.id];
 				const product = part ? findPart(slot.id, part.slug) : undefined;
 				const chosen = product ? `${slot.name}: ${product.name}` : `${slot.name}: Not selected`;
-				row.toggleAttribute('data-filled', Boolean(product));
 				if (slot.id === activeSlot) row.setAttribute('aria-current', 'true');
 				else row.removeAttribute('aria-current');
 				row.querySelector('[data-select-slot]')!.setAttribute('aria-label', chosen);
@@ -446,6 +444,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		field<HTMLButtonElement>('#picker-clear')!.addEventListener('click', () => {
 			query = '';
 			selectedChips = [];
+			compatOnly = false;
 			render();
 		});
 		field<HTMLButtonElement>('#build-add')!.addEventListener('click', () => {
