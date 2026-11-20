@@ -1,0 +1,21 @@
+# Storefront verification map
+
+Read this index, then follow the matching feature file.
+
+## Baseline preconditions
+
+- An instance launched by `verify.sh launch` passes `verify.sh doctor`.
+- A fresh `agent-browser` session, so `localStorage` is empty.
+- Viewport 1280×900 unless the recipe sets one.
+
+## Proof and skip reporting
+
+- Save artifacts under `/tmp/verify-storefront-evidence/<feature-id>/`.
+- Report an entry point you could not reach with the command you tried and the unmet precondition. Do not report it as verified through another path.
+
+## Features
+
+- [Catalogue search](./catalogue-search.md): header search, result count, empty state, clear search.
+- [Category browsing](./category-browsing.md): sidebar and mobile drawer, category filter, combining with search.
+- [Product detail](./product-detail.md): open a product page and go back to its category.
+- [Custom build](./custom-build.md): pick parts, change quantities, total, compatibility status, saved builds, share link.

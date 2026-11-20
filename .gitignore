@@ -29,7 +29,11 @@ pnpm-debug.log*
 # agent tooling
 .hallmark/
 .agents/
-.claude/
+# Installed third-party skills stay local; project verify skills are committed.
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/verify-*/
 skills-lock.json
 
 # Local feature planning notes
