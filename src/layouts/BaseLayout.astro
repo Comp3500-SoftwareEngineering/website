@@ -19,6 +19,8 @@ const {
 <html lang="en" transition:animate="none">
 	<head>
 		<meta charset="UTF-8" />
+		<!-- Pages swap with no animation, so skip native view transitions: they freeze the page while Chrome captures it and abort after 4 s. -->
+		<script is:inline>delete Document.prototype.startViewTransition;</script>
 		<ClientRouter fallback="swap" />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="description" content={description} />
