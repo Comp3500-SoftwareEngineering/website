@@ -172,6 +172,8 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 	import { navigate } from 'astro:transitions/client';
 	import { products, productSlug } from '../data/products';
 	import {
+		MAX_NAME_LENGTH,
+		MAX_QUANTITY,
 		STORAGE_KEY,
 		activeBuild,
 		addBuild,
@@ -319,7 +321,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 				remove.hidden = !product;
 				if (product) remove.setAttribute('aria-label', `Remove ${product.name}`);
 				row.querySelector<HTMLButtonElement>('[data-decrease]')!.disabled = !product || part!.quantity <= 1;
-				row.querySelector<HTMLButtonElement>('[data-increase]')!.disabled = !product || part!.quantity >= 9;
+				row.querySelector<HTMLButtonElement>('[data-increase]')!.disabled = !product || part!.quantity >= MAX_QUANTITY;
 				const slotNotes = match.warnings.filter((item) => item.slotIds.includes(slot.id));
 				const slotWarning = row.querySelector<HTMLElement>('[data-slot-warning]')!;
 				slotWarning.hidden = slotNotes.length === 0;
@@ -461,7 +463,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			if (!tab) return;
 			const input = document.createElement('input');
 			input.type = 'text';
-			input.maxLength = 24;
+			input.maxLength = MAX_NAME_LENGTH;
 			input.value = activeBuild(state).name;
 			input.className = 'build-field build-rename';
 			input.setAttribute('aria-label', 'Rename');
