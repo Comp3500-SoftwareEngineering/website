@@ -37,7 +37,7 @@ A fully static Astro 7 site with no backend. All interactive behavior is client-
 
 ## Verification
 
-Before calling a change done, prove it with the committed verification skills in `.claude/skills/verify-*/`. They are plain Markdown and scripts, so any agent can read `SKILL.md` and follow it, even if it does not load Claude Code skills:
+Before calling a change done, prove it with the committed verification skills in `.agents/skills/verify-*/` (Codex, OpenCode and others load them from there; `.claude/skills/verify-*` are symlinks for Claude Code). They are plain Markdown and scripts, so any agent can read `SKILL.md` and follow it:
 
 - `verify-storefront`: launch an isolated preview (`.claude/skills/verify-storefront/verify.sh launch|doctor|stop`), drive features with `agent-browser`, and capture evidence. Its `features/` folder holds the per-feature journeys.
 - `verify-build-session`: every two-tab interleaving of `BuildSession` saves (`tests/build-session.interleavings.test.mjs`). It documents one known finding, a stale-read lost update under cached cross-tab storage.
