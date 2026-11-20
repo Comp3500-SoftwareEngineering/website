@@ -34,6 +34,14 @@ If it prints anything else, or fails, stop and tell the user that only UmmItKin 
 
    ## Fixes
    - …
+
+   ## Contributors
+   @login @login
+   ```
+   List the GitHub login of everyone with a commit in the range. GitHub shows their avatars on the release only when the notes @mention them:
+   ```sh
+   gh api repos/{owner}/{repo}/compare/PREV_TAG...main --jq '[.commits[].author.login] | unique | map("@" + .) | join(" ")'
+   gh api repos/{owner}/{repo}/contributors --jq 'map("@" + .login) | join(" ")'   # first release
    ```
 6. Commit the version and notes together, then tag that commit with the same notes:
    ```sh
