@@ -36,7 +36,7 @@ TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil explores the
 
 ## Working with coding agents
 
-[`AGENTS.md`](AGENTS.md) holds the commands, architecture notes, and verification rules for every agent. `CLAUDE.md` imports it for Claude Code.
+[`AGENTS.md`](AGENTS.md) holds the commands, architecture notes, and verification rules for every agent. `CLAUDE.md` is a symlink to it for Claude Code.
 
 The repo commits three verification skills in `.agents/skills/verify-*/`, with links from `.claude/skills/` for Claude Code:
 
