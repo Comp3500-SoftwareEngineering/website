@@ -4,7 +4,7 @@
 [![UnoCSS](https://img.shields.io/badge/UnoCSS-333333?style=flat-square&logo=unocss&logoColor=white)](https://unocss.dev)
 [![Bun](https://img.shields.io/badge/Bun-F9F1E1?style=flat-square&logo=bun&logoColor=black)](https://bun.sh)
 
-A static PC hardware storefront in Traditional Chinese, with product browsing, search, and detail pages. Custom build at `/build/` lets a customer assemble one part per category and read the total.
+A static PC hardware storefront with product browsing, search, and detail pages. Custom build at `/build/` lets a customer assemble one part per category and read the total.
 
 ## Development
 
