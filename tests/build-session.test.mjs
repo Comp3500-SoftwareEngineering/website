@@ -92,13 +92,13 @@ test('unreadable storage cannot be overwritten with an empty fallback', async ()
 	assert.equal(session.dirty, true);
 });
 
-test('without cross-tab locking edits remain shareable but are not written unsafely', async () => {
+test('without Web Locks saves still work and still reject stale writes', async () => {
 	const storage = memoryStorage();
 	const session = new BuildSession(() => storage, undefined);
 	const draft = pickCpu(session.state);
+	assert.equal(await session.save(draft), true);
+	assert.deepEqual(deserialize(storage.getItem()), draft);
+	storage.setItem('', serialize(pickMemory(draft)));
 	assert.equal(await session.save(draft), false);
-	assert.deepEqual(session.state, draft);
-	assert.equal(storage.getItem(), null);
-	assert.equal(session.dirty, true);
-	assert.match(session.message, /could not be saved/);
+	assert.match(session.message, /another tab/);
 });

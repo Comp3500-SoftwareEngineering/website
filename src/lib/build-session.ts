@@ -32,8 +32,9 @@ export class BuildSession {
 		this.dirty = true;
 		this.message = 'Saving builds…';
 		try {
-			if (!this.locks) throw new Error('Safe storage is unavailable');
-			return await this.locks.request(STORAGE_KEY, async () => {
+			// ponytail: no Web Locks on plain-HTTP LAN previews, so the stale check runs unlocked there; a same-instant write from another tab can still win
+			const exclusive = <T>(work: () => Promise<T>) => (this.locks ? this.locks.request(STORAGE_KEY, work) : work());
+			return await exclusive(async () => {
 				const storage = this.storage();
 				if (this.saved === undefined || storage.getItem(STORAGE_KEY) !== this.saved) {
 					this.message = 'Saved builds changed in another tab. Your edits are unsaved. Use Share to keep them before reloading.';
