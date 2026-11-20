@@ -47,6 +47,10 @@ Each formal skill records a sync commit. Read the skill before changing the code
 
 Third-party agent skills (pstack) are locked in `skills-lock.json`. Restore them with `npx skills experimental_install -y`. They go into `.agents/skills/` (read by Codex, OpenCode and others), with links in `.claude/skills/` for Claude Code.
 
+## Releases
+
+Release with the `release` skill in `.agents/skills/release/`. Only the GitHub user UmmItKin may release.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build
