@@ -35,6 +35,18 @@ A fully static Astro 7 site with no backend. All interactive behavior is client-
   - `lib/build-session.ts` (`BuildSession`) owns persistence to `localStorage` key `comp3500.custom-build.v1`. It refuses a save when another tab changed the stored value since this tab last read it, and keeps the edit as an unsaved draft.
 - **Styling.** UnoCSS with `presetWind4` only (no component library). Colors are CSS variables in `tokens.css`, exposed as theme colors in `uno.config.ts`. Hand-written component CSS lives in `src/styles/global.css`. The UI is English, light theme only.
 
+## Verification
+
+Before calling a change done, prove it with the committed verification skills in `.claude/skills/verify-*/`. They are plain Markdown and scripts, so any agent can read `SKILL.md` and follow it, even if it does not load Claude Code skills:
+
+- `verify-storefront`: launch an isolated preview (`.claude/skills/verify-storefront/verify.sh launch|doctor|stop`), drive features with `agent-browser`, and capture evidence. Its `features/` folder holds the per-feature journeys.
+- `verify-build-session`: every two-tab interleaving of `BuildSession` saves (`tests/build-session.interleavings.test.mjs`). It documents one known finding, a stale-read lost update under cached cross-tab storage.
+- `verify-share-link`: exhaustive sweep that share links and saved builds round-trip for the whole catalogue (`tests/share-link.exhaustive.test.mjs`).
+
+Each formal skill records a sync commit. Read the skill before changing the code it covers.
+
+Third-party agent skills (pstack) are locked in `skills-lock.json`. Restore them with `npx skills experimental_install -y`. They go into `.agents/skills/` (read by Codex, OpenCode and others), with links in `.claude/skills/` for Claude Code.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build
