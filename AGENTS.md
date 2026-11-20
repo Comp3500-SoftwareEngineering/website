@@ -16,17 +16,17 @@ Browser tests need a running dev or preview server and `agent-browser` on PATH:
 
 ```sh
 TEST_URL=http://localhost:4321 bun run test:navigation   # scripted journeys, viewports, no full reloads
-TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil property-based UI fuzzing, 2 min
+TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil property-based UI fuzzing, 2 min; needs `chromium`
 ```
 
-`test:ui` exits 2 on a property violation and prints a `--reproduce` command. `bombadil browser inspect <trace>` replays a run.
+`test:ui` runs `tests/ui.bombadil.sh`, which starts a headless Chromium with Chrome's history rate limit turned off, because Bombadil acts faster than any person. Pass extra Bombadil options after `--`, for example `-- --width 390 --height 844`, and set `TIME_LIMIT` to change the 2 min run. It exits 2 on a property violation and prints a `--reproduce` command. `bombadil browser inspect <trace>` replays a run.
 
 ## Architecture
 
 A fully static Astro 7 site with no backend. All interactive behavior is client-side scripts in `.astro` pages, and all data is the hard-coded catalogue in `src/data/products.ts`.
 
 - **Catalogue data.** `products.ts` holds `categories` (8 fixed ids, `as const`) and `products`. A product's URL slug is derived from its name by `productSlug`, so renaming a product changes its route, share links and saved builds. `price` is a display string (`'HK$ 2,799'`); `parsePrice` in `lib/custom-build.ts` turns it into a number. `match` holds the compatibility facts (socket, wattage, DDR generation, form factors, M.2 slots).
-- **Client navigation.** `BaseLayout.astro` enables `<ClientRouter />`, so page setup runs in `astro:page-load` handlers, not on module load. Listeners added on `document` or `window` inside a handler must be removed on `astro:before-swap` (see `build.astro`). The navigation test asserts that moving between pages never does a full reload.
+- **Client navigation.** `BaseLayout.astro` enables `<ClientRouter />` with native view transitions switched off (pages swap with no animation, and native transitions freeze the page and abort after 4 s), so page setup runs in `astro:page-load` handlers, not on module load. Listeners added on `document` or `window` inside a handler must be removed on `astro:before-swap` (see `build.astro`). The navigation test asserts that moving between pages never does a full reload.
 - **Catalogue page.** `/products/` renders every product server-side. Its script filters in place from the URL (`?category=`, `?q=`), hiding items and updating `#result-count`, heading, breadcrumb and title. Search matching is `matchesSearch` in `lib/catalogue.ts` (NFKC, case and punctuation insensitive, all terms must match). The header search form and `CategoryNav` keep `q` and `category` in sync across both.
 - **Custom builder (`/build/`).** The page script holds UI state and calls pure functions:
   - `lib/custom-build.ts` is the domain: `BuildState` (several named builds, one active), slot/part operations, totals, share-link `encodeShare`/`decodeShare`, and `serialize`/`deserialize` with validation of stored data.

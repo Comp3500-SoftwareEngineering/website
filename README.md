@@ -31,7 +31,7 @@ The browser tests need a running server and [`agent-browser`](https://github.com
 
 ```sh
 TEST_URL=http://localhost:4321 bun run test:navigation   # scripted journeys at several screen widths
-TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil explores the UI at random for 2 minutes
+TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil explores the UI at random for 2 minutes (needs chromium)
 ```
 
 ## Working with coding agents

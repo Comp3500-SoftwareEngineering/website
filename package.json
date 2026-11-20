@@ -12,7 +12,7 @@
     "check": "astro check",
     "test": "bun test",
     "test:navigation": "bun tests/navigation.browser.mjs",
-    "test:ui": "bombadil browser test --exit-on-violation --time-limit=2m ${TEST_URL:-http://localhost:4321} tests/ui.bombadil.ts",
+    "test:ui": "tests/ui.bombadil.sh",
     "astro": "astro"
   },
   "dependencies": {
