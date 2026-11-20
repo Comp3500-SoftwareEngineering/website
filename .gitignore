@@ -34,7 +34,6 @@ pnpm-debug.log*
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/verify-*/
-skills-lock.json
 
 # Local feature planning notes
 /docs/build-compatibility/*.md
