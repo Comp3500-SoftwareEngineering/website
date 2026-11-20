@@ -31,3 +31,8 @@ pnpm-debug.log*
 .agents/
 .claude/
 skills-lock.json
+
+# Local feature planning notes
+/docs/build-compatibility/*.md
+/docs/build-match/*.md
+/docs/custom-build/*.md

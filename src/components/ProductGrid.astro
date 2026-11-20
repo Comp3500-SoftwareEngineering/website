@@ -1,13 +1,14 @@
 ---
-import { categories, productSlug } from '../data/products';
+import { productSlug } from '../data/products';
 import type { Product } from '../data/products';
+import { productSearchText } from '../lib/catalogue';
 import PartIcon from './PartIcon.astro';
 interface Props { products: Product[]; presentation?: 'grid' | 'list' }
 const { products, presentation = 'grid' } = Astro.props;
 ---
 <div class:list={['product-collection', presentation === 'list' ? 'catalogue-list' : 'catalogue-grid']}>
 	{products.map((product) => (
-		<article class="product-entry min-w-0" data-product data-search={`${product.name} ${product.code} ${product.spec} ${(product.searchBrands ?? []).join(' ')} ${categories.find((category) => category.id === product.category)?.name ?? ''}`}>
+		<article class="product-entry min-w-0" data-product data-search={productSearchText(product)}>
 			<a href={`/products/${productSlug(product)}/`} class="product-link">
 				<div class:list={['product-media', { 'has-photo': !!product.image }]}>
 					{product.image
