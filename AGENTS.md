@@ -12,6 +12,8 @@ bun test tests/custom-build.test.mjs  # one file
 bun test -t "quantity is a whole"     # one test by name
 ```
 
+CI (`.github/workflows/ci.yml`) runs `check`, `test` and `build` on every push to `main` and every pull request. The browser tests are not in CI.
+
 Browser tests need a running dev or preview server and `agent-browser` on PATH:
 
 ```sh
