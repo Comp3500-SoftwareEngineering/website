@@ -19,6 +19,17 @@ bun run astro dev --background
 
 Run `bun run astro dev status` to find the local URL. Run `bun run astro dev stop` to stop the server.
 
+### Sign-in
+
+Set these public values in `.env` locally or in the deployment build environment, then rebuild.
+
+```sh
+PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Enable email magic links and Google sign-in in Supabase Auth. Set the Site URL and allow each deployed or local `/login/` redirect URL. Register the callback URL shown by Supabase in Google's OAuth settings. Configure custom SMTP for public email delivery. Keep Google and SMTP secrets in the provider dashboard. [Email setup](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) · [SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
+
 ## Checks and build
 
 ```sh
