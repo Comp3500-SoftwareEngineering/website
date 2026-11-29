@@ -41,13 +41,14 @@ export function slotChips(parts: readonly Product[]): string[] {
 
 export function filterParts(parts: readonly Product[], filter: PartFilter): Product[] {
 	const wanted = filter.chips.map((chip) => chip.toLowerCase());
+	const query = filter.query.trim();
 	const kept = parts.filter((product) => {
-		if (!matchesSearch(productSearchText(product), filter.query)) return false;
+		if (query && !matchesSearch(productSearchText(product), query)) return false;
 		if (!wanted.length) return true;
 		const own = partChips(product).map((chip) => chip.toLowerCase());
 		return filter.mode === 'all' ? wanted.every((chip) => own.includes(chip)) : wanted.some((chip) => own.includes(chip));
 	});
 	if (filter.sort === 'default') return kept;
 	const direction = filter.sort === 'price-asc' ? 1 : -1;
-	return [...kept].sort((left, right) => direction * (parsePrice(left.price) - parsePrice(right.price)));
+	return kept.sort((left, right) => direction * (parsePrice(left.price) - parsePrice(right.price)));
 }
