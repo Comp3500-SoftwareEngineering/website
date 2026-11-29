@@ -20,3 +20,11 @@ const path = Astro.url.pathname;
 		</nav>
 	</div>
 </header>
+
+<style>
+	@media (width < 375px) {
+		.shell { grid-template-columns: minmax(0, 1fr); }
+		nav { grid-column: 1; grid-row: 2; }
+		form { grid-column: 1; grid-row: 3; }
+	}
+</style>

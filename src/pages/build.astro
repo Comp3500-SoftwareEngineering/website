@@ -39,6 +39,12 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			<input id="build-share-link" class="build-field min-w-0 flex-1" type="text" readonly />
 		</div>
 
+		<div id="build-bar" class="build-bar">
+			<p id="build-selected" class="m-0 text-sm text-muted">0 of {slots.length} selected</p>
+			<p class="m-0 text-sm">Total <span id="build-total" class="text-3xl font-650 tabular-nums">{formatHkd(0)}</span></p>
+			<a id="build-next" class="btn-action" href="/build/?view=summary"><span id="build-next-label">View summary</span></a>
+		</div>
+
 		<div id="build-columns" class="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
 			<div class="catalogue-panel">
 				{slots.map((slot, index) => (
@@ -159,12 +165,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 				<div class="build-summary-row build-summary-total"><span>Total</span><span id="build-summary-total">{formatHkd(0)}</span></div>
 			</div>
 		</section>
-
-		<div id="build-bar" class="build-bar">
-			<p id="build-selected" class="m-0 text-sm text-muted">0 of {slots.length} selected</p>
-			<p class="m-0 text-sm">Total <span id="build-total" class="text-3xl font-650 tabular-nums">{formatHkd(0)}</span></p>
-			<a id="build-next" class="btn-action" href="/build/?view=summary"><span id="build-next-label">View summary</span></a>
-		</div>
 	</div>
 </BaseLayout>
 
@@ -417,7 +417,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			query = '';
 			selectedChips = [];
 			render();
-			if (window.innerWidth < 1024) field<HTMLElement>('#build-picker')!.scrollIntoView({ block: 'nearest' });
 		};
 
 		field<HTMLSelectElement>('#picker-slot')!.addEventListener('change', (event) => {
@@ -578,7 +577,13 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 				return;
 			}
 			const slotButton = target.closest('[data-select-slot]');
-			if (slotButton) changeSlot(slotButton.closest<HTMLElement>('[data-slot]')!.dataset.slot as SlotId);
+			if (slotButton) {
+				changeSlot(slotButton.closest<HTMLElement>('[data-slot]')!.dataset.slot as SlotId);
+				if (window.innerWidth < 1024) {
+					field<HTMLSelectElement>('#picker-slot')!.focus({ preventScroll: true });
+					field<HTMLElement>('#build-picker')!.scrollIntoView({ block: 'start' });
+				}
+			}
 		});
 
 		const onKey = (event: KeyboardEvent) => {
@@ -627,26 +632,27 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
   .build-match button { padding: 6px 14px; margin-right: 6px; font-size: 13px; border-radius: 6px; border: 1px solid var(--color-border, #e5e7eb); background: var(--color-surface, #fff); cursor: pointer; transition: all 0.15s;}
   .build-match button[aria-pressed="true"] { background: var(--color-ink, #111827); color: var(--color-paper, #fff); border-color: var(--color-ink, #111827);}
 
-  .build-bar { position: sticky; bottom: 0; margin-top: 32px; padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: color-mix(in srgb, var(--color-surface, #fff) 85%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--color-border, #e5e7eb); z-index: 10;}
+  .build-bar { margin-top: 24px; padding: 14px 16px; align-items: center; background: var(--color-surface); border-radius: 10px;}
   .build-bar .btn-action { margin-left: auto; padding: 0 20px; height: 44px; border-radius: 8px; font-weight: 600;}
 
   .build-summary-table { border-top: 1px solid var(--color-border, #e5e7eb);}
-  .build-summary-row { padding: 12px 16px; display: grid; grid-template-columns: 1fr 2fr repeat(3, 1fr); gap: 12px; align-items: center; border-bottom: 1px solid var(--color-border, #f3f4f6); font-size: 14px;}
-  .build-summary-head { padding: 10px 16px; display: grid; grid-template-columns: 1fr 2fr repeat(3, 1fr); gap: 12px; font-size: 12px; font-weight: 600; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.5px; background: var(--color-paper, #f9fafb);}
+  .build-summary-row { padding: 12px 16px; align-items: center; border-bottom: 1px solid var(--color-border, #f3f4f6); font-size: 14px;}
+  .build-summary-row > :nth-child(-n+2) { overflow-wrap: anywhere;}
+  .build-summary-head { padding: 10px 16px; font-size: 12px; font-weight: 600; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.5px; background: var(--color-paper, #f9fafb);}
   .build-summary-total { font-size: 16px; font-weight: 700; background: var(--color-paper, #f9fafb);}
 
   .build-field { min-height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-border, #d1d5db); background: var(--color-paper, #fff); font-size: 14px; transition: border-color 0.15s;}
-  .build-field:focus { outline: none; border-color: var(--color-ink, #111827);}
+  .build-field:focus { border-color: var(--color-ink, #111827);}
 
   .build-tab { padding: 8px 14px; min-height: 36px; border-radius: 6px; border: none; background: transparent; font-size: 14px; cursor: pointer; transition: all 0.15s;}
   .build-tab[aria-pressed="true"] { background: var(--color-ink, #111827); color: var(--color-paper, #fff);}
 
-@media (max-width: 640px) {
-  .build-summary-row,
-  .build-summary-head { grid-template-columns: 1fr 1fr;}
-  .build-summary-label { display: block; font-size: 12px; color: var(--color-muted, #6b7280);}
-  .build-bar { padding: 12px;}
-  #build-total { font-size: 22px !important;}
+@media (width < 640px) {
+  .build-summary-head { display: none;}
+  .build-summary-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 8px; padding: 10px 12px; font-size: 13px;}
+  .build-summary-row > :nth-child(2) { text-align: right;}
+  .build-summary-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;}
+  .build-summary-total { font-size: 15px;}
 }
 @media (max-width: 640px) { .build-slot { margin-bottom: 10px;}
   .build-slot-select { min-height: 60px; padding: 10px 12px; gap: 10px;}
@@ -655,10 +661,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
   .build-step { min-width: 38px; min-height: 38px;}
   .build-results { grid-template-columns: 1fr !important;}
   .build-result { padding: 10px 12px; gap: 10px;}
-  .build-summary-row,
-  .build-summary-head { grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px; font-size: 13px;}
-  .build-summary-label { display: block; font-size: 11px; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.4px; }
-  .build-summary-total { font-size: 15px;}
   .build-bar { padding: 12px; gap: 8px;}
   #build-total { font-size: 20px !important;}
   .build-bar .btn-action { width: 100%; margin: 4px 0 0; height: 46px; border-radius: 8px;}

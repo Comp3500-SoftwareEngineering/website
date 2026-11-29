@@ -25,6 +25,9 @@ try {
 		browser('set', 'viewport', String(width), '1000');
 		check(`
 			if (document.documentElement.scrollWidth > innerWidth) throw Error('Page overflow');
+			const logo = document.querySelector('header a[aria-label="Comp3500 home"]').getBoundingClientRect();
+			const nav = document.querySelector('header nav').getBoundingClientRect();
+			if (logo.right > nav.left && logo.bottom > nav.top && nav.right > logo.left && nav.bottom > logo.top) throw Error('Header logo overlaps navigation');
 			const columns = getComputedStyle(document.querySelector('.catalogue-grid')).gridTemplateColumns.split(' ').length;
 			if (columns !== ${width < 640 ? 1 : width < 1024 ? 2 : 4}) throw Error('Incorrect responsive columns');
 			if (${width} < 640 && document.querySelector('.product-action').getBoundingClientRect().height < 44) throw Error('Small mobile action');
@@ -55,6 +58,11 @@ try {
 	check();
 	browser('forward');
 	wait("document.querySelector('#site-search')?.value === 'NVIDIA' && document.querySelector('#result-count')?.textContent === 'Products: 2'");
+	check();
+	browser('click', 'main .product-link[href^="/products/geforce-rtx-4060-ti/"]');
+	wait("document.querySelector('[data-catalogue-return]')?.textContent.includes('search results')");
+	browser('click', '[data-catalogue-return]');
+	wait("location.pathname === '/products/' && document.querySelector('#catalogue-heading')?.textContent === 'All components' && document.querySelector('#site-search')?.value === 'NVIDIA' && document.querySelector('#result-count')?.textContent === 'Products: 2'");
 	check();
 	search('qzxdoesnotexist', 0);
 	check("if (document.querySelector('#empty-results').hidden) throw Error('Missing empty state');");
@@ -124,6 +132,34 @@ try {
 		wait(`document.querySelector('#catalogue-heading')?.textContent === '${title}' && document.querySelector('#result-count')?.textContent === 'Products: 2'`);
 		browser('eval', 'window.navigationProbe = { document, time: performance.timeOrigin };');
 		check(`if (!document.querySelector('.category-browser [data-category="${category === 'unknown' ? '' : category}"]')?.hasAttribute('aria-current')) throw Error('Incorrect direct-load category');`);
+	}
+	browser('set', 'viewport', '390', '844');
+	browser('click', 'header nav a[href="/build/"]');
+	wait("document.querySelector('#build-match-status')?.textContent === 'Incomplete'");
+	browser('click', '[data-slot="processors"] [data-select-slot]');
+	check("if (document.activeElement.id !== 'picker-slot') throw Error('Picker did not receive focus');");
+	browser('click', '[data-part="ryzen-5-7600"]');
+	wait("document.querySelector('#build-total')?.textContent === 'HK$ 1,399'");
+	browser('set', 'viewport', '1280', '600');
+	browser('click', '[data-slot="processors"] [data-select-slot]');
+	browser('click', '[data-part="amd-ryzen-7-7800x3d"]');
+	wait("document.querySelector('#build-total')?.textContent === 'HK$ 2,799'");
+	browser('click', '#build-next');
+	wait("document.querySelector('#build-summary') && !document.querySelector('#build-summary').hidden");
+	for (const [width, desktopHead] of [[390, false], [640, true]]) {
+		browser('set', 'viewport', String(width), '844');
+		check(`
+			const head = document.querySelector('.build-summary-head');
+			const headVisible = head.getClientRects().length > 0;
+			const labelsVisible = document.querySelector('.build-summary-label').getClientRects().length > 0;
+			if (headVisible !== ${desktopHead} || labelsVisible === ${desktopHead}) throw Error('Repeated or missing summary labels at ${width}px');
+			if (headVisible) {
+				const columns = getComputedStyle(head).gridTemplateColumns;
+				for (const row of document.querySelectorAll('[data-summary-slot]')) {
+					if (getComputedStyle(row).gridTemplateColumns !== columns) throw Error('Summary columns shifted');
+				}
+			}
+		`);
 	}
 	console.log(`Navigation passed for ${products.length} product routes, repeated search, history, mobile categories and responsive layouts.`);
 } catch (error) {
