@@ -225,3 +225,42 @@ test('no rule changes its input or the catalogue', () => {
 	assert.deepEqual(parts.map((product) => product.name), names(products.filter((product) => product.category === 'memory')));
 	assert.equal(productSearchText(products[0]).includes(products[0].name), true);
 });
+
+test('a whole-HKD price with no digits uses the zero fallback', () => {
+	assert.equal(parsePrice('Price unavailable'), 0);
+});
+
+const savedMemory = { slug: 'flare-x5-32-gb', quantity: 3 };
+
+test('share encoding drops foreign slugs and decoding rejects partial numbers', () => {
+	const build = { ...activeBuild(initialState()), parts: { processors: savedMemory, memory: savedMemory } };
+	assert.deepEqual([...new URLSearchParams(encodeShare(build)).keys()], ['memory']);
+	assert.equal(decodeShare('?memory=flare-x5-32-gb*2junk').memory.quantity, 1);
+});
+
+test('saved builds keep the first record for each duplicate ID', () => {
+	const state = deserialize(JSON.stringify({
+		activeId: '2',
+		builds: [
+			{ id: '2', name: 'First saved build', parts: { memory: savedMemory } },
+			{ id: '2', name: 'Duplicate', parts: {} },
+			{ id: '3', name: 'Other build', parts: {} },
+		],
+	}));
+	assert.deepEqual(state.builds.map((build) => build.id), ['2', '3']);
+	assert.equal(activeBuild(state).name, 'First saved build');
+	assert.deepEqual(activeBuild(state).parts.memory, savedMemory);
+});
+
+test('legacy quantities are restored by value and empty identifiers are ignored', () => {
+	const state = deserialize(JSON.stringify({
+		activeId: '',
+		builds: [
+			{ id: '', name: 'Broken', parts: {} },
+			{ id: '2', name: 'Saved', parts: { memory: { ...savedMemory, quantity: '3' } } },
+		],
+	}));
+	assert.equal(state.activeId, '2');
+	assert.equal(state.builds.length, 1);
+	assert.equal(activeBuild(state).parts.memory.quantity, 3);
+});

@@ -4,9 +4,15 @@ import { productSlug } from '../../src/data/products.ts';
 import { addBuild, choosePart, deserialize, initialState, renameBuild, serialize, setQuantity, slotParts, slots } from '../../src/lib/custom-build.ts';
 
 const check = (condition, message) => { if (!condition) throw new Error(message); };
+const removeDatabase = (name) => new Promise((resolve, reject) => {
+	const request = indexedDB.deleteDatabase(name);
+	request.onsuccess = resolve;
+	request.onerror = () => reject(request.error);
+});
 
 export async function run() {
 	const database = `comp3500-test-${crypto.randomUUID()}`;
+	const emptyDatabase = `${database}-empty`;
 	const factory = () => ({ open: (_name, version) => indexedDB.open(database, version) });
 	let imported = renameBuild(initialState(), 'Imported 🎮');
 	for (const [index, slot] of slots.entries()) {
@@ -25,13 +31,23 @@ export async function run() {
 		legacy = serialize(renameBuild(deserialize(original), 'Legacy tab newer edit'));
 		check(await store.read() === original, 'cached localStorage replaced the imported record');
 		check(await indexedBuildStorage(() => ({ getItem: () => legacy }), factory).read() === original, 'reopening storage reimported a legacy edit');
+
+		const emptyFactory = () => ({ open: (_name, version) => indexedDB.open(emptyDatabase, version) });
+		let emptyLegacy = null;
+		const emptyStore = indexedBuildStorage(() => ({ getItem: () => emptyLegacy }), emptyFactory);
+		check(await emptyStore.read() === null, 'empty legacy source produced a saved build');
+		emptyLegacy = original;
+		check(await emptyStore.read() === null, 'empty migration reimported a later legacy build');
+
 		const first = new BuildSession(store);
 		const stale = new BuildSession(store);
 		await Promise.all([first.ready, stale.ready]);
 		const winner = renameBuild(first.state, 'Winner');
 		const draft = renameBuild(stale.state, 'Unsaved draft');
 		check(await first.save(winner), 'first save failed');
+		check(legacy === serialize(winner), 'accepted save was not mirrored');
 		check(!await stale.save(draft), 'stale snapshot overwrote the winner');
+		check(legacy === serialize(winner), 'rejected draft was mirrored');
 		await stale.refresh();
 		check(stale.dirty && stale.state === draft, 'rejected save lost the draft');
 		check(await store.read() === serialize(winner), 'winner was changed');
@@ -78,12 +94,8 @@ export async function run() {
 				check(sessions[tab].state === drafts[tab] && sessions[tab].dirty === !saved[tab], `batch ${batch}: draft ${tab} lost`);
 			}
 		}
-		return { passed: true, concurrentBatches: 100, writersPerBatch: 3, migration: true, staleSaveRejected: true, mirrorFailure: true, transactionAbort: true };
+		return { passed: true, concurrentBatches: 100, writersPerBatch: 3, migration: true, emptyMigration: true, staleSaveRejected: true, rejectedMirror: true, mirrorFailure: true, transactionAbort: true };
 	} finally {
-		await new Promise((resolve, reject) => {
-			const request = indexedDB.deleteDatabase(database);
-			request.onsuccess = resolve;
-			request.onerror = () => reject(request.error);
-		});
+		await Promise.all([removeDatabase(database), removeDatabase(emptyDatabase)]);
 	}
 }

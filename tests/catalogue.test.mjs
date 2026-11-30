@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { categories, products, productSlug } from '../src/data/products.ts';
-import { matchesSearch } from '../src/lib/catalogue.ts';
+import { matchesSearch, productSearchText } from '../src/lib/catalogue.ts';
 
 test('search matches model spelling, word order and Traditional Chinese', () => {
 	assert.equal(matchesSearch('ASUS TUF GeForce RTX 4070 SUPER 顯示卡', 'super 4070'), true);
@@ -34,4 +34,12 @@ test('brand metadata makes Intel and NVIDIA products discoverable', () => {
 	assert.equal(products.filter((product) => matchesSearch(searchable(product), 'Intel')).length, 2);
 	assert.equal(products.filter((product) => matchesSearch(searchable(product), 'NVIDIA')).length, 2);
 	assert.equal(products.filter((product) => matchesSearch(searchable(product), 'AMD')).length, 4);
+});
+
+test('one absent query term excludes a product and code and category are searchable', () => {
+	const product = products.find((part) => part.name === 'Core i7-14700K');
+	const text = productSearchText(product);
+	assert.equal(matchesSearch(text, 'Intel qzxvabsent'), false);
+	assert.equal(matchesSearch(text, 'Processors'), true);
+	assert.equal(matchesSearch(text, 'LGA1700'), true);
 });

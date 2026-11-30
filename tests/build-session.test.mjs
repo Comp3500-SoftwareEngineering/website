@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BuildSession } from '../src/lib/build-session.ts';
-import { MAX_QUANTITY, activeBuild, choosePart, deserialize, serialize, setQuantity } from '../src/lib/custom-build.ts';
+import { MAX_QUANTITY, activeBuild, choosePart, deserialize, initialState, renameBuild, serialize, setQuantity } from '../src/lib/custom-build.ts';
 import { products, productSlug } from '../src/data/products.ts';
 import { memoryBuildStorage } from './helpers/build-storage.mjs';
 
@@ -139,4 +139,51 @@ test('out-of-order refresh completion retains the newest read', async () => {
 	reads[0](null);
 	await old;
 	assert.deepEqual(session.state, current);
+});
+
+test('a successful first save keeps the latest edit guarded until the queued save settles', async () => {
+	let raw = null;
+	const commits = [];
+	const session = new BuildSession({
+		read: async () => raw,
+		compareAndSet: (expected, value) => new Promise((resolve) => {
+			commits.push(() => {
+				assert.equal(raw, expected);
+				raw = value;
+				resolve(true);
+			});
+		}),
+	});
+	await session.ready;
+	const first = renameBuild(initialState(), 'First queued edit');
+	const latest = renameBuild(first, 'Latest queued edit');
+	const a = session.save(first);
+	const b = session.save(latest);
+	await Promise.resolve();
+	commits[0]();
+	await a;
+	try {
+		assert.equal(session.dirty, true);
+		assert.equal(await session.refresh(), false);
+		assert.equal(session.state, latest);
+	} finally {
+		commits[1]();
+		await b;
+	}
+	assert.equal(raw, serialize(latest));
+	assert.equal(session.dirty, false);
+});
+
+test('a dirty draft does not start a storage read', async () => {
+	let reads = 0;
+	const session = new BuildSession({
+		read: async () => { reads++; return null; },
+		compareAndSet: async () => false,
+	});
+	await session.ready;
+	const draft = renameBuild(session.state, 'Unsaved edit');
+	assert.equal(await session.save(draft), false);
+	assert.equal(await session.refresh(), false);
+	assert.equal(session.state, draft);
+	assert.equal(reads, 1);
 });

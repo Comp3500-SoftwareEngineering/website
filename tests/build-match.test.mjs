@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { products, productSlug } from '../src/data/products.ts';
 import { evaluateBuild, evaluateFacts, filterOptions, productFits } from '../src/lib/build-match.ts';
-import { activeBuild, choosePart, initialState, setQuantity } from '../src/lib/custom-build.ts';
+import { activeBuild, choosePart, initialState, setQuantity, slotParts } from '../src/lib/custom-build.ts';
 
 const slug = (name) => productSlug(products.find((product) => product.name === name));
 const pick = (state, category, name) => choosePart(state, category, slug(name));
@@ -119,4 +119,57 @@ test('M.2 quantities must fit the motherboard, including the picker preview', ()
 	assert.equal(productFits(drive, activeBuild(state)), false);
 	state = pick(state, 'motherboards', 'Z790 AORUS ELITE AX');
 	assert.equal(evaluateBuild(activeBuild(state)).status, 'incomplete');
+});
+
+const warnings = (rule, facts) => evaluateFacts(facts).warnings.filter((warning) => warning.ruleId === rule);
+
+test('PSU warnings use both quantities and require a known nonzero draw', () => {
+	for (const power of slotParts('power')) {
+		for (const cpu of slotParts('processors')) {
+			for (const graphics of slotParts('graphics')) {
+				for (const cpuQuantity of [1, 2, 9]) {
+					for (const gpuQuantity of [1, 2, 9]) {
+						const draw = cpu.match.wattage * cpuQuantity + graphics.match.wattage * gpuQuantity;
+						assert.equal(warnings('R2', {
+							processors: { ...cpu.match, name: cpu.name, quantity: cpuQuantity },
+							graphics: { ...graphics.match, name: graphics.name, quantity: gpuQuantity },
+							power: { ...power.match, name: power.name },
+						}).length, Number(power.match.wattage < draw + 400));
+					}
+				}
+			}
+		}
+	}
+	assert.equal(warnings('R2', { power: { name: '300 W PSU', wattage: 300 } }).length, 0);
+});
+
+test('compatibility warns when either memory generation or M.2 slot count is unknown', () => {
+	for (const [memoryGeneration, boardGeneration] of [[undefined, 'DDR5'], ['DDR5', undefined]]) {
+		const result = warnings('R3', {
+			memory: { name: 'Memory', memoryGeneration },
+			motherboards: { name: 'Board', memoryGeneration: boardGeneration },
+		});
+		assert.equal(result[0]?.severity, 'error');
+	}
+	const result = warnings('R4', {
+		storage: { name: 'Drive', storageInterface: 'M.2', quantity: 1 },
+		motherboards: { name: 'Board' },
+	});
+	assert.equal(result[0]?.severity, 'error');
+});
+
+test('cooler notes point to the selected case and extra coolers get their own error', () => {
+	const facts = { cooling: { name: 'Cooler', quantity: 2 }, cases: { name: 'Case' } };
+	assert.deepEqual(warnings('R6', facts)[0]?.slotIds, ['cooling', 'cases']);
+	assert.deepEqual(warnings('R7', facts)[0]?.slotIds, ['cooling']);
+});
+
+test('picker accepts an unrelated slot despite an existing error and filters mixed-category inputs', () => {
+	let state = choosePart(initialState(), 'processors', 'amd-ryzen-7-7800x3d');
+	state = choosePart(state, 'motherboards', 'mag-b760-tomahawk-wifi');
+	const build = activeBuild(state);
+	const storage = slotParts('storage')[0];
+	const cooler = slotParts('cooling')[0];
+	assert.equal(productFits(cooler, build), true);
+	assert.deepEqual(filterOptions('storage', build, [cooler, storage]), [storage]);
 });
