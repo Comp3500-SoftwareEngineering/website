@@ -3,7 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import ProductGrid from '../components/ProductGrid.astro';
 import CategoryNav from '../components/CategoryNav.astro';
 import { latestProducts, products } from '../data/products';
-const related = products.filter((product) => product.image && !product.latest);
+const featuredProducts = products.filter((product) => product.featured);
 ---
 <BaseLayout>
 	<div class="bg-secondary"><div class="shell py-2"><CategoryNav horizontal /></div></div>
@@ -17,7 +17,7 @@ const related = products.filter((product) => product.image && !product.latest);
 		</section>
 		<section class="mt-12">
 			<h2 class="section-heading mb-5">Motherboards & cooling</h2>
-			<div class="catalogue-panel"><ProductGrid products={related} presentation="list" /></div>
+			<div class="catalogue-panel"><ProductGrid products={featuredProducts} presentation="list" /></div>
 		</section>
 	</div>
 </BaseLayout>
