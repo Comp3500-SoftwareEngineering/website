@@ -45,6 +45,20 @@ try {
 		browser('click', `main .product-link[href="${route}"]`);
 		wait(`location.pathname === ${JSON.stringify(route)} && document.querySelector('main h1')?.textContent === ${JSON.stringify(product.name)}`);
 		check(`if (document.title !== ${JSON.stringify(`${product.name} | Comp3500-SoftwareEngineering`)}) throw Error('Stale page title');`);
+		for (const width of [320, 1440]) {
+			browser('set', 'viewport', String(width), '1000');
+			check(`
+				const table = document.querySelector('table[aria-labelledby="product-specifications"]');
+				if (!table || table.offsetWidth === 0) throw Error('Missing specifications table');
+				const rows = Array.from(table.rows, row => [
+					row.querySelector('th[scope=row]')?.textContent,
+					row.querySelector('td')?.textContent,
+				]);
+				const expectedRows = ${JSON.stringify(product.specifications)};
+				if (JSON.stringify(rows) !== JSON.stringify(expectedRows)) throw Error('Incorrect specifications');
+				if (document.documentElement.scrollWidth > innerWidth) throw Error('Product detail overflow');
+			`);
+		}
 		browser('click', `main a[href="/products/?category=${product.category}"]`);
 		wait(`location.pathname === '/products/' && new URLSearchParams(location.search).get('category') === '${product.category}' && document.querySelector('#result-count')?.textContent === 'Products: 4'`);
 		check();
