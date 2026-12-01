@@ -1,0 +1,20 @@
+---
+import InformationLayout from '../layouts/InformationLayout.astro';
+---
+
+<InformationLayout title="Privacy Policy" description="How the COMP3500 Group 56 prototype handles sign-in and saved builds.">
+	<p>This notice describes how the COMP3500 Group 56 prototype handles sign-in and saved builds. The project’s publication details are still under review.</p>
+
+	<h2>Optional sign-in</h2>
+	<p>You can browse the catalogue and save builds in this browser without signing in. Where sign-in is enabled, Supabase Auth uses the email address you enter to send a sign-in link. If you choose Google, you sign in through Google and Supabase uses the result to create or sign in to your account.</p>
+
+	<h2>Saved builds and account sync</h2>
+	<p>Builds are saved in this browser. When you are signed in and account sync is enabled, the Go API verifies your access token and stores your build names, selected parts and quantities in MongoDB under your account ID.</p>
+	<p>Opening the builder can copy your browser’s builds to an account that has no saved builds. If the account already has builds, its copy takes precedence and is mirrored to this browser. A local copy can remain after you sign out, which matters on a shared device.</p>
+
+	<h2>Share links</h2>
+	<p>A share link puts the selected part identifiers and quantities in the URL. Anyone with the link can see those selections. The link omits the saved build name and account ID.</p>
+
+	<h2>Clearing browser data</h2>
+	<p>Clearing this site’s browser data removes its local copies and browser sign-in state. It does not delete the account or its server-side builds. Account builds can appear again if you sign in and reopen the builder. See the <a href="/cookie-storage/">Cookie and Storage Policy</a> for the storage details.</p>
+</InformationLayout>

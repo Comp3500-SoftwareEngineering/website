@@ -1,0 +1,16 @@
+---
+import InformationLayout from '../layouts/InformationLayout.astro';
+---
+
+<InformationLayout title="Cookie and Storage Policy" description="How the COMP3500 Group 56 prototype uses browser storage.">
+	<p>This notice covers storage used by the prototype’s builder and sign-in features. Providers can use their own cookies during sign-in.</p>
+
+	<h2>Saved builds on this device</h2>
+	<p>The builder saves builds in IndexedDB. It also keeps a copy in localStorage to notify other tabs of changes and can import builds saved by an earlier version. Browser messages and storage events let open tabs refresh their copies.</p>
+
+	<h2>Sign-in storage</h2>
+	<p>When Supabase sign-in is enabled, its browser library uses localStorage to complete sign-in and keep the session available between visits. If you choose Google sign-in, Google’s own storage practices apply on its pages.</p>
+
+	<h2>Removing local copies</h2>
+	<p>Use your browser’s site-data controls to clear the saved builds and sign-in state from this browser. Clearing local data may remove your only copy of a build. It does not delete saved builds held on the server. See the <a href="/privacy/">Privacy Policy</a> for how account sync works.</p>
+</InformationLayout>

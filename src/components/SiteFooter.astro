@@ -1,6 +1,33 @@
-<footer class="mt-12 py-8">
-	<div class="shell flex flex-col items-start justify-between gap-4 text-sm text-muted sm:flex-row sm:items-center">
-		<span>COMP/3500 · PC components</span>
-		<nav class="flex gap-6" aria-label="Footer navigation"><a href="/" class="inline-flex min-h-11 items-center">Home</a><a href="/products/" class="inline-flex min-h-11 items-center">Components</a><a href="/build/" class="inline-flex min-h-11 items-center">Build</a></nav>
+---
+const path = Astro.url.pathname;
+const groups = [
+	{ label: 'Footer navigation', links: [['/', 'Home'], ['/products/', 'Components'], ['/build/', 'Build']] },
+	{ label: 'Project information', links: [
+		['/about/', 'About the Project'],
+		['/privacy/', 'Privacy Policy'],
+		['/terms/', 'Terms of Use'],
+		['/cookie-storage/', 'Cookie and Storage Policy'],
+		['/licenses/', 'Third-party Licenses'],
+	] },
+];
+---
+
+<footer class="mt-12 bg-surface py-8">
+	<div class="shell grid gap-4 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-8">
+		<p class="m-0 leading-6">
+			<strong class="block font-650">COMP/3500 · Group 56</strong>
+			<span class="text-muted">Educational PC builder project</span>
+		</p>
+		<div class="min-w-0 sm:justify-self-end">
+			{groups.map(({ label, links }) => (
+				<nav aria-label={label}>
+					<ul class="m-0 flex list-none flex-wrap gap-x-5 p-0">
+						{links.map(([href, text]) => (
+							<li><a href={href} class="inline-flex min-h-11 items-center underline-offset-4 hover:underline aria-[current=page]:underline" aria-current={path === href ? 'page' : undefined}>{text}</a></li>
+						))}
+					</ul>
+				</nav>
+			))}
+		</div>
 	</div>
 </footer>
