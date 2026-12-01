@@ -38,6 +38,14 @@ cd ../backend && MONGO_TEST_URI="mongodb://$MONGO_APP_USER:$MONGO_APP_PASSWORD@1
 
 Data lives in the `mongo-data` volume and survives `docker compose down`; `docker compose down -v` deletes it. Back it up with `mongodump` before relying on it.
 
+## Load the catalogue into MongoDB
+
+```sh
+bun run seed:products
+```
+
+This copies `src/data/products.ts` into the `categories` and `products` collections (one document per product, `_id` is the slug). It can be repeated: it upserts and removes products that are no longer in the file. The site and the API still read the catalogue from `products.ts`; the collections are a copy until they are switched over.
+
 ## Run the site against it
 
 Start the backend (compose, or the two Go binaries) and give the site the two URLs when you start or build it:
