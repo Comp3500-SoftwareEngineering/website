@@ -1,6 +1,6 @@
 # Backend API (v1)
 
-A small Go service that stores each signed-in user's saved builds. The static site stays the owner of the catalogue (`src/data/products.ts`); the backend only validates against it.
+A small Go service that stores each signed-in user's saved builds. MongoDB owns the catalogue: the service loads it at startup, validates saved builds against it and serves it at `GET /v1/products`; the static site is built from a committed snapshot of it (`src/data/catalogue.json`).
 
 ## Principles
 
@@ -15,7 +15,8 @@ Every endpoint except `GET /healthz`, `GET /readyz` and `GET /v1/products` needs
 
 - signed with `ES256` or `RS256` (no `none`, no `HS*`), key chosen by `kid`;
 - `iss` equals the configured issuer; `aud` equals `authenticated`; `exp` is present and in the future (30 s clock skew);
-- `role` is `authenticated`, `sub` is a non-empty string, and `is_anonymous` is not true.
+- `role` is `authenticated`, `sub` is a non-empty string, and `is_anonymous` is not true;
+- the sign-in completed a second factor: `aal` is `aal2` or `aal3`. The one exception is a sign-in whose `amr` methods are all `oauth` (Google), which may stay at `aal1`. Anything else, including a missing or unknown `amr`, needs `aal2`. `amr` may be a list of `{method, timestamp}` objects or of plain strings. A token that fails any earlier check is `401`; only a token that is otherwise valid gets the `403` below, so an invalid token never learns anything about its second factor.
 
 Authorization uses `sub` only. `user_metadata` is never read (users can edit it).
 
@@ -76,7 +77,7 @@ Limits, enforced by `internal/state` (the server rejects, it does not silently r
 
 ## Errors
 
-All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `invalid_request` (400, 422), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
+All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `invalid_request` (400, 422), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
 
 ## CORS
 
@@ -95,11 +96,12 @@ Allowed origins come from `ALLOWED_ORIGINS` (exact `scheme://host[:port]`, no wi
 | `MONGO_URI` | required with `STORE=mongo` | `mongodb://` or `mongodb+srv://`; must carry credentials unless every host is localhost |
 | `MONGO_DB` | `comp3500` | database name, 1 to 38 characters of `A-Z a-z 0-9 _ -` |
 
-## Supabase project checklist (do this before P1 integration)
+## Supabase project checklist (do this before using real accounts)
 
 Use a separate project for development.
 
 1. Auth, JWT Signing Keys: create an asymmetric key (ES256 or RS256) and rotate to it. Open `<project>/auth/v1/.well-known/jwks.json`: it must list a key. An empty list means the project still signs with the legacy shared secret and this service cannot verify its tokens.
 2. Auth, Sign In / Providers: disable anonymous sign-ins. Keep email (magic link) and Google.
 3. Auth, URL Configuration: add `http://localhost:4321/login/` for development. Production: the exact `https://store.4realcomputer.com/login/`, no wildcard.
-4. Do not give this service the `service_role` key. It only needs the public JWKS.
+4. Auth, Multi-Factor: enable TOTP enrolment and verification. Email sign-ins must finish a TOTP step before this service accepts them; Google sign-ins do not. Enable no other OAuth provider, because every `oauth` sign-in skips the second factor.
+5. Do not give this service the `service_role` key. It only needs the public JWKS.

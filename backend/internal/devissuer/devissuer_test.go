@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"math/big"
@@ -82,25 +83,43 @@ func verifier(t *testing.T, issuerURL, jwksURL string) *auth.Verifier {
 	return v
 }
 
-func TestListedEmailGetsATokenTheAPIAccepts(t *testing.T) {
+func signIn(t *testing.T, url, email string) string {
+	t.Helper()
+	token := login(t, url, email)
+	secret, r := enroll(t, url, token)
+	if r.status != 200 {
+		t.Fatalf("enroll %s: %+v", email, r)
+	}
+	r = call(t, url, "/dev/mfa/verify", token, `{"code":"`+hotp(secret, totpCounter(time.Now()), totpDigits)+`"}`)
+	if r.status != 200 {
+		t.Fatalf("verify %s: %+v", email, r)
+	}
+	return r.json["access_token"].(string)
+}
+
+func TestListedEmailGetsATokenTheAPIAcceptsOnlyAfterTheSecondFactor(t *testing.T) {
 	_, srv := start(t, "me@example.com")
 	v := verifier(t, srv.URL, srv.URL+"/.well-known/jwks.json")
-	claims, err := v.Verify(login(t, srv.URL, "me@example.com"))
+	if _, err := v.Verify(login(t, srv.URL, "me@example.com")); !errors.Is(err, auth.ErrMFARequired) {
+		t.Fatalf("a first-factor token is not enough: %v", err)
+	}
+	claims, err := v.Verify(signIn(t, srv.URL, "me@example.com"))
 	if err != nil || !strings.HasPrefix(claims.Sub, "dev-") {
 		t.Fatalf("%+v %v", claims, err)
 	}
-	same, err := v.Verify(login(t, srv.URL, "  ME@Example.COM "))
-	if err != nil || same.Sub != claims.Sub {
-		t.Fatalf("the same person must get the same subject: %+v %v", same, err)
+	first := claimsOf(t, login(t, srv.URL, "me@example.com"))["sub"]
+	normalised := claimsOf(t, login(t, srv.URL, "  "+strings.ToUpper("me@example.com")+" "))["sub"]
+	if first != normalised || first != claims.Sub {
+		t.Fatalf("the same person must get the same subject: %v %v %v", first, normalised, claims.Sub)
 	}
 }
 
 func TestSubjectsDifferPerEmail(t *testing.T) {
 	_, srv := start(t, "a@example.com", "b@example.com")
 	v := verifier(t, srv.URL, srv.URL+"/.well-known/jwks.json")
-	a, _ := v.Verify(login(t, srv.URL, "a@example.com"))
-	b, _ := v.Verify(login(t, srv.URL, "b@example.com"))
-	if a.Sub == "" || a.Sub == b.Sub {
+	a, errA := v.Verify(signIn(t, srv.URL, "a@example.com"))
+	b, errB := v.Verify(signIn(t, srv.URL, "b@example.com"))
+	if errA != nil || errB != nil || a.Sub == "" || a.Sub == b.Sub {
 		t.Fatalf("%q %q", a.Sub, b.Sub)
 	}
 }
@@ -109,7 +128,7 @@ func TestOnlyListedEmailsGetATokenOrEnumerationHints(t *testing.T) {
 	_, srv := start(t, "me@example.com")
 	for name, email := range map[string]string{
 		"other person":      "you@example.com",
-		"suffix lookalike":  "me@example.com.evil.example",
+		"suffix lookalike":  "me@example.com" + ".evil.example",
 		"prefix lookalike":  "xme@example.com",
 		"plus addressing":   "me+1@example.com",
 		"other domain":      "me@example.org",
@@ -266,7 +285,22 @@ func TestEndToEndWithTheRealAPI(t *testing.T) {
 	}).Handler())
 	defer api.Close()
 
-	token := login(t, dev.URL, "me@example.com")
+	put := func(token string) int {
+		req, _ := http.NewRequest("PUT", api.URL+"/v1/state", strings.NewReader(`{"state":{"activeId":"1","builds":[{"id":"1","name":"B","parts":{}}]}}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("If-Match", `"0"`)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if got := put(login(t, dev.URL, "me@example.com")); got != 403 {
+		t.Fatalf("a first-factor token must be refused with 403, got %d", got)
+	}
+	token := signIn(t, dev.URL, "me@example.com")
 	req, _ := http.NewRequest("PUT", api.URL+"/v1/state", strings.NewReader(`{"state":{"activeId":"1","builds":[{"id":"1","name":"B","parts":{}}]}}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("If-Match", `"0"`)

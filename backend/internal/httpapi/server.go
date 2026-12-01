@@ -114,6 +114,10 @@ func (s *Server) authenticated(next func(http.ResponseWriter, *http.Request, str
 			return
 		}
 		claims, err := s.Verifier.Verify(token)
+		if errors.Is(err, auth.ErrMFARequired) {
+			writeError(w, http.StatusForbidden, "mfa_required", "Set up two-factor authentication on the sign-in page, then sign in again")
+			return
+		}
 		if err != nil {
 			s.Logger.Debug("token rejected", "reason", err.Error())
 			unauthorized(w)

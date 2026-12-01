@@ -19,6 +19,8 @@ curl -X POST -H 'Content-Type: application/json' -d '{"email":"you@example.com"}
 curl -H "Authorization: Bearer <access_token>" http://localhost:8080/v1/state
 ```
 
+Signing in locally also needs a second factor, like a real email account. The sign-in page shows a QR code, the key and an `otpauth://` link the first time: add it to any authenticator app (or compute the code with `tests/helpers/totp.mjs`), then type the 6-digit code. Later sign-ins only ask for the code. The issuer keeps the key in memory, so restarting it, or `curl -X DELETE -H "Authorization: Bearer <first-step token from /dev/login>" http://localhost:9999/dev/mfa`, lets you enrol again. Its endpoints: `POST /dev/login` (first step, `aal1`), `POST /dev/mfa/enroll`, `POST /dev/mfa/verify` (`aal2`), `DELETE /dev/mfa`.
+
 The dev issuer signs tokens for listed emails without proving that you own them. That is acceptable only because it runs on your machine:
 
 - It is a separate binary and image target (`devissuer`); the production image (`api`) does not contain it.

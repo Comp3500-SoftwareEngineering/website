@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -10,7 +11,10 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-var ErrInvalidToken = errors.New("auth: invalid token")
+var (
+	ErrInvalidToken = errors.New("auth: invalid token")
+	ErrMFARequired  = errors.New("auth: two-factor authentication required")
+)
 
 const (
 	maxTokenLength = 8 << 10
@@ -26,6 +30,31 @@ type Claims struct {
 	Sub string
 }
 
+// authMethods reads the amr claim, which Supabase sends as a list of {method, timestamp} objects
+// and which RFC 8176 allows as a list of plain strings.
+type authMethods []string
+
+func (m *authMethods) UnmarshalJSON(data []byte) error {
+	var entries []json.RawMessage
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return err
+	}
+	for _, raw := range entries {
+		var name string
+		if err := json.Unmarshal(raw, &name); err != nil {
+			var entry struct {
+				Method string `json:"method"`
+			}
+			if err := json.Unmarshal(raw, &entry); err != nil {
+				return err
+			}
+			name = entry.Method
+		}
+		*m = append(*m, name)
+	}
+	return nil
+}
+
 type Verifier struct {
 	keys   jwt.Keyfunc
 	parser *jwt.Parser
@@ -33,8 +62,25 @@ type Verifier struct {
 
 type tokenClaims struct {
 	jwt.RegisteredClaims
-	Role        string `json:"role"`
-	IsAnonymous bool   `json:"is_anonymous"`
+	Role        string      `json:"role"`
+	IsAnonymous bool        `json:"is_anonymous"`
+	AAL         string      `json:"aal"`
+	AMR         authMethods `json:"amr"`
+}
+
+func secondFactorSatisfied(aal string, methods authMethods) bool {
+	if aal == "aal2" || aal == "aal3" {
+		return true
+	}
+	if len(methods) == 0 {
+		return false
+	}
+	for _, method := range methods {
+		if method != "oauth" {
+			return false
+		}
+	}
+	return true
 }
 
 func New(cfg Config, keys jwt.Keyfunc) (*Verifier, error) {
@@ -79,6 +125,8 @@ func (v *Verifier) Verify(token string) (Claims, error) {
 		return Claims{}, fmt.Errorf("%w: role %q", ErrInvalidToken, c.Role)
 	case c.IsAnonymous:
 		return Claims{}, fmt.Errorf("%w: anonymous user", ErrInvalidToken)
+	case !secondFactorSatisfied(c.AAL, c.AMR):
+		return Claims{}, ErrMFARequired
 	}
 	return Claims{Sub: c.Subject}, nil
 }

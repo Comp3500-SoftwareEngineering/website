@@ -21,7 +21,8 @@ TEST_URL=http://localhost:4321 bun run test:navigation   # scripted journeys, vi
 TEST_URL=http://localhost:4321 bun run test:builder      # viewport clicks, empty-picker recovery, reload and summary
 TEST_URL=http://localhost:4321 bun run test:storage      # real IndexedDB migration and concurrent save properties
 TEST_URL=http://localhost:4321 bun run test:rename       # editor focus, deferred notifications and stale drafts
-TEST_URL=http://localhost:4321 bun run test:sync         # sign in on two browsers and see the same builds; needs the backend, the dev issuer and a site started with PUBLIC_API_URL and PUBLIC_DEV_ISSUER_URL (see deploy/README.md)
+TEST_URL=http://localhost:4321 bun run test:sync         # sign in on two browsers (with the authenticator step) and see the same builds; needs the backend, the dev issuer and a site started with PUBLIC_API_URL and PUBLIC_DEV_ISSUER_URL (see deploy/README.md)
+TEST_URL=http://localhost:4321 bun run test:mfa          # the second-factor screen: setup, wrong code, cancel, reload, replay; needs the dev issuer and a site started with PUBLIC_DEV_ISSUER_URL
 TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil property-based UI fuzzing, 2 min; needs `chromium`
 ```
 
@@ -29,7 +30,7 @@ TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil property-bas
 
 ## Backend (`backend/`)
 
-A Go API that stores each signed-in user's saved builds (design and limits in `backend/API.md`; Supabase Auth owns identity). Packages under `backend/internal/`: `auth` (JWT check), `state` (rules), `store` (persistence: `memory` for tests, `mongo` for real use), `httpapi` (HTTP), `catalogue`, `config`. For local login without Supabase or email, `cmd/devissuer` issues tokens for the emails listed in the gitignored `deploy/docker-compose.override.yml` (see `deploy/README.md`).
+A Go API that stores each signed-in user's saved builds (design and limits in `backend/API.md`; Supabase Auth owns identity). Packages under `backend/internal/`: `auth` (JWT check), `state` (rules), `store` (persistence: `memory` for tests, `mongo` for real use), `httpapi` (HTTP), `catalogue`, `config`, `serve` (listener and graceful shutdown), `devissuer` (the local token issuer, with its own TOTP). For local login without Supabase or email, `cmd/devissuer` issues tokens for the emails listed in the gitignored `deploy/docker-compose.override.yml` (see `deploy/README.md`).
 
 ```sh
 ./restart.sh                                        # (also restart-macos.sh, restart-windows.ps1) MongoDB, catalogue, API, local issuer and the site; `stop` to stop
@@ -56,6 +57,7 @@ The storefront is a fully static Astro 7 site. The optional Go service in `backe
   - `lib/part-filter.ts` builds filter chips from `code`/`spec` text and sorts by price.
   - `lib/build-session.ts` (`BuildSession`) queues saves and keeps refused edits as unsaved drafts. `lib/build-storage.ts` compares and writes inside one IndexedDB transaction (database/key `comp3500.custom-build.v1`, store `builds`). It imports the old localStorage value once; localStorage is then a notification/compatibility mirror. Await `session.ready` or `session.refresh()` before reading restored state. `refresh(canApply)` rechecks the UI guard after reading, before adopting state or the save baseline. The page defers notifications during rename/delete confirmation and drains them after cancellation or successful saves; conflicting drafts take priority. BroadcastChannel and storage events refresh clean tabs; neither decides whether a save is safe.
   - `lib/build-server-storage.ts` is another `BuildStorage` that reads and writes `/v1/state` with the user's access token and `If-Match` versions. `lib/build-synced-storage.ts` combines it with the local storage: it imports this browser's builds once when the account has none, mirrors the account's builds locally, and `signedInOrLocal` falls back to local storage when nobody is signed in or the session is rejected. `lib/auth.ts` supplies the token (the dev issuer's session, else Supabase). On first sign-in an account that already has builds wins over this browser's older copy.
+  - Email sign-ins need a second factor (TOTP, `aal2`); Google sign-ins do not. The API enforces it (`auth.secondFactorSatisfied`, `403 mfa_required`). `lib/mfa.ts` holds the same rule for the page, `lib/mfa-panel.ts` is the shared code screen on `/login/`, `lib/supabase-mfa.ts` enrols and verifies against Supabase, and `lib/dev-auth.ts` does the same against the local issuer (with a QR image from `lib/qr.ts`). A first-step login is never stored; only the verified session is.
 - **Security headers.** `astro.config.mjs` turns on Astro's `security.csp` (hashes for the inline scripts and styles it emits, `connect-src` limited to the origins of `PUBLIC_SUPABASE_URL`, `PUBLIC_API_URL` and `PUBLIC_DEV_ISSUER_URL`), added to every built page as a `<meta>` tag; `astro dev` does not send it. `public/_headers` adds `nosniff`, `Referrer-Policy`, `frame-ancestors 'none'` and long caching for `/_astro/*`. HSTS and Always Use HTTPS are Cloudflare dashboard settings.
 - **Styling.** UnoCSS with `presetWind4` only (no component library). Colors are CSS variables in `tokens.css`, exposed as theme colors in `uno.config.ts`. Hand-written component CSS lives in `src/styles/global.css`. The UI is English, light theme only.
 

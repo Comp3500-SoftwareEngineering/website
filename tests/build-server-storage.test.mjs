@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BuildSession } from '../src/lib/build-session.ts';
-import { serverBuildStorage, UnauthorizedError } from '../src/lib/build-server-storage.ts';
+import { MfaRequiredError, serverBuildStorage, UnauthorizedError } from '../src/lib/build-server-storage.ts';
 import { signedInOrLocal, syncedBuildStorage } from '../src/lib/build-synced-storage.ts';
 import { choosePart, serialize } from '../src/lib/custom-build.ts';
 import { memoryBuildStorage } from './helpers/build-storage.mjs';
@@ -224,6 +224,30 @@ test('other server failures are not hidden by the local fallback', async () => {
 	const broken = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: async () => new Response('{}', { status: 500 }) });
 	const storage = signedInOrLocal(local, syncedBuildStorage(local, broken), async () => true);
 	await assert.rejects(() => storage.read());
+});
+
+const refuse = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+test('a sign-in that still owes a second factor is told apart from a rejected session', async () => {
+	const storage = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: refuse(403, { error: 'mfa_required' }) });
+	await assert.rejects(() => storage.read(), (error) => error instanceof MfaRequiredError && error instanceof UnauthorizedError && /two-factor/i.test(error.message));
+});
+
+test('a half signed-in user keeps working on this browser and nothing is sent for saving', async () => {
+	const local = memoryBuildStorage();
+	local.raw = state('Kept locally');
+	const half = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: refuse(403, { error: 'mfa_required' }) });
+	const storage = signedInOrLocal(local, syncedBuildStorage(local, half), async () => true);
+	assert.equal(await storage.read(), state('Kept locally'));
+	assert.equal(await storage.compareAndSet(state('Kept locally'), state('Edited')), true);
+	assert.equal(local.raw, state('Edited'));
+});
+
+test('other forbidden answers are real errors, not a sign-in problem', async () => {
+	for (const body of [{ error: 'forbidden' }, {}, { error: 'mfa_required_not' }]) {
+		const storage = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: refuse(403, body) });
+		await assert.rejects(() => storage.read(), (error) => !(error instanceof UnauthorizedError) && /403/.test(error.message));
+	}
 });
 
 test('without an API configured the local storage is used and the sign-in check is never made', async () => {
