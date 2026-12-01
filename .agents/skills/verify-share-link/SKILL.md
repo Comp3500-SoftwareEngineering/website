@@ -24,7 +24,7 @@ It takes about 9 seconds and is part of `bun test`.
 The check calls the real functions with no mocks:
 
 - **Share.** `encodeShare(build)` makes the query string. The check opens it as a URL, runs `decodeShare(link.search)` and `restoreShared(initialState(), decoded)` the way `build.astro` does on page load for a browser with no saved builds, and compares the parts and `buildTotal`.
-- **Save.** `deserialize(serialize(state))`, which is what `BuildSession` writes to `localStorage` and reads after a reload.
+- **Save.** `deserialize(serialize(state))`, the representation that `BuildSession` commits through its IndexedDB adapter and reads after a reload. The browser adapter's migration and atomicity are verified separately by `bun run test:storage`.
 
 Inputs. The domain is finite, so the check covers all of it:
 
@@ -59,12 +59,12 @@ Do not weaken the property or the input space to make the check pass.
 | `src/data/products.ts` `products`, `productSlug` | Every product in every slot |
 | `src/pages/build.astro` share-link load and `#build-share` click | Mirrored. The link is `${location.origin}/build/?${encodeShare(build)}`, and on load the page runs `decodeShare(location.search)` then `restoreShared` |
 
-Sync commit: `1a23410`. At that commit the check was confirmed to describe the covered code.
+Sync commit: `d904a38`. The exhaustive check and share-load steps were confirmed against this source snapshot. Historical sync `1a23410` recorded the original mutation checks described above.
 
 To see whether a change touches it:
 
 ```bash
-git diff 1a23410 -- src/lib/custom-build.ts src/data/products.ts src/pages/build.astro
+git diff d904a38 -- src/lib/custom-build.ts src/data/products.ts src/pages/build.astro
 ```
 
 If the share-link code in `build.astro` changed, update the mirrored steps in `check()`. Move the sync commit forward only after you rerun the check and confirm it still matches the code at the new commit.

@@ -1,4 +1,5 @@
-import { STORAGE_KEY, deserialize, initialState, serialize, type BuildState } from './custom-build';
+import { deserialize, initialState, serialize, type BuildState } from './custom-build';
+import type { BuildStorage } from './build-storage';
 
 const SAVE_ERROR = 'Builds could not be saved. Keep this tab open and use Share before reloading.';
 
@@ -7,51 +8,53 @@ export class BuildSession {
 	dirty = false;
 	message = '';
 	private saved: string | null | undefined;
+	private pending = Promise.resolve(false);
+	private revision = 0;
+	readonly ready: Promise<boolean>;
 
-	constructor(
-		private storage: () => Pick<Storage, 'getItem' | 'setItem'>,
-		private locks: Pick<LockManager, 'request'> | undefined,
-	) {
-		this.refresh();
+	constructor(private storage: BuildStorage) {
+		this.ready = this.refresh();
 	}
 
-	refresh(): void {
-		if (this.dirty) return;
+	async refresh(canApply: () => boolean = () => true): Promise<boolean> {
+		if (this.dirty || !canApply()) return false;
+		const revision = ++this.revision;
 		try {
-			const raw = this.storage().getItem(STORAGE_KEY);
+			const raw = await this.storage.read();
+			if (this.dirty || revision !== this.revision || !canApply()) return false;
 			this.state = deserialize(raw);
 			this.saved = raw;
 			this.message = '';
+			return true;
 		} catch {
-			this.message = 'Saved builds could not be read. Keep this tab open and use Share before reloading.';
+			if (!this.dirty && revision === this.revision && canApply()) this.message = 'Saved builds could not be read. Keep this tab open and use Share before reloading.';
+			return false;
 		}
 	}
 
-	async save(state: BuildState): Promise<boolean> {
+	save(state: BuildState): Promise<boolean> {
+		this.revision += 1;
 		this.state = state;
 		this.dirty = true;
 		this.message = 'Saving builds…';
-		try {
-			// ponytail: no Web Locks on plain-HTTP LAN previews, so the stale check runs unlocked there; a same-instant write from another tab can still win
-			const exclusive = <T>(work: () => Promise<T>) => (this.locks ? this.locks.request(STORAGE_KEY, work) : work());
-			return await exclusive(async () => {
-				const storage = this.storage();
-				if (this.saved === undefined || storage.getItem(STORAGE_KEY) !== this.saved) {
+		this.pending = this.pending.then(async () => {
+			try {
+				const raw = serialize(state);
+				if (this.saved === undefined || !await this.storage.compareAndSet(this.saved, raw)) {
 					this.message = 'Saved builds changed in another tab. Your edits are unsaved. Use Share to keep them before reloading.';
 					return false;
 				}
-				const raw = serialize(state);
-				storage.setItem(STORAGE_KEY, raw);
 				this.saved = raw;
 				if (this.state === state) {
 					this.dirty = false;
 					this.message = '';
 				}
 				return true;
-			});
-		} catch {
-			this.message = SAVE_ERROR;
-			return false;
-		}
+			} catch {
+				this.message = SAVE_ERROR;
+				return false;
+			}
+		});
+		return this.pending;
 	}
 }

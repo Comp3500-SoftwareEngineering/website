@@ -10,7 +10,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 
 <BaseLayout title="Custom build | Comp3500-SoftwareEngineering" description="Pick one part for each category, set quantities and see the total for your PC build.">
 	<noscript><p class="shell pt-6 text-sm text-muted">Custom build needs JavaScript.</p></noscript>
-	<div id="custom-build" class="shell py-6 sm:py-8">
+	<div id="custom-build" class="shell py-6 sm:py-8" inert>
 		<h1 class="m-0 text-2xl font-650 tracking-tight sm:text-3xl">Custom build</h1>
 		<div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 			<div class="flex min-w-0 items-center gap-2">
@@ -198,16 +198,20 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 	import type { MatchMode, SortOrder } from '../lib/part-filter';
 	import type { BuildState, SlotId } from '../lib/custom-build';
 	import { BuildSession } from '../lib/build-session';
+	import { indexedBuildStorage } from '../lib/build-storage';
 
-	const session = new BuildSession(() => window.localStorage, navigator.locks);
+	const session = new BuildSession(indexedBuildStorage(() => window.localStorage));
+	let changes: BroadcastChannel | undefined;
+	try { changes = new BroadcastChannel(STORAGE_KEY); } catch { /* Storage events still notify other tabs. */ }
 	window.addEventListener('beforeunload', (event) => {
-		if (session.dirty) event.preventDefault();
+		if (session.dirty || document.querySelector('#build-tabs input')) event.preventDefault();
 	});
 
-	document.addEventListener('astro:page-load', async () => {
+	const init = async () => {
 		const root = document.querySelector<HTMLElement>('#custom-build');
 		if (!root) return;
 		const field = <ElementType extends Element>(selector: string) => root.querySelector<ElementType>(selector);
+		let refreshPending = false;
 
 		const showSaveStatus = () => {
 			const status = document.querySelector('#build-save-status');
@@ -217,11 +221,14 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			const pending = session.save(value);
 			showSaveStatus();
 			const saved = await pending;
+			if (saved) changes?.postMessage(null);
 			showSaveStatus();
+			if (saved && refreshPending) await refresh();
 			return saved;
 		};
 
-		session.refresh();
+		await session.refresh();
+		if (!root.isConnected) return;
 		let state = session.state;
 		const shared = decodeShare(location.search);
 		if (shared) {
@@ -481,6 +488,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 				}
 				render();
 				if (restoreFocus) field<HTMLButtonElement>('#build-rename')!.focus();
+				if (!save && refreshPending) void refresh();
 			};
 			input.addEventListener('keydown', (event) => {
 				if (event.key === 'Enter') { event.preventDefault(); finish(true); }
@@ -514,6 +522,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		field<HTMLButtonElement>('#build-confirm-cancel')!.addEventListener('click', () => {
 			confirming = false;
 			render();
+			if (refreshPending) void refresh();
 		});
 		field<HTMLButtonElement>('#build-share')!.addEventListener('click', async () => {
 			const build = activeBuild(state);
@@ -585,24 +594,43 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			if (event.key !== 'Escape' || !root.isConnected || !confirming) return;
 			confirming = false;
 			render();
+			if (refreshPending) void refresh();
 		};
 		document.addEventListener('keydown', onKey);
-		const onStorage = (event: StorageEvent) => {
-			if (event.key !== STORAGE_KEY && event.key !== null) return;
-			if (field('#build-tabs input')) return;
-			session.refresh();
+		const refresh = async () => {
+			refreshPending = true;
+			const applied = await session.refresh(() => root.isConnected && !field('#build-tabs input') && !confirming);
+			if (!root.isConnected) return;
+			showSaveStatus();
+			if (!applied || field('#build-tabs input') || confirming) return;
+			refreshPending = false;
 			state = session.state;
 			confirming = false;
 			render();
 		};
+		const onStorage = (event: StorageEvent) => {
+			if (event.key === STORAGE_KEY || event.key === null) void refresh();
+		};
 		window.addEventListener('storage', onStorage);
+		changes?.addEventListener('message', refresh);
+		const measureBar = () => root.style.setProperty('--build-bar-height', `${field<HTMLElement>('#build-bar')!.getBoundingClientRect().height}px`);
+		const resize = new ResizeObserver(measureBar);
+		resize.observe(field('#build-bar')!);
 		document.addEventListener('astro:before-swap', () => {
+			field<HTMLInputElement>('#build-tabs input')?.blur();
 			document.removeEventListener('keydown', onKey);
 			window.removeEventListener('storage', onStorage);
+			changes?.removeEventListener('message', refresh);
+			resize.disconnect();
 			window.clearTimeout(statusTimer);
 		}, { once: true });
 
 		render();
+		measureBar();
+	};
+	// Unlock the page even if setup throws, so a script error cannot leave it unclickable.
+	document.addEventListener('astro:page-load', () => {
+		void init().finally(() => { document.querySelector<HTMLElement>('#custom-build')?.removeAttribute('inert'); });
 	});
 </script>
 <style>

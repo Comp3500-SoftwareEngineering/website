@@ -12,6 +12,9 @@
     "check": "astro check",
     "test": "bun test",
     "test:navigation": "bun tests/navigation.browser.mjs",
+    "test:builder": "bun tests/builder.browser.mjs",
+    "test:storage": "bun tests/storage.browser.mjs",
+    "test:rename": "bun tests/rename.browser.mjs",
     "test:ui": "tests/ui.bombadil.sh",
     "astro": "astro"
   },
