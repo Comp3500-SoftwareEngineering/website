@@ -14,7 +14,7 @@ bun test -t "quantity is a whole"     # one test by name
 
 There is no GitHub Actions CI, so run `check`, `test` and `build` yourself before pushing. Cloudflare Workers Builds deploys `main` and builds a preview for every other branch; `wrangler.jsonc` (with its empty `previews` block) configures it, and the preview build fails without that block. The browser tests are not run automatically.
 
-Browser tests need a running dev or preview server and `agent-browser` on PATH:
+Browser tests need a running dev or preview server and `agent-browser` on PATH. `test:storage` and `test:rename` load a local script into the page, so run them against `astro dev`: the built site (`astro preview` and production) sends a Content-Security-Policy that blocks it.
 
 ```sh
 TEST_URL=http://localhost:4321 bun run test:navigation   # scripted journeys, viewports, no full reloads
@@ -38,6 +38,7 @@ A fully static Astro 7 site with no backend. All interactive behavior is client-
   - `lib/build-match.ts` evaluates compatibility rules R1–R7 into `compatible | needs_attention | incomplete`, and `productFits`/`filterOptions` drive the "Compatible only" picker.
   - `lib/part-filter.ts` builds filter chips from `code`/`spec` text and sorts by price.
   - `lib/build-session.ts` (`BuildSession`) queues saves and keeps refused edits as unsaved drafts. `lib/build-storage.ts` compares and writes inside one IndexedDB transaction (database/key `comp3500.custom-build.v1`, store `builds`). It imports the old localStorage value once; localStorage is then a notification/compatibility mirror. Await `session.ready` or `session.refresh()` before reading restored state. `refresh(canApply)` rechecks the UI guard after reading, before adopting state or the save baseline. The page defers notifications during rename/delete confirmation and drains them after cancellation or successful saves; conflicting drafts take priority. BroadcastChannel and storage events refresh clean tabs; neither decides whether a save is safe.
+- **Security headers.** `astro.config.mjs` turns on Astro's `security.csp` (hashes for the inline scripts and styles it emits, `connect-src` limited to the Supabase origin from `PUBLIC_SUPABASE_URL`), added to every built page as a `<meta>` tag; `astro dev` does not send it. `public/_headers` adds `nosniff`, `Referrer-Policy`, `frame-ancestors 'none'` and long caching for `/_astro/*`. HSTS and Always Use HTTPS are Cloudflare dashboard settings.
 - **Styling.** UnoCSS with `presetWind4` only (no component library). Colors are CSS variables in `tokens.css`, exposed as theme colors in `uno.config.ts`. Hand-written component CSS lives in `src/styles/global.css`. The UI is English, light theme only.
 
 ## Verification
