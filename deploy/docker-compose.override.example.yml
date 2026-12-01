@@ -1,3 +1,5 @@
+# DEVELOPMENT ONLY. Never copy this file to a server: it adds a token issuer that does not check who you are,
+# and it publishes MongoDB on the host. Production runs `docker compose -f docker-compose.yml up -d`.
 services:
   devissuer:
     build:
