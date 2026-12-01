@@ -63,7 +63,7 @@ func (s *Server) putState(w http.ResponseWriter, r *http.Request, user string) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "state is required")
 		return
 	}
-	if err := state.Validate(*body.State, s.Catalogue); err != nil {
+	if err := state.Validate(*body.State, s.snapshot().catalogue); err != nil {
 		var ve *state.ValidationError
 		if errors.As(err, &ve) {
 			writeError(w, http.StatusUnprocessableEntity, "invalid_request", ve.Error())

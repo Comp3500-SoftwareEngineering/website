@@ -245,6 +245,50 @@ func TestSecondFactorIsOnlyReportedForOtherwiseValidTokens(t *testing.T) {
 	}
 }
 
+func TestAdminComesOnlyFromAppMetadataAndNeedsASecondFactor(t *testing.T) {
+	f := newFixture(t)
+	admin := map[string]any{"role": "admin"}
+	tests := []struct {
+		name  string
+		aal   string
+		amr   any
+		extra map[string]any
+		want  bool
+	}{
+		{"app_metadata admin with a second factor", "aal2", methods("totp", "otp"), map[string]any{"app_metadata": admin}, true},
+		{"aal3 counts too", "aal3", methods("totp"), map[string]any{"app_metadata": admin}, true},
+		{"app_metadata admin signed in with Google only", "aal1", methods("oauth"), map[string]any{"app_metadata": admin}, false},
+		{"user_metadata cannot make an admin", "aal2", methods("totp"), map[string]any{"user_metadata": admin}, false},
+		{"both metadata objects, only user_metadata says admin", "aal2", methods("totp"), map[string]any{"app_metadata": map[string]any{"role": "user"}, "user_metadata": admin}, false},
+		{"a top-level app_role claim is ignored", "aal2", methods("totp"), map[string]any{"app_role": "admin"}, false},
+		{"role must match exactly", "aal2", methods("totp"), map[string]any{"app_metadata": map[string]any{"role": "Admin"}}, false},
+		{"a list of roles is not the role", "aal2", methods("totp"), map[string]any{"app_metadata": map[string]any{"role": []string{"admin"}}}, false},
+		{"a roles list is not the role", "aal2", methods("totp"), map[string]any{"app_metadata": map[string]any{"roles": []string{"admin"}}}, false},
+		{"no metadata at all", "aal2", methods("totp"), nil, false},
+		{"app_metadata of the wrong shape", "aal2", methods("totp"), map[string]any{"app_metadata": "admin"}, false},
+		{"an empty role", "aal2", methods("totp"), map[string]any{"app_metadata": map[string]any{"role": ""}}, false},
+		{"the role key in capitals", "aal2", methods("totp"), map[string]any{"app_metadata": map[string]any{"ROLE": "admin"}}, false},
+		{"the role key capitalised", "aal2", methods("totp"), map[string]any{"app_metadata": map[string]any{"Role": "admin"}}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tok := sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) {
+				c["aal"], c["amr"] = tt.aal, tt.amr
+				for k, v := range tt.extra {
+					c[k] = v
+				}
+			}))
+			got, err := f.v.Verify(tok)
+			if err != nil {
+				t.Fatalf("an ordinary sign-in must still be accepted whatever its metadata looks like: %v", err)
+			}
+			if got.Admin != tt.want {
+				t.Fatalf("Admin = %v, want %v", got.Admin, tt.want)
+			}
+		})
+	}
+}
+
 func TestNewRequiresSettings(t *testing.T) {
 	kf := func(*jwt.Token) (any, error) { return nil, nil }
 	for name, c := range map[string]Config{"no issuer": {Audience: audience}, "no audience": {Issuer: issuer}} {

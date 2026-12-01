@@ -27,7 +27,8 @@ type Config struct {
 }
 
 type Claims struct {
-	Sub string
+	Sub   string
+	Admin bool
 }
 
 // authMethods reads the amr claim, which Supabase sends as a list of {method, timestamp} objects
@@ -62,10 +63,23 @@ type Verifier struct {
 
 type tokenClaims struct {
 	jwt.RegisteredClaims
-	Role        string      `json:"role"`
-	IsAnonymous bool        `json:"is_anonymous"`
-	AAL         string      `json:"aal"`
-	AMR         authMethods `json:"amr"`
+	Role        string          `json:"role"`
+	IsAnonymous bool            `json:"is_anonymous"`
+	AAL         string          `json:"aal"`
+	AMR         authMethods     `json:"amr"`
+	AppMetadata json.RawMessage `json:"app_metadata"`
+}
+
+func isAdmin(c tokenClaims) bool {
+	if c.AAL != "aal2" && c.AAL != "aal3" {
+		return false
+	}
+	var meta map[string]json.RawMessage
+	if json.Unmarshal(c.AppMetadata, &meta) != nil {
+		return false
+	}
+	var role string
+	return json.Unmarshal(meta["role"], &role) == nil && role == "admin"
 }
 
 func secondFactorSatisfied(aal string, methods authMethods) bool {
@@ -128,7 +142,7 @@ func (v *Verifier) Verify(token string) (Claims, error) {
 	case !secondFactorSatisfied(c.AAL, c.AMR):
 		return Claims{}, ErrMFARequired
 	}
-	return Claims{Sub: c.Subject}, nil
+	return Claims{Sub: c.Subject, Admin: isAdmin(c)}, nil
 }
 
 func requireKid(next jwt.Keyfunc) jwt.Keyfunc {

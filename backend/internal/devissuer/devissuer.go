@@ -28,6 +28,7 @@ type Config struct {
 	IssuerURL      string
 	Audience       string
 	Emails         []string
+	AdminEmails    []string
 	AllowedOrigins []string
 	TokenTTL       time.Duration
 }
@@ -37,6 +38,7 @@ type Issuer struct {
 	key     *ecdsa.PrivateKey
 	kid     string
 	emails  map[string]struct{}
+	admins  map[string]struct{}
 	origin  map[string]struct{}
 	now     func() time.Time
 	factors *factors
@@ -63,6 +65,17 @@ func New(cfg Config) (*Issuer, error) {
 		}
 		emails[n] = struct{}{}
 	}
+	admins := make(map[string]struct{}, len(cfg.AdminEmails))
+	for _, e := range cfg.AdminEmails {
+		n, err := normalizeEmail(e)
+		if err != nil {
+			return nil, errors.New("devissuer: an admin email is not a usable email address")
+		}
+		if _, ok := emails[n]; !ok {
+			return nil, errors.New("devissuer: an admin email is not on the allow-list")
+		}
+		admins[n] = struct{}{}
+	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
@@ -72,7 +85,7 @@ func New(cfg Config) (*Issuer, error) {
 	for _, o := range cfg.AllowedOrigins {
 		origins[o] = struct{}{}
 	}
-	return &Issuer{cfg: cfg, key: key, kid: base64.RawURLEncoding.EncodeToString(digest[:8]), emails: emails, origin: origins, now: time.Now, factors: &factors{byEmail: map[string]*factor{}}}, nil
+	return &Issuer{cfg: cfg, key: key, kid: base64.RawURLEncoding.EncodeToString(digest[:8]), emails: emails, admins: admins, origin: origins, now: time.Now, factors: &factors{byEmail: map[string]*factor{}}}, nil
 }
 
 func normalizeEmail(raw string) (string, error) {
@@ -138,9 +151,13 @@ func (i *Issuer) writeToken(w http.ResponseWriter, email string, enrolled bool, 
 	for n, method := range methods {
 		amr[n] = map[string]any{"method": method, "timestamp": now.Unix()}
 	}
+	appMetadata := map[string]string{"provider": "email"}
+	if _, ok := i.admins[email]; ok {
+		appMetadata["role"] = "admin"
+	}
 	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{
 		"iss": i.cfg.IssuerURL, "aud": i.cfg.Audience, "sub": subject(email), "role": "authenticated", "email": email,
-		"iat": now.Unix(), "exp": now.Add(i.cfg.TokenTTL).Unix(), "aal": aal, "amr": amr,
+		"iat": now.Unix(), "exp": now.Add(i.cfg.TokenTTL).Unix(), "aal": aal, "amr": amr, "app_metadata": appMetadata,
 	})
 	tok.Header["kid"] = i.kid
 	signed, err := tok.SignedString(i.key)

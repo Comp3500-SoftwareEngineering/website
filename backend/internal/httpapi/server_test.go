@@ -41,7 +41,9 @@ type env struct {
 	logs  *bytes.Buffer
 }
 
-func setup(t *testing.T, st store.Store) *env {
+func setup(t *testing.T, st store.Store) *env { return setupWith(t, st, nil) }
+
+func setupWith(t *testing.T, st store.Store, customise func(*Server)) *env {
 	t.Helper()
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	b64 := base64.RawURLEncoding.EncodeToString
@@ -62,6 +64,9 @@ func setup(t *testing.T, st store.Store) *env {
 	mem, _ := st.(*store.Memory)
 	logs := &bytes.Buffer{}
 	s := &Server{Store: st, Verifier: v, Catalogue: cat, Logger: slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})), AllowedOrigins: []string{origin}}
+	if customise != nil {
+		customise(s)
+	}
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
 	return &env{t: t, srv: srv, key: key, store: mem, logs: logs}
@@ -72,7 +77,19 @@ func (e *env) token(sub string) string {
 }
 
 func (e *env) tokenWith(sub, aal string, amr []map[string]any) string {
-	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{"iss": issuer, "aud": "authenticated", "sub": sub, "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix(), "aal": aal, "amr": amr})
+	return e.tokenClaims(sub, aal, amr, nil)
+}
+
+func (e *env) adminToken(sub string) string {
+	return e.tokenClaims(sub, "aal2", []map[string]any{{"method": "otp"}, {"method": "totp"}}, map[string]any{"app_metadata": map[string]any{"role": "admin"}})
+}
+
+func (e *env) tokenClaims(sub, aal string, amr []map[string]any, extra map[string]any) string {
+	claims := jwt.MapClaims{"iss": issuer, "aud": "authenticated", "sub": sub, "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix(), "aal": aal, "amr": amr}
+	for k, v := range extra {
+		claims[k] = v
+	}
+	tok := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
 	tok.Header["kid"] = "k1"
 	s, err := tok.SignedString(e.key)
 	if err != nil {

@@ -323,3 +323,117 @@ func TestEndToEndWithTheRealAPI(t *testing.T) {
 		t.Fatalf("no token: %d", res.StatusCode)
 	}
 }
+
+func startWithAdmins(t *testing.T, emails, admins []string) (*Issuer, *httptest.Server) {
+	t.Helper()
+	var h http.Handler
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.ServeHTTP(w, r) }))
+	t.Cleanup(srv.Close)
+	i, err := New(Config{IssuerURL: srv.URL, Emails: emails, AdminEmails: admins, AllowedOrigins: []string{origin}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h = i.Handler()
+	return i, srv
+}
+
+func appMetadata(t *testing.T, token string) map[string]any {
+	t.Helper()
+	m, _ := claimsOf(t, token)["app_metadata"].(map[string]any)
+	if m == nil {
+		t.Fatal("every token carries app_metadata")
+	}
+	return m
+}
+
+func aal2Token(t *testing.T, i *Issuer, srv, loginEmail string) string {
+	t.Helper()
+	now := time.Unix(1_700_000_000, 0)
+	i.now = func() time.Time { return now }
+	token, _ := firstFactor(t, srv, loginEmail)
+	secret, _ := enroll(t, srv, token)
+	r := call(t, srv, "/dev/mfa/verify", token, `{"code":"`+hotp(secret, totpCounter(now), 6)+`"}`)
+	if r.status != 200 {
+		t.Fatalf("verify: %+v", r)
+	}
+	return r.json["access_token"].(string)
+}
+
+func TestOrdinaryEmailHasNoRole(t *testing.T) {
+	i, srv := startWithAdmins(t, []string{"me@example.com", "boss@example.com"}, []string{"boss@example.com"})
+	first, _ := firstFactor(t, srv.URL, "me@example.com")
+	second := aal2Token(t, i, srv.URL, "me@example.com")
+	for _, tok := range []string{first, second} {
+		m := appMetadata(t, tok)
+		if _, has := m["role"]; has || m["provider"] != "email" {
+			t.Fatalf("ordinary app_metadata: %v", m)
+		}
+	}
+}
+
+func TestAdminEmailHasTheRoleOnBothTokens(t *testing.T) {
+	i, srv := startWithAdmins(t, []string{"me@example.com", "boss@example.com"}, []string{"boss@example.com"})
+	first, _ := firstFactor(t, srv.URL, "boss@example.com")
+	second := aal2Token(t, i, srv.URL, "boss@example.com")
+	for _, tok := range []string{first, second} {
+		m := appMetadata(t, tok)
+		if m["role"] != "admin" || m["provider"] != "email" {
+			t.Fatalf("admin app_metadata: %v", m)
+		}
+	}
+	if claimsOf(t, first)["aal"] != "aal1" || claimsOf(t, second)["aal"] != "aal2" {
+		t.Fatal("the issuer does not skip the second factor for admins")
+	}
+}
+
+func TestAdminMatchUsesTheNormalizedEmail(t *testing.T) {
+	i, srv := startWithAdmins(t, []string{"boss@example.com", "bos@example.com"}, []string{"  " + strings.ToUpper("boss@example.com") + " "})
+	first, _ := firstFactor(t, srv.URL, "  "+strings.ToUpper("boss@example.com")+" ")
+	if appMetadata(t, first)["role"] != "admin" {
+		t.Fatal("a differently written admin email still gets the role")
+	}
+	if appMetadata(t, aal2Token(t, i, srv.URL, " "+strings.ToUpper("boss@example.com")))["role"] != "admin" {
+		t.Fatal("the aal2 token too")
+	}
+	lookalike, _ := firstFactor(t, srv.URL, "bos@example.com")
+	if _, has := appMetadata(t, lookalike)["role"]; has {
+		t.Fatal("a lookalike is not an admin")
+	}
+}
+
+func TestRoleIsNeverInUserMetadata(t *testing.T) {
+	i, srv := startWithAdmins(t, []string{"boss@example.com"}, []string{"boss@example.com"})
+	first, _ := firstFactor(t, srv.URL, "boss@example.com")
+	for _, tok := range []string{first, aal2Token(t, i, srv.URL, "boss@example.com")} {
+		if _, has := claimsOf(t, tok)["user_metadata"]; has {
+			t.Fatal("user_metadata must not be set")
+		}
+	}
+}
+
+func TestNewChecksAdminEmails(t *testing.T) {
+	base := Config{IssuerURL: "http://x", Emails: []string{"me@example.com"}}
+	for name, admins := range map[string][]string{
+		"not allowed":    {"other@example.com"},
+		"one of two bad": {"me@example.com", "other@example.com"},
+		"unusable":       {"oops"},
+	} {
+		c := base
+		c.AdminEmails = admins
+		_, err := New(c)
+		if err == nil {
+			t.Errorf("%s: expected an error", name)
+		} else if strings.Contains(err.Error(), "other@example.com") {
+			t.Errorf("%s: the error echoes the email: %v", name, err)
+		}
+	}
+	for name, admins := range map[string][]string{
+		"empty": nil, "duplicates": {"me@example.com", " ME@example.com"},
+	} {
+		c := base
+		c.AdminEmails = admins
+		if _, err := New(c); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

@@ -89,3 +89,12 @@ func FromPairs(slots []string, pairs []Pair) (*Catalogue, error) {
 	}
 	return Parse(data)
 }
+
+func (c *Catalogue) HasProduct(slug string) bool {
+	for _, slugs := range c.slots {
+		if _, ok := slugs[slug]; ok {
+			return true
+		}
+	}
+	return false
+}

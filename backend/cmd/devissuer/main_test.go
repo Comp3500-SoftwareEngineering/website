@@ -54,12 +54,16 @@ func TestRunRefusesToStartWithoutEveryNeededSetting(t *testing.T) {
 		{"wildcard origin", func(m map[string]string) { m["ALLOWED_ORIGINS"] = "*" }, "wildcard"},
 		{"no emails", func(m map[string]string) { delete(m, "DEV_ALLOWED_EMAILS") }, "emails"},
 		{"no issuer url", func(m map[string]string) { delete(m, "DEV_ISSUER_URL") }, "issuer URL"},
+		{"admin not on the allow-list", func(m map[string]string) { m["DEV_ADMIN_EMAILS"] = "c@example.com" }, "allow-list"},
+		{"unusable admin", func(m map[string]string) { m["DEV_ADMIN_EMAILS"] = "oops" }, "usable"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := good()
 			tt.change(m)
-			err := run(context.Background(), env(m), quiet, nil)
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			err := run(ctx, env(m), quiet, nil)
 			var bad configError
 			if !errors.As(err, &bad) || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("want a configError mentioning %q, got %v", tt.want, err)
@@ -107,4 +111,24 @@ func TestRunServesTheIssuerThenStops(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the issuer did not stop")
 	}
+}
+
+func TestRunAcceptsAdminsOnTheAllowList(t *testing.T) {
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	m := good()
+	m["DEV_ADMIN_EMAILS"] = " a@example.com , b@example.com,"
+	done := make(chan error, 1)
+	ready := make(chan string, 1)
+	go func() { done <- run(ctx, env(m), quiet, func(addr string) { ready <- addr }) }()
+	select {
+	case <-ready:
+	case err := <-done:
+		t.Fatalf("admins on the allow-list must start: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not start")
+	}
+	cancel()
+	<-done
 }

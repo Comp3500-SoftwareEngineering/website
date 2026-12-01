@@ -11,7 +11,10 @@ import (
 	"net/http"
 	"regexp"
 	"runtime/debug"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/auth"
@@ -30,6 +33,22 @@ type Server struct {
 	Logger         *slog.Logger
 	AllowedOrigins []string
 	ProductsJSON   []byte
+	Products       store.ProductStore
+
+	live    atomic.Pointer[snapshot]
+	adminMu sync.Mutex
+}
+
+type snapshot struct {
+	catalogue *catalogue.Catalogue
+	json      []byte
+}
+
+func (s *Server) snapshot() *snapshot {
+	if live := s.live.Load(); live != nil {
+		return live
+	}
+	return &snapshot{catalogue: s.Catalogue, json: s.ProductsJSON}
 }
 
 type ctxKey int
@@ -49,13 +68,28 @@ func (s *Server) log(r *http.Request) *slog.Logger {
 	return s.Logger.With("request_id", id)
 }
 
+func pathMatches(template, path string) bool {
+	want, got := strings.Split(template, "/"), strings.Split(path, "/")
+	if len(want) != len(got) {
+		return false
+	}
+	for i := range want {
+		wildcard := strings.HasPrefix(want[i], "{") && strings.HasSuffix(want[i], "}")
+		if want[i] != got[i] && !(wildcard && got[i] != "") {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) Handler() http.Handler {
+	s.live.Store(&snapshot{catalogue: s.Catalogue, json: s.ProductsJSON})
 	mux := http.NewServeMux()
-	known := map[string]bool{}
+	var templates []string
 	handle := func(pattern string, h http.Handler) {
 		mux.Handle(pattern, h)
 		_, path, _ := strings.Cut(pattern, " ")
-		known[path] = true
+		templates = append(templates, path)
 	}
 	handle("GET /healthz", http.HandlerFunc(s.healthz))
 	handle("GET /readyz", http.HandlerFunc(s.readyz))
@@ -64,19 +98,22 @@ func (s *Server) Handler() http.Handler {
 	handle("DELETE /v1/me", s.authenticated(s.deleteMe))
 	handle("GET /v1/state", s.authenticated(s.getState))
 	handle("PUT /v1/state", s.authenticated(s.putState))
+	if s.Products != nil {
+		handle("PUT /v1/admin/products/{slug}", s.adminOnly(s.putProduct))
+		handle("DELETE /v1/admin/products/{slug}", s.adminOnly(s.deleteProduct))
+	}
 
 	routed := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// ServeMux answers unknown routes in plain text.
-		h, pattern := mux.Handler(r)
-		if pattern == "" {
-			if known[r.URL.Path] {
+		if _, pattern := mux.Handler(r); pattern == "" {
+			if slices.ContainsFunc(templates, func(template string) bool { return pathMatches(template, r.URL.Path) }) {
 				writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed")
 			} else {
 				writeError(w, http.StatusNotFound, "not_found", "Not found")
 			}
 			return
 		}
-		h.ServeHTTP(w, r)
+		mux.ServeHTTP(w, r)
 	})
 	return s.requestID(s.logRequests(s.recoverer(s.securityHeaders(s.cors(routed)))))
 }
@@ -97,16 +134,31 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) products(w http.ResponseWriter, _ *http.Request) {
-	if s.ProductsJSON == nil {
+	body := s.snapshot().json
+	if body == nil {
 		writeError(w, http.StatusNotFound, "not_found", "Not found")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=60")
-	_, _ = w.Write(s.ProductsJSON)
+	_, _ = w.Write(body)
 }
 
 func (s *Server) authenticated(next func(http.ResponseWriter, *http.Request, string)) http.Handler {
+	return s.withClaims(func(w http.ResponseWriter, r *http.Request, claims auth.Claims) { next(w, r, claims.Sub) })
+}
+
+func (s *Server) adminOnly(next func(http.ResponseWriter, *http.Request, string)) http.Handler {
+	return s.withClaims(func(w http.ResponseWriter, r *http.Request, claims auth.Claims) {
+		if !claims.Admin {
+			writeError(w, http.StatusForbidden, "forbidden", "This needs an administrator who has finished two-factor authentication")
+			return
+		}
+		next(w, r, claims.Sub)
+	})
+}
+
+func (s *Server) withClaims(next func(http.ResponseWriter, *http.Request, auth.Claims)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := bearer(r.Header.Get("Authorization"))
 		if !ok {
@@ -123,7 +175,7 @@ func (s *Server) authenticated(next func(http.ResponseWriter, *http.Request, str
 			unauthorized(w)
 			return
 		}
-		next(w, r.WithContext(context.WithValue(r.Context(), userKey, claims.Sub)), claims.Sub)
+		next(w, r.WithContext(context.WithValue(r.Context(), userKey, claims.Sub)), claims)
 	})
 }
 

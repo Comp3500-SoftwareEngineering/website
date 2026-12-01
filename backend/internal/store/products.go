@@ -7,9 +7,11 @@ import (
 	"fmt"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/catalogue"
+	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/product"
 )
 
 type Products struct {
@@ -21,7 +23,7 @@ func (m *Mongo) LoadProducts(ctx context.Context) (Products, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	db := m.users.Database()
-	byOrder := options.Find().SetSort(bson.D{{Key: "order", Value: 1}})
+	byOrder := options.Find().SetSort(bson.D{{Key: "order", Value: 1}, {Key: "_id", Value: 1}})
 
 	var categories []bson.M
 	cur, err := db.Collection("categories").Find(ctx, bson.D{}, byOrder)
@@ -81,4 +83,74 @@ func buildProducts(categories, products []bson.M) (Products, error) {
 		return Products{}, fmt.Errorf("store: encode catalogue: %w", err)
 	}
 	return Products{JSON: body, Catalogue: cat}, nil
+}
+
+var _ ProductStore = (*Mongo)(nil)
+
+type productDoc struct {
+	ID              string `bson:"_id"`
+	Order           int64  `bson:"order"`
+	product.Product `bson:",inline"`
+}
+
+func (m *Mongo) PutProduct(ctx context.Context, slug string, p product.Product) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	products := m.users.Database().Collection("products")
+	var existing bson.M
+	err := products.FindOne(ctx, bson.D{{Key: "_id", Value: slug}}).Decode(&existing)
+	created := errors.Is(err, mongo.ErrNoDocuments)
+	if err != nil && !created {
+		return false, fmt.Errorf("store: find product: %w", err)
+	}
+	order := orderOf(existing["order"])
+	if created {
+		var last bson.M
+		err := products.FindOne(ctx, bson.D{}, options.FindOne().SetSort(bson.D{{Key: "order", Value: -1}})).Decode(&last)
+		switch {
+		case errors.Is(err, mongo.ErrNoDocuments):
+			order = 0
+		case err != nil:
+			return false, fmt.Errorf("store: find the last product: %w", err)
+		default:
+			order = orderOf(last["order"]) + 1
+		}
+	}
+	doc := productDoc{ID: slug, Order: order, Product: p}
+	if _, err := products.ReplaceOne(ctx, bson.D{{Key: "_id", Value: slug}}, doc, options.Replace().SetUpsert(true)); err != nil {
+		return false, fmt.Errorf("store: write product: %w", err)
+	}
+	return created, nil
+}
+
+func (m *Mongo) CountProducts(ctx context.Context) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	n, err := m.users.Database().Collection("products").CountDocuments(ctx, bson.D{})
+	if err != nil {
+		return 0, fmt.Errorf("store: count products: %w", err)
+	}
+	return int(n), nil
+}
+
+func (m *Mongo) DeleteProduct(ctx context.Context, slug string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	result, err := m.users.Database().Collection("products").DeleteOne(ctx, bson.D{{Key: "_id", Value: slug}})
+	if err != nil {
+		return false, fmt.Errorf("store: delete product: %w", err)
+	}
+	return result.DeletedCount > 0, nil
+}
+
+func orderOf(value any) int64 {
+	switch n := value.(type) {
+	case int32:
+		return int64(n)
+	case int64:
+		return n
+	case float64:
+		return int64(n)
+	}
+	return 0
 }
