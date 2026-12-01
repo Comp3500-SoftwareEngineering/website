@@ -20,11 +20,11 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			<div id="build-actions" class="flex flex-wrap gap-1">
 				<button id="build-rename" type="button" class="btn-ghost build-text-button">Rename</button>
 				<button id="build-share" type="button" class="btn-ghost build-text-button">Share</button>
-				<button id="build-delete" type="button" class="btn-ghost build-text-button">Delete</button>
+				<button id="build-delete" type="button" class="btn-ghost build-text-button btn-danger">Delete</button>
 			</div>
 			<div id="build-confirm" class="flex flex-wrap items-center gap-2" hidden>
 				<p id="build-confirm-text" class="m-0 text-sm"></p>
-				<button id="build-confirm-delete" type="button" class="btn-ghost build-text-button">Delete</button>
+				<button id="build-confirm-delete" type="button" class="btn-ghost build-text-button btn-danger">Delete</button>
 				<button id="build-confirm-cancel" type="button" class="btn-ghost build-text-button">Cancel</button>
 			</div>
 		</div>

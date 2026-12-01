@@ -104,11 +104,15 @@ header nav a[aria-current] { color: var(--color-ink); text-decoration: underline
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
 
 .build-tabs { display: flex; min-width: 0; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
-.build-tab, .build-text-button, .build-step, .build-chip, .build-match button { border: 0; }
+.build-tab, .build-text-button, .build-step, .build-chip, .build-match button { border: 1px solid var(--color-muted); }
 .build-tab { min-height: 44px; flex: 0 0 auto; border-radius: 6px; padding: 0 12px; background: transparent; color: var(--color-muted); }
 .build-tab[aria-pressed='true'] { background: var(--color-surface-raised); color: var(--color-ink); font-weight: 600; }
 .build-text-button { min-height: 44px; border-radius: 6px; padding: 0 12px; }
 .build-step { min-width: 44px; min-height: 44px; border-radius: 6px; padding: 0; }
+.build-tab:hover, .build-text-button:hover, .build-step:hover { border-color: var(--color-ink);}
+.build-tab[aria-pressed='true'], .build-chip[aria-pressed='true'], .build-match button[aria-pressed='true'] { border-color: var(--color-ink);}
+.build-text-button.btn-danger { border-color: #e11d48; color: #e11d48;}
+.build-text-button.btn-danger:hover { border-color: #be123c; background: #fff1f2;}
 .build-field { height: 48px; border: 0; border-radius: 8px; background: var(--color-surface-raised); padding: 0 12px; color: var(--color-ink); }
 .build-rename { min-width: 9rem; }
 .build-filters summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; list-style: none; font-weight: 600; }
