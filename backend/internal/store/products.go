@@ -43,7 +43,6 @@ func (m *Mongo) LoadProducts(ctx context.Context) (Products, error) {
 	return buildProducts(categories, products)
 }
 
-// buildProducts turns the stored documents into the public JSON (slug instead of _id, no order) and the catalogue that saved builds are checked against.
 func buildProducts(categories, products []bson.M) (Products, error) {
 	if len(categories) == 0 || len(products) == 0 {
 		return Products{}, errors.New("store: the catalogue is empty; run `bun run seed:products`")

@@ -15,7 +15,6 @@ export interface Product {
 	price: string;
 	spec: string;
 	specifications: readonly [Specification, ...Specification[]];
-	/** Compatibility facts used by Custom build match. */
 	match?: ProductMatch;
 }
 
