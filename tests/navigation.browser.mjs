@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { browserSession } from './helpers/browser.mjs';
 import { categories, products, productSlug } from '../src/data/products.ts';
 
 // Requires agent-browser and a running dev or preview server.
-const session = `storefront-navigation-${process.pid}`;
+const session = process.env.BROWSER_SESSION ?? `storefront-navigation-${process.pid}`;
 const baseUrl = process.env.TEST_URL ?? 'http://localhost:4321';
-const browser = (...args) => execFileSync('agent-browser', ['--session', session, ...args], { encoding: 'utf8', timeout: 30_000 });
+const browser = browserSession(session);
 const wait = (condition) => browser('wait', '--fn', condition);
 const check = (source = '') => browser('eval', `(() => {
 	if (window.navigationProbe.document !== document || window.navigationProbe.time !== performance.timeOrigin) throw Error('Full-page reload');
@@ -181,6 +181,4 @@ try {
 	console.error(browser('console'));
 	console.error(browser('errors'));
 	throw error;
-} finally {
-	browser('close');
 }

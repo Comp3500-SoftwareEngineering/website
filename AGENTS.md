@@ -12,12 +12,15 @@ bun test tests/custom-build.test.mjs  # one file
 bun test -t "quantity is a whole"     # one test by name
 ```
 
-CI (`.github/workflows/ci.yml`) runs `check`, `test` and `build` on every push to `main` and every pull request. The browser tests are not in CI.
+There is no GitHub Actions CI, so run `check`, `test` and `build` yourself before pushing. Cloudflare Workers Builds deploys `main` and builds a preview for every other branch; `wrangler.jsonc` (with its empty `previews` block) configures it, and the preview build fails without that block. The browser tests are not run automatically.
 
 Browser tests need a running dev or preview server and `agent-browser` on PATH:
 
 ```sh
 TEST_URL=http://localhost:4321 bun run test:navigation   # scripted journeys, viewports, no full reloads
+TEST_URL=http://localhost:4321 bun run test:builder      # viewport clicks, empty-picker recovery, reload and summary
+TEST_URL=http://localhost:4321 bun run test:storage      # real IndexedDB migration and concurrent save properties
+TEST_URL=http://localhost:4321 bun run test:rename       # editor focus, deferred notifications and stale drafts
 TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil property-based UI fuzzing, 2 min; needs `chromium`
 ```
 
@@ -34,7 +37,7 @@ A fully static Astro 7 site with no backend. All interactive behavior is client-
   - `lib/custom-build.ts` is the domain: `BuildState` (several named builds, one active), slot/part operations, totals, share-link `encodeShare`/`decodeShare`, and `serialize`/`deserialize` with validation of stored data.
   - `lib/build-match.ts` evaluates compatibility rules R1–R7 into `compatible | needs_attention | incomplete`, and `productFits`/`filterOptions` drive the "Compatible only" picker.
   - `lib/part-filter.ts` builds filter chips from `code`/`spec` text and sorts by price.
-  - `lib/build-session.ts` (`BuildSession`) owns persistence to `localStorage` key `comp3500.custom-build.v1`. It refuses a save when another tab changed the stored value since this tab last read it, and keeps the edit as an unsaved draft.
+  - `lib/build-session.ts` (`BuildSession`) queues saves and keeps refused edits as unsaved drafts. `lib/build-storage.ts` compares and writes inside one IndexedDB transaction (database/key `comp3500.custom-build.v1`, store `builds`). It imports the old localStorage value once; localStorage is then a notification/compatibility mirror. Await `session.ready` or `session.refresh()` before reading restored state. `refresh(canApply)` rechecks the UI guard after reading, before adopting state or the save baseline. The page defers notifications during rename/delete confirmation and drains them after cancellation or successful saves; conflicting drafts take priority. BroadcastChannel and storage events refresh clean tabs; neither decides whether a save is safe.
 - **Styling.** UnoCSS with `presetWind4` only (no component library). Colors are CSS variables in `tokens.css`, exposed as theme colors in `uno.config.ts`. Hand-written component CSS lives in `src/styles/global.css`. The UI is English, light theme only.
 
 ## Verification
@@ -42,7 +45,7 @@ A fully static Astro 7 site with no backend. All interactive behavior is client-
 Before calling a change done, prove it with the committed verification skills in `.agents/skills/verify-*/` (Codex, OpenCode and others load them from there; `.claude/skills/verify-*` are symlinks for Claude Code). They are plain Markdown and scripts, so any agent can read `SKILL.md` and follow it:
 
 - `verify-storefront`: launch an isolated preview (`.claude/skills/verify-storefront/verify.sh launch|doctor|stop`), drive features with `agent-browser`, and capture evidence. Its `features/` folder holds the per-feature journeys.
-- `verify-build-session`: every two-tab interleaving of `BuildSession` saves (`tests/build-session.interleavings.test.mjs`). It documents one known finding, a stale-read lost update under cached cross-tab storage.
+- `verify-build-session`: every bounded two-tab interleaving of `BuildSession` saves (`tests/build-session.interleavings.test.mjs`), including stale snapshots. A legacy control reproduces the old overwrite; `test:storage` checks the actual IndexedDB adapter in a browser.
 - `verify-share-link`: exhaustive sweep that share links and saved builds round-trip for the whole catalogue (`tests/share-link.exhaustive.test.mjs`).
 
 Each formal skill records a sync commit. Read the skill before changing the code it covers.

@@ -46,7 +46,7 @@ function check(parts) {
 	if (!decoded) return `link for ${describe(parts)} restores nothing`;
 	const opened = activeBuild(restoreShared(initialState(), decoded));
 	if (!same(opened.parts, parts) || buildTotal(opened) !== buildTotal(build)) return `link for ${describe(parts)} opens ${describe(opened.parts)}`;
-	// Save: what BuildSession writes to localStorage and reads back after a reload.
+	// Save: what BuildSession commits to storage and reads back after a reload.
 	const reloaded = activeBuild(deserialize(serialize({ activeId: '1', builds: [build] })));
 	if (!same(reloaded.parts, parts)) return `saved ${describe(parts)} reloads as ${describe(reloaded.parts)}`;
 	return true;
