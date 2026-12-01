@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 const configured = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 ---
 
 <BaseLayout title="Sign in | Comp3500-SoftwareEngineering">
@@ -37,17 +38,32 @@ const configured = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.en
       <p class="auth-desc" id="auth-user"></p>
       <button type="button" class="btn-login" id="auth-sign-out">Sign out</button>
     </div>
-    <p id="auth-status" role="status">{configured ? 'Loading sign-in…' : 'Sign-in is unavailable on this site.'}</p>
+    {devConfigured && (
+      <div id="dev-login">
+        <p class="auth-desc">Local development sign-in. Only emails listed in your local override file can sign in.</p>
+        <form class="login-form" id="dev-form">
+          <div class="form-field">
+            <label for="dev-email">Email address</label>
+            <input type="email" id="dev-email" name="email" autocomplete="email" maxlength="254" required placeholder="you@example.com" />
+          </div>
+          <button type="submit" class="btn-login">Sign in locally</button>
+        </form>
+        <div id="dev-account" hidden>
+          <p class="auth-desc" id="dev-user"></p>
+          <button type="button" class="btn-login" id="dev-sign-out">Sign out</button>
+        </div>
+      </div>
+    )}
+    <p id="auth-status" role="status">{configured ? 'Loading sign-in…' : devConfigured ? '' : 'Sign-in is unavailable on this site.'}</p>
   </div>
 </div>
 </BaseLayout>
 
 <script>
-  import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+  import { getSupabase } from '../lib/supabase';
 
   const url = import.meta.env.PUBLIC_SUPABASE_URL;
   const key = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  let client: SupabaseClient | undefined;
 
   document.addEventListener('astro:page-load', () => {
     const card = document.querySelector('#login-card');
@@ -67,8 +83,9 @@ const configured = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.en
       return params.has('code') || params.has('error') || params.has('error_code');
     });
 
+    let client: ReturnType<typeof getSupabase>;
     try {
-      client ??= createClient(url, key, { auth: { flowType: 'pkce' } });
+      client = getSupabase();
     } catch {
       status.textContent = 'Sign-in is unavailable on this site.';
       return;
@@ -119,6 +136,48 @@ const configured = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.en
         signOut.disabled = false;
       }
     });
+  });
+</script>
+
+<script>
+  const devUrl = import.meta.env.PUBLIC_DEV_ISSUER_URL;
+
+  document.addEventListener('astro:page-load', async () => {
+    const box = document.querySelector<HTMLElement>('#dev-login');
+    if (!devUrl || !box) return;
+    const { devLogin, devLogout, devSession } = await import('../lib/dev-auth');
+    const form = box.querySelector<HTMLFormElement>('#dev-form')!;
+    const email = box.querySelector<HTMLInputElement>('#dev-email')!;
+    const account = box.querySelector<HTMLElement>('#dev-account')!;
+    const user = box.querySelector<HTMLElement>('#dev-user')!;
+    const status = document.querySelector<HTMLElement>('#auth-status')!;
+
+    const render = () => {
+      const session = devSession();
+      form.hidden = Boolean(session);
+      account.hidden = !session;
+      user.textContent = session ? `Signed in locally as ${session.email}.` : '';
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      status.textContent = 'Signing in…';
+      try {
+        await devLogin(devUrl, email.value);
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : 'Local sign-in failed.';
+      }
+      render();
+    });
+
+    box.querySelector('#dev-sign-out')!.addEventListener('click', () => {
+      devLogout();
+      status.textContent = 'Signed out.';
+      render();
+    });
+
+    render();
   });
 </script>
 

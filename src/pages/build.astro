@@ -199,8 +199,13 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 	import type { BuildState, SlotId } from '../lib/custom-build';
 	import { BuildSession } from '../lib/build-session';
 	import { indexedBuildStorage } from '../lib/build-storage';
+	import { accessToken, apiUrl } from '../lib/auth';
+	import { serverBuildStorage } from '../lib/build-server-storage';
+	import { signedInOrLocal, syncedBuildStorage } from '../lib/build-synced-storage';
 
-	const session = new BuildSession(indexedBuildStorage(() => window.localStorage));
+	const local = indexedBuildStorage(() => window.localStorage);
+	const synced = apiUrl ? syncedBuildStorage(local, serverBuildStorage({ baseUrl: apiUrl, getToken: accessToken })) : undefined;
+	const session = new BuildSession(signedInOrLocal(local, synced, async () => (await accessToken()) !== null));
 	let changes: BroadcastChannel | undefined;
 	try { changes = new BroadcastChannel(STORAGE_KEY); } catch { /* Storage events still notify other tabs. */ }
 	window.addEventListener('beforeunload', (event) => {

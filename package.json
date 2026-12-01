@@ -10,11 +10,13 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "export:catalogue": "bun scripts/export-catalogue.mjs",
     "test": "bun test",
     "test:navigation": "bun tests/navigation.browser.mjs",
     "test:builder": "bun tests/builder.browser.mjs",
     "test:storage": "bun tests/storage.browser.mjs",
     "test:rename": "bun tests/rename.browser.mjs",
+    "test:sync": "bun tests/sync.browser.mjs",
     "test:ui": "tests/ui.bombadil.sh",
     "astro": "astro"
   },

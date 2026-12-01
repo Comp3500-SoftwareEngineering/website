@@ -21,14 +21,29 @@ TEST_URL=http://localhost:4321 bun run test:navigation   # scripted journeys, vi
 TEST_URL=http://localhost:4321 bun run test:builder      # viewport clicks, empty-picker recovery, reload and summary
 TEST_URL=http://localhost:4321 bun run test:storage      # real IndexedDB migration and concurrent save properties
 TEST_URL=http://localhost:4321 bun run test:rename       # editor focus, deferred notifications and stale drafts
+TEST_URL=http://localhost:4321 bun run test:sync         # sign in on two browsers and see the same builds; needs the backend, the dev issuer and a site started with PUBLIC_API_URL and PUBLIC_DEV_ISSUER_URL (see deploy/README.md)
 TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil property-based UI fuzzing, 2 min; needs `chromium`
 ```
 
 `test:ui` runs `tests/ui.bombadil.sh`, which starts a headless Chromium with Chrome's history rate limit turned off, because Bombadil acts faster than any person. Pass extra Bombadil options after `--`, for example `-- --width 390 --height 844`, and set `TIME_LIMIT` to change the 2 min run. It exits 2 on a property violation and prints a `--reproduce` command. `bombadil browser inspect <trace>` replays a run.
 
+## Backend (`backend/`)
+
+A Go API that stores each signed-in user's saved builds (design and limits in `backend/API.md`; Supabase Auth owns identity). Packages under `backend/internal/`: `auth` (JWT check), `state` (rules), `store` (persistence: `memory` for tests, `mongo` for real use), `httpapi` (HTTP), `catalogue`, `config`. For local login without Supabase or email, `cmd/devissuer` issues tokens for the emails listed in the gitignored `deploy/docker-compose.override.yml` (see `deploy/README.md`).
+
+```sh
+cd backend && go vet ./... && go test -race ./...   # no network; the MongoDB tests are skipped
+MONGO_TEST_URI=... MONGO_TEST_DB=... go test -race ./internal/store/   # also runs them against a real MongoDB (see deploy/README.md)
+bun run export:catalogue                            # rewrite backend/internal/catalogue/catalogue.json after changing src/data/products.ts
+```
+
+`src/data/products.ts` stays the only source of the catalogue; `bun test` fails when `catalogue.json` is stale.
+
+The site talks to the backend only when it is built or started with `PUBLIC_API_URL`. `PUBLIC_DEV_ISSUER_URL` additionally shows a local sign-in form on `/login/` (absent from normal builds).
+
 ## Architecture
 
-A fully static Astro 7 site with no backend. All interactive behavior is client-side scripts in `.astro` pages, and all data is the hard-coded catalogue in `src/data/products.ts`.
+The storefront is a fully static Astro 7 site. The optional Go service in `backend/` (above) only stores signed-in users' saved builds. All interactive behavior is client-side scripts in `.astro` pages, and all data is the hard-coded catalogue in `src/data/products.ts`.
 
 - **Catalogue data.** `products.ts` holds `categories` (8 fixed ids, `as const`) and `products`. A product's URL slug is derived from its name by `productSlug`, so renaming a product changes its route, share links and saved builds. `price` is a display string (`'HK$ 2,799'`); `parsePrice` in `lib/custom-build.ts` turns it into a number. `match` holds the compatibility facts (socket, wattage, DDR generation, form factors, M.2 slots).
 - **Client navigation.** `BaseLayout.astro` enables `<ClientRouter />` with native view transitions switched off (pages swap with no animation, and native transitions freeze the page and abort after 4 s), so page setup runs in `astro:page-load` handlers, not on module load. Listeners added on `document` or `window` inside a handler must be removed on `astro:before-swap` (see `build.astro`). The navigation test asserts that moving between pages never does a full reload.
@@ -38,7 +53,8 @@ A fully static Astro 7 site with no backend. All interactive behavior is client-
   - `lib/build-match.ts` evaluates compatibility rules R1–R7 into `compatible | needs_attention | incomplete`, and `productFits`/`filterOptions` drive the "Compatible only" picker.
   - `lib/part-filter.ts` builds filter chips from `code`/`spec` text and sorts by price.
   - `lib/build-session.ts` (`BuildSession`) queues saves and keeps refused edits as unsaved drafts. `lib/build-storage.ts` compares and writes inside one IndexedDB transaction (database/key `comp3500.custom-build.v1`, store `builds`). It imports the old localStorage value once; localStorage is then a notification/compatibility mirror. Await `session.ready` or `session.refresh()` before reading restored state. `refresh(canApply)` rechecks the UI guard after reading, before adopting state or the save baseline. The page defers notifications during rename/delete confirmation and drains them after cancellation or successful saves; conflicting drafts take priority. BroadcastChannel and storage events refresh clean tabs; neither decides whether a save is safe.
-- **Security headers.** `astro.config.mjs` turns on Astro's `security.csp` (hashes for the inline scripts and styles it emits, `connect-src` limited to the Supabase origin from `PUBLIC_SUPABASE_URL`), added to every built page as a `<meta>` tag; `astro dev` does not send it. `public/_headers` adds `nosniff`, `Referrer-Policy`, `frame-ancestors 'none'` and long caching for `/_astro/*`. HSTS and Always Use HTTPS are Cloudflare dashboard settings.
+  - `lib/build-server-storage.ts` is another `BuildStorage` that reads and writes `/v1/state` with the user's access token and `If-Match` versions. `lib/build-synced-storage.ts` combines it with the local storage: it imports this browser's builds once when the account has none, mirrors the account's builds locally, and `signedInOrLocal` falls back to local storage when nobody is signed in or the session is rejected. `lib/auth.ts` supplies the token (the dev issuer's session, else Supabase). On first sign-in an account that already has builds wins over this browser's older copy.
+- **Security headers.** `astro.config.mjs` turns on Astro's `security.csp` (hashes for the inline scripts and styles it emits, `connect-src` limited to the origins of `PUBLIC_SUPABASE_URL`, `PUBLIC_API_URL` and `PUBLIC_DEV_ISSUER_URL`), added to every built page as a `<meta>` tag; `astro dev` does not send it. `public/_headers` adds `nosniff`, `Referrer-Policy`, `frame-ancestors 'none'` and long caching for `/_astro/*`. HSTS and Always Use HTTPS are Cloudflare dashboard settings.
 - **Styling.** UnoCSS with `presetWind4` only (no component library). Colors are CSS variables in `tokens.css`, exposed as theme colors in `uno.config.ts`. Hand-written component CSS lives in `src/styles/global.css`. The UI is English, light theme only.
 
 ## Verification

@@ -16,6 +16,8 @@ yarn-error.log*
 pnpm-debug.log*
 
 
+/deploy/docker-compose.override.yml
+
 # environment variables
 .env
 .env.production

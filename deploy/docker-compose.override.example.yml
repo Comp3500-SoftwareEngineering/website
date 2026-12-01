@@ -1,0 +1,28 @@
+services:
+  devissuer:
+    build:
+      context: ../backend
+      target: devissuer
+    environment:
+      DEV_ISSUER_ENABLED: "1"
+      DEV_ISSUER_ADDR: 0.0.0.0:9999
+      DEV_ISSUER_URL: http://devissuer:9999
+      DEV_ALLOWED_EMAILS: you@example.com
+      ALLOWED_ORIGINS: http://localhost:4321
+    ports:
+      - "127.0.0.1:9999:9999"
+    networks: [edge]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+  api:
+    environment:
+      SUPABASE_ISSUER: http://devissuer:9999
+      ALLOWED_ORIGINS: http://localhost:4321
+    depends_on:
+      - devissuer
+  mongo:
+    networks: [data, edge]
+    ports:
+      - "127.0.0.1:27017:27017"

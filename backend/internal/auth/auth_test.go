@@ -1,0 +1,201 @@
+package auth
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/MicahParks/keyfunc/v3"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+const (
+	issuer   = "https://project.supabase.co/auth/v1"
+	audience = "authenticated"
+)
+
+type fixture struct {
+	ec    *ecdsa.PrivateKey
+	rsa   *rsa.PrivateKey
+	other *ecdsa.PrivateKey
+	v     *Verifier
+}
+
+func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
+
+func jwks(t *testing.T, ec *ecdsa.PublicKey, rk *rsa.PublicKey) []byte {
+	t.Helper()
+	pad := func(n *big.Int) []byte { return n.FillBytes(make([]byte, 32)) }
+	set := map[string]any{"keys": []map[string]string{
+		{"kty": "EC", "crv": "P-256", "kid": "ec1", "alg": "ES256", "use": "sig", "x": b64(pad(ec.X)), "y": b64(pad(ec.Y))},
+		{"kty": "RSA", "kid": "rsa1", "alg": "RS256", "use": "sig", "n": b64(rk.N.Bytes()), "e": b64(big.NewInt(int64(rk.E)).Bytes())},
+	}}
+	out, err := json.Marshal(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	ec, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	rk, _ := rsa.GenerateKey(rand.Reader, 2048)
+	kf, err := keyfunc.NewJWKSetJSON(jwks(t, &ec.PublicKey, &rk.PublicKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := New(Config{Issuer: issuer, Audience: audience}, kf.Keyfunc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &fixture{ec: ec, rsa: rk, other: other, v: v}
+}
+
+func claims(mut func(jwt.MapClaims)) jwt.MapClaims {
+	c := jwt.MapClaims{"iss": issuer, "aud": audience, "sub": "user-1", "role": "authenticated",
+		"exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix()}
+	if mut != nil {
+		mut(c)
+	}
+	return c
+}
+
+func sign(t *testing.T, method jwt.SigningMethod, key any, kid string, c jwt.MapClaims) string {
+	t.Helper()
+	tok := jwt.NewWithClaims(method, c)
+	if kid != "" {
+		tok.Header["kid"] = kid
+	}
+	s, err := tok.SignedString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestValidTokens(t *testing.T) {
+	f := newFixture(t)
+	for name, tok := range map[string]string{
+		"ES256":                sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(nil)),
+		"RS256":                sign(t, jwt.SigningMethodRS256, f.rsa, "rsa1", claims(nil)),
+		"aud as array":         sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["aud"] = []string{audience} })),
+		"just expired in skew": sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["exp"] = time.Now().Add(-10 * time.Second).Unix() })),
+	} {
+		got, err := f.v.Verify(tok)
+		if err != nil || got.Sub != "user-1" {
+			t.Errorf("%s: %+v %v", name, got, err)
+		}
+	}
+}
+
+func TestRejectedTokens(t *testing.T) {
+	f := newFixture(t)
+	good := sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(nil))
+	parts := strings.Split(good, ".")
+	forgedPayload, _ := json.Marshal(claims(func(c jwt.MapClaims) { c["sub"] = "someone-else" }))
+
+	pubDER := append(f.ec.X.Bytes(), f.ec.Y.Bytes()...)
+	hs := sign(t, jwt.SigningMethodHS256, pubDER, "ec1", claims(nil))
+	none := sign(t, jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, "ec1", claims(nil))
+
+	cases := map[string]string{
+		"empty":               "",
+		"garbage":             "not-a-jwt",
+		"too long":            strings.Repeat("a", maxTokenLength+1),
+		"alg none":            none,
+		"HS256 key confusion": hs,
+		"tampered payload":    parts[0] + "." + b64(forgedPayload) + "." + parts[2],
+		"unknown kid":         sign(t, jwt.SigningMethodES256, f.ec, "missing", claims(nil)),
+		"no kid":              sign(t, jwt.SigningMethodES256, f.ec, "", claims(nil)),
+		"wrong key same kid":  sign(t, jwt.SigningMethodES256, f.other, "ec1", claims(nil)),
+		"wrong issuer":        sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["iss"] = "https://evil.example/auth/v1" })),
+		"missing issuer":      sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { delete(c, "iss") })),
+		"wrong audience":      sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["aud"] = "other" })),
+		"missing audience":    sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { delete(c, "aud") })),
+		"expired":             sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["exp"] = time.Now().Add(-time.Hour).Unix() })),
+		"no expiry":           sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { delete(c, "exp") })),
+		"not yet valid":       sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["nbf"] = time.Now().Add(time.Hour).Unix() })),
+		"anon role":           sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["role"] = "anon" })),
+		"service_role":        sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["role"] = "service_role" })),
+		"missing role":        sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { delete(c, "role") })),
+		"empty subject":       sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["sub"] = "" })),
+		"missing subject":     sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { delete(c, "sub") })),
+		"anonymous user":      sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["is_anonymous"] = true })),
+		"role only in user_md": sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) {
+			delete(c, "role")
+			c["user_metadata"] = map[string]string{"role": "authenticated"}
+		})),
+	}
+	for name, tok := range cases {
+		got, err := f.v.Verify(tok)
+		if err == nil {
+			t.Errorf("%s: token was accepted as %+v", name, got)
+			continue
+		}
+		if !errors.Is(err, ErrInvalidToken) {
+			t.Errorf("%s: want ErrInvalidToken, got %v", name, err)
+		}
+	}
+}
+
+func TestNewRequiresSettings(t *testing.T) {
+	kf := func(*jwt.Token) (any, error) { return nil, nil }
+	for name, c := range map[string]Config{"no issuer": {Audience: audience}, "no audience": {Issuer: issuer}} {
+		if _, err := New(c, kf); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+	if _, err := New(Config{Issuer: issuer, Audience: audience}, nil); err == nil {
+		t.Error("nil keyfunc must be rejected")
+	}
+}
+
+func TestJWKSOverHTTP(t *testing.T) {
+	ec, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	rk, _ := rsa.GenerateKey(rand.Reader, 2048)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(jwks(t, &ec.PublicKey, &rk.PublicKey))
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	v, err := NewJWKS(ctx, Config{Issuer: issuer, Audience: audience}, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := v.Verify(sign(t, jwt.SigningMethodES256, ec, "ec1", claims(nil))); err != nil || got.Sub != "user-1" {
+		t.Fatalf("valid token over JWKS: %+v %v", got, err)
+	}
+	other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if _, err := v.Verify(sign(t, jwt.SigningMethodES256, other, "ec1", claims(nil))); err == nil {
+		t.Fatal("a token signed by an unknown key must be rejected")
+	}
+}
+
+func TestAlgorithmAllowListIsIndependentOfKeyType(t *testing.T) {
+	secret := []byte("shared-secret-for-hs256")
+	v, err := New(Config{Issuer: issuer, Audience: audience}, func(*jwt.Token) (any, error) { return secret, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []jwt.SigningMethod{jwt.SigningMethodHS256, jwt.SigningMethodHS384, jwt.SigningMethodHS512} {
+		tok := sign(t, m, secret, "k1", claims(nil))
+		if got, err := v.Verify(tok); err == nil {
+			t.Errorf("%s accepted as %+v", m.Alg(), got)
+		}
+	}
+}

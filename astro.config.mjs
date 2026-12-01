@@ -3,8 +3,10 @@ import { defineConfig } from 'astro/config';
 import UnoCSS from 'unocss/astro';
 import { loadEnv } from 'vite';
 
-// The browser talks to Supabase directly, so connect-src names that origin. Without the variable (no .env and no build variable), any *.supabase.co host is allowed.
-const supabase = (() => { try { return new URL(loadEnv('production', '.', 'PUBLIC_').PUBLIC_SUPABASE_URL ?? '').origin; } catch { return 'https://*.supabase.co'; } })();
+const env = loadEnv('production', '.', 'PUBLIC_');
+/** @param {string | undefined} value */
+const originOf = (value) => { try { return new URL(value ?? '').origin; } catch { return undefined; } };
+const connectSources = [originOf(env.PUBLIC_SUPABASE_URL) ?? 'https://*.supabase.co', originOf(env.PUBLIC_API_URL), originOf(env.PUBLIC_DEV_ISSUER_URL)].filter(Boolean);
 
 // https://astro.build/config
 export default defineConfig({
@@ -16,7 +18,7 @@ export default defineConfig({
 		csp: {
 			directives: [
 				"default-src 'self'",
-				`connect-src 'self' ${supabase}`,
+				`connect-src 'self' ${connectSources.join(' ')}`,
 				"img-src 'self' data:",
 				"font-src 'self'",
 				"object-src 'none'",

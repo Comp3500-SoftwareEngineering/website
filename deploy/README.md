@@ -1,0 +1,66 @@
+# Running the backend with Docker Compose
+
+## Local development (no Supabase, no email setup)
+
+```sh
+cd deploy
+cp .env.example .env                                                  # gitignored: put random passwords in it (openssl rand -hex 24)
+cp docker-compose.override.example.yml docker-compose.override.yml   # gitignored: it holds your email
+$EDITOR docker-compose.override.yml                                    # set DEV_ALLOWED_EMAILS (comma-separated, at most 20)
+docker compose up --build
+```
+
+`docker compose` merges `docker-compose.override.yml` automatically. It adds a `devissuer` service and points the API at it (`SUPABASE_ISSUER=http://devissuer:9999`). Only an email written in `DEV_ALLOWED_EMAILS` can get a token:
+
+```sh
+curl -X POST -H 'Content-Type: application/json' -d '{"email":"you@example.com"}' http://localhost:9999/dev/login
+curl -H "Authorization: Bearer <access_token>" http://localhost:8080/v1/state
+```
+
+The dev issuer signs tokens for listed emails without proving that you own them. That is acceptable only because it runs on your machine:
+
+- It is a separate binary and image target (`devissuer`); the production image (`api`) does not contain it.
+- It refuses to start unless `DEV_ISSUER_ENABLED=1` and at least one email is listed.
+- Its ports are published on `127.0.0.1` only.
+- It creates a new signing key on every start. The API trusts a key only if it comes from the configured issuer's JWKS, so a dev token is worthless against a Supabase-configured API.
+- The API itself has no dev branch. It verifies every token the same way; only `SUPABASE_ISSUER` differs.
+
+## MongoDB
+
+The stack runs MongoDB 8 with authentication. Only the API can reach it: `mongo` sits on the internal `data` network, has no published port in `docker-compose.yml`, and the API connects as an application user that can only read and write its own database (`deploy/mongo/init.js` creates it, once, when the data volume is empty). Passwords must be plain letters and digits, such as `openssl rand -hex 24`, because they go into a connection string.
+
+The development override also publishes MongoDB on `127.0.0.1:27017` so the Go tests can use it:
+
+```sh
+set -a; . ./.env; set +a
+cd ../backend && MONGO_TEST_URI="mongodb://$MONGO_APP_USER:$MONGO_APP_PASSWORD@127.0.0.1:27017/$MONGO_DB?authSource=$MONGO_DB" MONGO_TEST_DB="$MONGO_DB" go test -race ./internal/store/
+```
+
+Data lives in the `mongo-data` volume and survives `docker compose down`; `docker compose down -v` deletes it. Back it up with `mongodump` before relying on it.
+
+## Run the site against it
+
+Start the backend (compose, or the two Go binaries) and give the site the two URLs when you start or build it:
+
+```sh
+PUBLIC_API_URL=http://localhost:8080 PUBLIC_DEV_ISSUER_URL=http://localhost:9999 bun run astro dev --background
+```
+
+The URLs can also go in a gitignored `.env`. Open `/login/`, sign in with a listed email, then use `/build/`: your builds are saved to the account and any other browser that signs in with the same email sees them. `ALLOWED_ORIGINS` (in the override file) must contain the site's origin, `http://localhost:4321` by default. `bun run test:sync` runs the same journey with two browsers.
+
+Without `PUBLIC_API_URL` the site behaves as before and keeps builds only in the browser.
+
+## Production
+
+Run the base file explicitly so a stray override is ignored:
+
+```sh
+docker compose -f docker-compose.yml up -d
+```
+
+The API refuses to start without a real `SUPABASE_ISSUER` and `ALLOWED_ORIGINS`. Never copy `docker-compose.override.yml` to a server.
+
+## Notes
+
+- The API caches the issuer's signing keys. A key that was rotated or revoked stays trusted until the cache refreshes (about an hour by default), so a revoked key is not cut off instantly.
+- Host disk space: the image build pulls `golang` and `distroless`, which needs a few hundred MB free.
