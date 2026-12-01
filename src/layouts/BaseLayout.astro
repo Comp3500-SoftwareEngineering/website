@@ -7,11 +7,13 @@ import '../styles/global.css';
 interface Props {
 	title?: string;
 	description?: string;
+	noindex?: boolean;
 }
 
 const {
 	title = 'Comp3500-SoftwareEngineering',
 	description = 'PC components for your next build. Browse processors, graphics cards, memory and more.',
+	noindex = false,
 } = Astro.props;
 ---
 
@@ -24,6 +26,7 @@ const {
 		<ClientRouter fallback="swap" />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="description" content={description} />
+		{noindex && <meta name="robots" content="noindex, nofollow" />}
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>

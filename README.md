@@ -3,71 +3,74 @@
 [![Astro](https://img.shields.io/badge/Astro-BC52EE?style=flat-square&logo=astro&logoColor=white)](https://astro.build)
 [![UnoCSS](https://img.shields.io/badge/UnoCSS-333333?style=flat-square&logo=unocss&logoColor=white)](https://unocss.dev)
 [![Bun](https://img.shields.io/badge/Bun-F9F1E1?style=flat-square&logo=bun&logoColor=black)](https://bun.sh)
+[![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
 
-A static PC hardware storefront. It has no backend. The catalogue lives in `src/data/products.ts`.
+A PC hardware storefront: a static Astro site, plus an optional Go API that saves signed-in users' builds.
 
 - `/products/` lists every part, with search and category filters kept in the URL.
 - `/products/<slug>/` shows one part.
-- `/build/` lets you pick one part per category, set quantities, and check compatibility and the total. It keeps several named builds in the browser and shares a build by link.
+- `/build/` picks one part per category, sets quantities, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link.
 
-## Development
+The catalogue is one file: `src/data/products.ts`.
+
+## Quick start
 
 ```sh
 bun install
-bun run astro dev --background
+bun run astro dev --background   # status | stop | logs
 ```
 
-Run `bun run astro dev status` to find the local URL. Run `bun run astro dev stop` to stop the server.
+Check before you push (there is no CI):
 
-### Sign-in
+```sh
+bun run check   # types
+bun test        # unit and exhaustive tests, about 10 s
+bun run build   # static site into dist/
+```
 
-Set these public values in `.env` locally or in the deployment build environment, then rebuild.
+## Sign-in and sync (optional)
+
+Without these settings the site works on its own and `/login/` says sign-in is unavailable.
+
+**Real accounts.** Create a Supabase project, enable email links and Google, and allow each `/login/` redirect URL. Set at build time:
 
 ```sh
 PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+PUBLIC_API_URL=https://your-api.example.com
 ```
 
-Enable email magic links and Google sign-in in Supabase Auth. Set the Site URL and allow each deployed or local `/login/` redirect URL. Register the callback URL shown by Supabase in Google's OAuth settings. Configure custom SMTP for public email delivery. Keep Google and SMTP secrets in the provider dashboard. [Email setup](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) · [SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
-
-## Checks and build
+**Local development.** Docker Compose runs the API, MongoDB and a local issuer that signs in only the emails you list:
 
 ```sh
-bun run check   # type check
-bun test        # unit and exhaustive tests, about 10 seconds
-bun run build   # static site into dist/
+cd deploy
+cp .env.example .env                                                 # put random passwords in it
+cp docker-compose.override.example.yml docker-compose.override.yml   # set DEV_ALLOWED_EMAILS
+docker compose up --build
+cd .. && PUBLIC_API_URL=http://localhost:8080 PUBLIC_DEV_ISSUER_URL=http://localhost:9999 bun run astro dev --background
 ```
 
-Run `bun tests/lookup.bench.mjs` to benchmark catalogue lookup and filtering. The [invariant audit](docs/invariants.md) records regression properties, proof assumptions, counterexamples and measured performance.
+Both `.env` and the override file are gitignored. Details: [`deploy/README.md`](deploy/README.md) and [`backend/API.md`](backend/API.md).
 
-The browser tests need a running server and [`agent-browser`](https://github.com/vercel-labs/agent-browser) on your `PATH`:
+## Tests
 
 ```sh
-TEST_URL=http://localhost:4321 bun run test:navigation   # scripted journeys at several screen widths
-TEST_URL=http://localhost:4321 bun run test:builder      # picker clicks, empty-state recovery and persistence
-TEST_URL=http://localhost:4321 bun run test:storage      # IndexedDB migration, rejection and concurrent saves
-TEST_URL=http://localhost:4321 bun run test:rename       # unfinished input, focus and deferred cross-tab updates
-TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil explores the UI at random for 2 minutes (needs chromium)
+cd backend && go vet ./... && go test -race ./...
+TEST_URL=http://localhost:4321 bun run test:navigation   # also: builder, storage, rename, sync, ui
 ```
 
-Browser journeys open a named, visible browser and leave it open. Screenshots and command logs go to the system temporary directory. On Windows they invoke `agent-browser.cmd`; Bombadil needs Linux or macOS, Chromium and Bash. Shell scripts use LF endings.
+Browser tests need a running server and [`agent-browser`](https://github.com/vercel-labs/agent-browser). `test:storage` and `test:rename` need `astro dev`, not the built site. `test:sync` needs the backend. `test:ui` needs Chromium and Linux or macOS. See [`AGENTS.md`](AGENTS.md) for each one.
 
-Saved builds now use IndexedDB transactions. Existing localStorage builds are imported on first access; subsequent localStorage changes are notifications rather than the source of truth. If IndexedDB is unavailable, edits remain unsaved with a warning and can still be shared. Reload older storefront tabs before editing builds after upgrading; older application versions cannot coordinate their writes with IndexedDB.
+## Deploy
+
+Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). The backend runs with `docker compose -f docker-compose.yml up -d`.
 
 ## Working with coding agents
 
-[`AGENTS.md`](AGENTS.md) holds the commands, architecture notes, and verification rules for every agent. `CLAUDE.md` is a symlink to it for Claude Code.
-
-The repo commits three verification skills in `.agents/skills/verify-*/`, with links from `.claude/skills/` for Claude Code:
-
-- `verify-storefront` drives the real site in a browser and captures evidence.
-- `verify-build-session` checks saved builds across every order of actions in two tabs.
-- `verify-share-link` checks that share links and saved builds restore every build in the catalogue.
-
-The pstack skills are recorded in `skills-lock.json`. Run this once after you clone:
+[`AGENTS.md`](AGENTS.md) has the commands, architecture and verification rules; `CLAUDE.md` links to it. Verification skills live in `.agents/skills/verify-*/`. Restore the third-party skills once after cloning:
 
 ```sh
 npx skills experimental_install -y
 ```
 
-On Windows, enable symlinks before you clone (`git config --global core.symlinks true` and Developer Mode). Without them, Claude Code cannot see the skills in `.claude/skills/`.
+On Windows, enable symlinks before cloning (`git config --global core.symlinks true` and Developer Mode).
