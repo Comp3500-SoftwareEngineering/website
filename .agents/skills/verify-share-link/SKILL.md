@@ -59,12 +59,12 @@ Do not weaken the property or the input space to make the check pass.
 | `src/data/products.ts` `products`, `productSlug` | Every product in every slot |
 | `src/pages/build.astro` share-link load and `#build-share` click | Mirrored. The link is `${location.origin}/build/?${encodeShare(build)}`, and on load the page runs `decodeShare(location.search)` then `restoreShared` |
 
-Sync commit: `d904a38`. The exhaustive check and share-load steps were confirmed against this source snapshot. Historical sync `1a23410` recorded the original mutation checks described above.
+Sync commit: `5c2c66a`, the last commit that changed covered code. Since `d904a38` the catalogue gained specifications and photos (still 4 parts in each of the 8 slots, so the 390,625 and 288 counts hold), and `build.astro` gained account-sync wiring and an `init()` wrapper; the share-link load steps are unchanged. The exhaustive check and share-load steps were confirmed against this snapshot. Historical sync `1a23410` recorded the original mutation checks described above.
 
 To see whether a change touches it:
 
 ```bash
-git diff d904a38 -- src/lib/custom-build.ts src/data/products.ts src/pages/build.astro
+git diff 5c2c66a -- src/lib/custom-build.ts src/data/products.ts src/pages/build.astro
 ```
 
 If the share-link code in `build.astro` changed, update the mirrored steps in `check()`. Move the sync commit forward only after you rerun the check and confirm it still matches the code at the new commit.

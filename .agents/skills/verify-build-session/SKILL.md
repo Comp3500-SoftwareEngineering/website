@@ -12,6 +12,7 @@ The promise: a tab never saves over a stored value it has not read, and a refuse
 ```sh
 bun test tests/build-session.test.mjs tests/build-session.interleavings.test.mjs
 bun test tests/build-page.interleavings.test.mjs
+bun test tests/build-server-storage.test.mjs
 INTERLEAVING_DEPTH=9 bun test tests/build-session.interleavings.test.mjs
 TEST_URL=http://localhost:4399 bun run test:storage
 TEST_URL=http://localhost:4399 bun run test:rename
@@ -31,6 +32,8 @@ The two snapshot modes are shared reads and reads that remain cached until notif
 The legacy control compares against the cached value instead. It must reproduce the shortest original counterexample: tab 0 saves, then tab 1 saves before receiving its notification and overwrites tab 0. This is a control for the harness, not an unresolved production finding.
 
 The browser check exercises actual IndexedDB transactions: multi-build migration, idempotency, rollback when the legacy source cannot be read, rejection of a stale session, retention of its draft, successful commit despite a failed localStorage mirror, a transaction aborted after its put request succeeds, and 100 concurrent three-writer batches with rotating submission order. Each batch must commit exactly one distinct draft.
+
+The account-sync layers (`build-server-storage.ts`, `build-synced-storage.ts`) implement the same compare-and-set contract over `PUT /v1/state` with `If-Match`. `tests/build-server-storage.test.mjs` runs them against a fake API: two clients with one version land one save, a stale tab keeps its draft, two tabs racing the first import produce one server copy, and a failed server save never touches the local mirror. Breaking them on purpose fails the checks: dropping the `If-Match` header fails 6 tests, removing the baseline guard in `compareAndSet` fails 1, and treating `412` as success fails 3.
 
 The session tests also cover failed saves and retry, unreadable storage, queued rapid edits, and refreshes that complete after a newer read or edit.
 
@@ -54,7 +57,7 @@ Do not weaken the property, remove a snapshot mode or reduce the input space to 
 
 `build-session.ts` runs as-is. The interleaving harness injects an atomic storage contract; `tests/storage.browser.mjs` checks that `build-storage.ts` implements it using IndexedDB. The UI's write/refresh steps are mirrored by the harness, while `test:builder` covers user interactions and reload.
 
-Sync commit: `d904a38`. The transactional session, page callback interleavings and real-browser adapter/editor checks were verified together at this source snapshot. Historical sync `5f4dc85` recorded the original localStorage comparison and its cached-read counterexample.
+Sync commit: `5c2c66a`, the last commit that changed covered code (`d245e4d` changed only skill files). Changes since `d904a38`: `build.astro` now builds the session with `signedInOrLocal(local, synced, …)` and runs setup inside `init()`; the extracted `refresh` handler is unchanged, so the page tests still bind to real code. The transactional session, page callback interleavings, server-storage contract tests and real-browser adapter/editor checks were verified together at this snapshot. Historical sync `5f4dc85` recorded the original localStorage comparison and its cached-read counterexample.
 
 ## Limits
 
@@ -62,4 +65,6 @@ Sync commit: `d904a38`. The transactional session, page callback interleavings a
 - The cached-read mode is a model, not a measurement of a browser's localStorage propagation delay.
 - Browser quota exhaustion and abrupt OS/disk failure are not generated; rejected storage operations are covered with injected session failures.
 - Older application versions still use localStorage and cannot participate in the transaction protocol. Their later edits are not reimported after migration.
+- `signedInOrLocal` switches storage when the sign-in state changes. Two different people in one browser (sign out, sign in as another account) are not modelled, and a local copy can be uploaded to the second account. This is a known defect, not a passing property.
+- The Go API's own `If-Match` handling is covered by `backend/` tests, not here; `bun run test:sync` covers two real browsers against it.
 - Clipboard behavior, unload prompts and navigation during a pending save are not exhaustively verified.
