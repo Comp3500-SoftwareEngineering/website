@@ -465,7 +465,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			render();
 		});
 		field<HTMLButtonElement>('#build-rename')!.addEventListener('click', () => {
-			const tab = root.querySelector<HTMLButtonElement>(`[data-build-id="${activeBuild(state).id}"]`);
+			const tab = root.querySelector<HTMLButtonElement>(`[data-build-id="${CSS.escape(activeBuild(state).id)}"]`);
 			if (!tab) return;
 			const input = document.createElement('input');
 			input.type = 'text';

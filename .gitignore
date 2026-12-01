@@ -19,6 +19,8 @@ pnpm-debug.log*
 # environment variables
 .env
 .env.production
+.env.local
+.env.*.local
 
 # macOS-specific files
 .DS_Store
@@ -31,13 +33,17 @@ pnpm-debug.log*
 .agents/*
 !.agents/skills/
 .agents/skills/*
-!.agents/skills/verify-*/
+!.agents/skills/verify-storefront/
+!.agents/skills/verify-build-session/
+!.agents/skills/verify-share-link/
 !.agents/skills/release/
 # Installed third-party skills stay local; project verify skills are committed in .agents/skills and linked from .claude/skills.
 .claude/*
 !.claude/skills/
 .claude/skills/*
-!.claude/skills/verify-*
+!.claude/skills/verify-storefront
+!.claude/skills/verify-build-session
+!.claude/skills/verify-share-link
 !.claude/skills/release
 
 # Local feature planning notes
