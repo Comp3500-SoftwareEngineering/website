@@ -63,3 +63,29 @@ func (c *Catalogue) Has(slot, slug string) bool {
 	_, ok := c.slots[slot][slug]
 	return ok
 }
+
+type Pair struct{ Slot, Slug string }
+
+func FromPairs(slots []string, pairs []Pair) (*Catalogue, error) {
+	f := file{}
+	index := map[string]int{}
+	for _, id := range slots {
+		index[id] = len(f.Slots)
+		f.Slots = append(f.Slots, struct {
+			ID    string   `json:"id"`
+			Slugs []string `json:"slugs"`
+		}{ID: id})
+	}
+	for _, pair := range pairs {
+		i, ok := index[pair.Slot]
+		if !ok {
+			return nil, fmt.Errorf("catalogue: product %q is in unknown slot %q", pair.Slug, pair.Slot)
+		}
+		f.Slots[i].Slugs = append(f.Slots[i].Slugs, pair.Slug)
+	}
+	data, err := json.Marshal(f)
+	if err != nil {
+		return nil, err
+	}
+	return Parse(data)
+}

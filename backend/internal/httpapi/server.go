@@ -23,6 +23,7 @@ type Server struct {
 	Catalogue      *catalogue.Catalogue
 	Logger         *slog.Logger
 	AllowedOrigins []string
+	ProductsJSON   []byte
 }
 
 type ctxKey struct{}
@@ -30,12 +31,13 @@ type ctxKey struct{}
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("GET /v1/products", s.products)
 	mux.Handle("GET /v1/me", s.authenticated(s.me))
 	mux.Handle("DELETE /v1/me", s.authenticated(s.deleteMe))
 	mux.Handle("GET /v1/state", s.authenticated(s.getState))
 	mux.Handle("PUT /v1/state", s.authenticated(s.putState))
 
-	known := map[string]bool{"/healthz": true, "/v1/me": true, "/v1/state": true}
+	known := map[string]bool{"/healthz": true, "/v1/me": true, "/v1/state": true, "/v1/products": true}
 	routed := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// ServeMux answers unknown routes in plain text.
 		if _, pattern := mux.Handler(r); pattern == "" {
@@ -53,6 +55,16 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) products(w http.ResponseWriter, _ *http.Request) {
+	if s.ProductsJSON == nil {
+		writeError(w, http.StatusNotFound, "not_found", "Not found")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=60")
+	_, _ = w.Write(s.ProductsJSON)
 }
 
 func (s *Server) authenticated(next func(http.ResponseWriter, *http.Request, string)) http.Handler {

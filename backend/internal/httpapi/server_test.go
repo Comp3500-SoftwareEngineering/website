@@ -364,3 +364,20 @@ func TestPanicsAndStoreErrorsAreGeneric(t *testing.T) {
 		}
 	}
 }
+
+func TestProductsArePublicAndOptional(t *testing.T) {
+	cat, _ := catalogue.Load()
+	serve := func(body []byte) *httptest.ResponseRecorder {
+		s := &Server{Store: store.NewMemory(), Catalogue: cat, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), ProductsJSON: body}
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/products", nil))
+		return rec
+	}
+	rec := serve([]byte(`{"products":[]}`))
+	if rec.Code != 200 || rec.Body.String() != `{"products":[]}` || rec.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("%d %q", rec.Code, rec.Body.String())
+	}
+	if rec := serve(nil); rec.Code != 404 {
+		t.Fatalf("with no catalogue loaded the route must not exist, got %d", rec.Code)
+	}
+}

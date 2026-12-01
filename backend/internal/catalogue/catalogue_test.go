@@ -42,3 +42,16 @@ func TestParseRejectsBadData(t *testing.T) {
 		}
 	}
 }
+
+func TestFromPairs(t *testing.T) {
+	c, err := FromPairs([]string{"a", "b"}, []Pair{{"a", "x"}, {"b", "y"}})
+	if err != nil || !c.Has("a", "x") || !c.Has("b", "y") || c.Has("a", "y") {
+		t.Fatalf("%v", err)
+	}
+	if _, err := FromPairs([]string{"a"}, []Pair{{"zz", "x"}}); err == nil {
+		t.Error("an unknown slot must be rejected")
+	}
+	if _, err := FromPairs([]string{"a"}, []Pair{{"a", "x"}, {"a", "x"}}); err == nil {
+		t.Error("a duplicate slug must be rejected")
+	}
+}

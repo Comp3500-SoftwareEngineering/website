@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"sync"
 	"testing"
@@ -101,5 +102,22 @@ func TestMongoRejectsUnsafeConnectionStrings(t *testing.T) {
 		if err := requireCredentials(uri); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestLoadProductsFromSeededCollections(t *testing.T) {
+	m := mongoFromEnv(t)
+	got, err := m.LoadProducts(context.Background())
+	if err != nil {
+		t.Skipf("no seeded catalogue in the test database: %v", err)
+	}
+	if !got.Catalogue.Has("processors", "ryzen-5-7600") {
+		t.Error("the seeded catalogue must contain ryzen-5-7600")
+	}
+	var body struct {
+		Products []map[string]any `json:"products"`
+	}
+	if err := json.Unmarshal(got.JSON, &body); err != nil || len(body.Products) == 0 || body.Products[0]["slug"] == nil || body.Products[0]["_id"] != nil {
+		t.Fatalf("products must carry slug and no _id: %v", err)
 	}
 }

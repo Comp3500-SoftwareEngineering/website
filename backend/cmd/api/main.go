@@ -40,6 +40,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, ready func
 		return err
 	}
 	var saved store.Store = store.NewMemory()
+	var productsJSON []byte
 	if cfg.Store == "mongo" {
 		db, err := store.NewMongo(ctx, cfg.MongoURI, cfg.MongoDB)
 		if err != nil {
@@ -47,11 +48,16 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, ready func
 		}
 		defer db.Close(context.Background())
 		saved = db
+		products, err := db.LoadProducts(ctx)
+		if err != nil {
+			return err
+		}
+		cat, productsJSON = products.Catalogue, products.JSON
 		logger.Info("using MongoDB", "database", cfg.MongoDB)
 	} else {
 		logger.Warn("using the in-memory store: saved data is lost on restart")
 	}
-	api := &httpapi.Server{Store: saved, Verifier: verifier, Catalogue: cat, Logger: logger, AllowedOrigins: cfg.AllowedOrigins}
+	api := &httpapi.Server{Store: saved, Verifier: verifier, Catalogue: cat, Logger: logger, AllowedOrigins: cfg.AllowedOrigins, ProductsJSON: productsJSON}
 
 	return serve.Run(ctx, cfg.Addr, api.Handler(), logger, ready)
 }
