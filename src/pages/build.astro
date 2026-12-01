@@ -121,7 +121,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 								<button type="button" class="build-result" data-part={productSlug(product)} data-slot={slot.id} aria-pressed="false">
 									<span class="build-media" aria-hidden="true">
 										{product.image
-											? <img src={product.image} alt="" width="48" height="48" />
+											? <img src={product.image} alt="" width="48" height="48" loading="lazy" decoding="async" />
 											: <PartIcon kind={product.kind} />}
 									</span>
 									<span class="min-w-0 flex-1 text-left">

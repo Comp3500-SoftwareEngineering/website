@@ -9,6 +9,7 @@ export interface Product {
 	imageAlt?: string;
 	searchBrands?: readonly string[];
 	latest?: boolean;
+	featured?: boolean;
 	name: string;
 	price: string;
 	spec: string;
@@ -48,14 +49,14 @@ export const products: Product[] = [
 		['L3 cache', '96 MB'],
 		['Default TDP', '120 W'],
 	] },
-	{ category: 'processors', code: 'CPU / AM5', name: 'Ryzen 5 7600', spec: '6C / 12T · 38 MB cache · 65 W', price: 'HK$ 1,399', kind: 'cpu', searchBrands: ['AMD'], match: { socket: 'AM5', wattage: 65 }, specifications: [
+	{ category: 'processors', code: 'CPU / AM5', name: 'Ryzen 5 7600', spec: '6C / 12T · 38 MB cache · 65 W', price: 'HK$ 1,399', kind: 'cpu', image: '/images/products/ryzen-5-7600.webp', searchBrands: ['AMD'], match: { socket: 'AM5', wattage: 65 }, specifications: [
 		['CPU socket', 'AMD AM5'],
 		['Cores / threads', '6 / 12'],
 		['Max boost clock', '5.1 GHz'],
 		['L2 + L3 cache', '38 MB'],
 		['Default TDP', '65 W'],
 	] },
-	{ category: 'processors', code: 'CPU / LGA1700', name: 'Core i7-14700K', spec: '20C / 28T · 33 MB cache · 125 W', price: 'HK$ 3,199', kind: 'cpu', searchBrands: ['Intel'], match: { socket: 'LGA1700', wattage: 125 }, specifications: [
+	{ category: 'processors', code: 'CPU / LGA1700', name: 'Core i7-14700K', spec: '20C / 28T · 33 MB cache · 125 W', price: 'HK$ 3,199', kind: 'cpu', image: '/images/products/core-i7-14700k.webp', searchBrands: ['Intel'], match: { socket: 'LGA1700', wattage: 125 }, specifications: [
 		['CPU socket', 'Intel LGA1700'],
 		['Cores / threads', '20 (8 performance + 12 efficient) / 28'],
 		['Max turbo frequency', '5.6 GHz'],
@@ -63,7 +64,7 @@ export const products: Product[] = [
 		['Processor base power', '125 W'],
 		['Maximum turbo power', '253 W'],
 	] },
-	{ category: 'processors', code: 'CPU / LGA1700', name: 'Core i5-14600K', spec: '14C / 20T · 24 MB cache · 125 W', price: 'HK$ 2,299', kind: 'cpu', searchBrands: ['Intel'], match: { socket: 'LGA1700', wattage: 125 }, specifications: [
+	{ category: 'processors', code: 'CPU / LGA1700', name: 'Core i5-14600K', spec: '14C / 20T · 24 MB cache · 125 W', price: 'HK$ 2,299', kind: 'cpu', image: '/images/products/core-i5-14600k.webp', searchBrands: ['Intel'], match: { socket: 'LGA1700', wattage: 125 }, specifications: [
 		['CPU socket', 'Intel LGA1700'],
 		['Cores / threads', '14 (6 performance + 8 efficient) / 20'],
 		['Max turbo frequency', '5.3 GHz'],
@@ -79,26 +80,26 @@ export const products: Product[] = [
 		['Power connector', '1 × 16-pin'],
 		['Card dimensions', '301 × 139 × 63 mm'],
 	] },
-	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'Radeon RX 7800 XT', spec: '16 GB GDDR6 · 263 W', price: 'HK$ 4,299', kind: 'gpu', searchBrands: ['AMD'], match: { wattage: 263 }, specifications: [
+	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'Radeon RX 7800 XT', spec: '16 GB GDDR6 · 263 W', price: 'HK$ 4,299', kind: 'gpu', image: '/images/products/radeon-rx-7800-xt.webp', searchBrands: ['AMD'], match: { wattage: 263 }, specifications: [
 		['Video memory', '16 GB GDDR6'],
 		['Interface', 'PCIe 4.0'],
 		['Typical board power', '263 W (AMD reference)'],
 		['Memory bus', '256-bit'],
 	] },
-	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'GeForce RTX 4060 Ti', spec: '8 GB GDDR6 · 160 W', price: 'HK$ 3,399', kind: 'gpu', searchBrands: ['NVIDIA'], match: { wattage: 160 }, specifications: [
+	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'GeForce RTX 4060 Ti', spec: '8 GB GDDR6 · 160 W', price: 'HK$ 3,399', kind: 'gpu', image: '/images/products/geforce-rtx-4060-ti.webp', imageAlt: 'NVIDIA GeForce RTX 4060 Ti 8 GB Founders Edition graphics card', searchBrands: ['NVIDIA'], match: { wattage: 160 }, specifications: [
 		['Video memory', '8 GB GDDR6'],
 		['Interface', 'PCIe 4.0'],
 		['Reference graphics power', '160 W'],
 		['Memory bus', '128-bit'],
 	] },
-	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'Radeon RX 7600 XT', spec: '16 GB GDDR6 · 190 W', price: 'HK$ 2,699', kind: 'gpu', searchBrands: ['AMD'], match: { wattage: 190 }, specifications: [
+	{ category: 'graphics', code: 'GPU / PCIe 4.0', name: 'Radeon RX 7600 XT', spec: '16 GB GDDR6 · 190 W', price: 'HK$ 2,699', kind: 'gpu', image: '/images/products/radeon-rx-7600-xt.webp', imageAlt: 'Sapphire PULSE Radeon RX 7600 XT 16 GB graphics card', searchBrands: ['AMD'], match: { wattage: 190 }, specifications: [
 		['Video memory', '16 GB GDDR6'],
 		['Interface', 'PCIe 4.0'],
 		['Typical board power', '190 W (AMD reference)'],
 		['Memory bus', '128-bit'],
 	] },
 
-	{ category: 'motherboards', code: 'BOARD / AM5', name: 'B650 Steel WiFi', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,599', kind: 'board', match: { socket: 'AM5', memoryGeneration: 'DDR5', formFactor: 'ATX', m2Slots: 3 }, specifications: [
+	{ category: 'motherboards', code: 'BOARD / AM5', name: 'B650 Steel WiFi', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,599', kind: 'board', image: '/images/products/b650-steel-legend-wifi.webp', match: { socket: 'AM5', memoryGeneration: 'DDR5', formFactor: 'ATX', m2Slots: 3 }, specifications: [
 		['Chipset', 'AMD B650'],
 		['CPU socket', 'AMD AM5'],
 		['Form factor', 'ATX'],
@@ -108,7 +109,7 @@ export const products: Product[] = [
 		['Wireless', 'Wi-Fi 6E'],
 		['Ethernet', '2.5 GbE'],
 	] },
-	{ category: 'motherboards', code: 'BOARD / AM5', name: 'ASUS TUF GAMING B650-PLUS WIFI', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,699', kind: 'board', image: '/images/products/tuf-b650.webp', match: { socket: 'AM5', memoryGeneration: 'DDR5', formFactor: 'ATX', m2Slots: 3 }, specifications: [
+	{ category: 'motherboards', code: 'BOARD / AM5', name: 'ASUS TUF GAMING B650-PLUS WIFI', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,699', kind: 'board', featured: true, image: '/images/products/tuf-b650.webp', match: { socket: 'AM5', memoryGeneration: 'DDR5', formFactor: 'ATX', m2Slots: 3 }, specifications: [
 		['Chipset', 'AMD B650'],
 		['CPU socket', 'AMD AM5'],
 		['Form factor', 'ATX'],
@@ -124,7 +125,7 @@ export const products: Product[] = [
 		['RGB lighting', 'ASUS Aura Sync support'],
 		['Series', 'TUF GAMING'],
 	] },
-	{ category: 'motherboards', code: 'BOARD / LGA1700', name: 'MAG B760 TOMAHAWK WIFI', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,799', kind: 'board', searchBrands: ['MSI'], match: { socket: 'LGA1700', memoryGeneration: 'DDR5', formFactor: 'ATX', m2Slots: 3 }, specifications: [
+	{ category: 'motherboards', code: 'BOARD / LGA1700', name: 'MAG B760 TOMAHAWK WIFI', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 1,799', kind: 'board', image: '/images/products/mag-b760-tomahawk-wifi.webp', searchBrands: ['MSI'], match: { socket: 'LGA1700', memoryGeneration: 'DDR5', formFactor: 'ATX', m2Slots: 3 }, specifications: [
 		['Chipset', 'Intel B760'],
 		['CPU socket', 'Intel LGA1700'],
 		['Form factor', 'ATX'],
@@ -134,7 +135,7 @@ export const products: Product[] = [
 		['Wireless', 'Wi-Fi 6E'],
 		['Ethernet', '2.5 GbE'],
 	] },
-	{ category: 'motherboards', code: 'BOARD / LGA1700', name: 'Z790 AORUS ELITE AX', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 2,199', kind: 'board', searchBrands: ['Gigabyte', '技嘉'], match: { socket: 'LGA1700', memoryGeneration: 'DDR5', formFactor: 'ATX', m2Slots: 4 }, specifications: [
+	{ category: 'motherboards', code: 'BOARD / LGA1700', name: 'Z790 AORUS ELITE AX', spec: 'ATX · DDR5 · Wi-Fi', price: 'HK$ 2,199', kind: 'board', image: '/images/products/z790-aorus-elite-ax.webp', searchBrands: ['Gigabyte', '技嘉'], match: { socket: 'LGA1700', memoryGeneration: 'DDR5', formFactor: 'ATX', m2Slots: 4 }, specifications: [
 		['Chipset', 'Intel Z790'],
 		['CPU socket', 'Intel LGA1700'],
 		['Form factor', 'ATX'],
@@ -145,14 +146,14 @@ export const products: Product[] = [
 		['Ethernet', '2.5 GbE'],
 	] },
 
-	{ category: 'memory', code: 'RAM / DDR5', name: 'Flare X5 32 GB', spec: '2×16 GB · 6000 MT/s · CL30', price: 'HK$ 899', kind: 'ram', searchBrands: ['G.SKILL', '芝奇'], match: { memoryGeneration: 'DDR5' }, specifications: [
+	{ category: 'memory', code: 'RAM / DDR5', name: 'Flare X5 32 GB', spec: '2×16 GB · 6000 MT/s · CL30', price: 'HK$ 899', kind: 'ram', image: '/images/products/flare-x5-32gb.webp', searchBrands: ['G.SKILL', '芝奇'], match: { memoryGeneration: 'DDR5' }, specifications: [
 		['Memory type', 'DDR5'],
 		['Total capacity', '32 GB'],
 		['Kit configuration', '2 × 16 GB'],
 		['Rated speed', '6,000 MT/s'],
 		['CAS latency', 'CL30'],
 	] },
-	{ category: 'memory', code: 'RAM / DDR5', name: 'Trident Z5 Neo RGB 32 GB', spec: '2×16 GB · 6000 MT/s · CL30', price: 'HK$ 999', kind: 'ram', searchBrands: ['G.SKILL', '芝奇'], match: { memoryGeneration: 'DDR5' }, specifications: [
+	{ category: 'memory', code: 'RAM / DDR5', name: 'Trident Z5 Neo RGB 32 GB', spec: '2×16 GB · 6000 MT/s · CL30', price: 'HK$ 999', kind: 'ram', image: '/images/products/trident-z5-neo-rgb-32gb.webp', searchBrands: ['G.SKILL', '芝奇'], match: { memoryGeneration: 'DDR5' }, specifications: [
 		['Memory type', 'DDR5'],
 		['Total capacity', '32 GB'],
 		['Kit configuration', '2 × 16 GB'],
@@ -160,7 +161,7 @@ export const products: Product[] = [
 		['CAS latency', 'CL30'],
 		['Lighting', 'RGB'],
 	] },
-	{ category: 'memory', code: 'RAM / DDR5', name: 'Vengeance RGB 32 GB', spec: '2×16 GB · 6400 MT/s · CL36', price: 'HK$ 899', kind: 'ram', searchBrands: ['Corsair'], match: { memoryGeneration: 'DDR5' }, specifications: [
+	{ category: 'memory', code: 'RAM / DDR5', name: 'Vengeance RGB 32 GB', spec: '2×16 GB · 6400 MT/s · CL36', price: 'HK$ 899', kind: 'ram', image: '/images/products/vengeance-rgb-32gb.webp', searchBrands: ['Corsair'], match: { memoryGeneration: 'DDR5' }, specifications: [
 		['Memory type', 'DDR5'],
 		['Total capacity', '32 GB'],
 		['Kit configuration', '2 × 16 GB'],
@@ -168,7 +169,7 @@ export const products: Product[] = [
 		['CAS latency', 'CL36'],
 		['Lighting', 'RGB'],
 	] },
-	{ category: 'memory', code: 'RAM / DDR5', name: 'Fury Beast 64 GB', spec: '2×32 GB · 6000 MT/s · CL36', price: 'HK$ 1,599', kind: 'ram', searchBrands: ['Kingston', '金士頓'], match: { memoryGeneration: 'DDR5' }, specifications: [
+	{ category: 'memory', code: 'RAM / DDR5', name: 'Fury Beast 64 GB', spec: '2×32 GB · 6000 MT/s · CL36', price: 'HK$ 1,599', kind: 'ram', image: '/images/products/fury-beast-64gb.webp', searchBrands: ['Kingston', '金士頓'], match: { memoryGeneration: 'DDR5' }, specifications: [
 		['Memory type', 'DDR5'],
 		['Total capacity', '64 GB'],
 		['Kit configuration', '2 × 32 GB'],
@@ -184,7 +185,7 @@ export const products: Product[] = [
 		['Sequential write (up to)', '6,900 MB/s'],
 		['Write endurance', '1,200 TBW'],
 	] },
-	{ category: 'storage', code: 'SSD / NVMe', name: 'WD_BLACK SN850X 2 TB', spec: 'M.2 2280 · PCIe 4.0 · 2 TB', price: 'HK$ 999', kind: 'storage', searchBrands: ['Western Digital'], match: { storageInterface: 'M.2' }, specifications: [
+	{ category: 'storage', code: 'SSD / NVMe', name: 'WD_BLACK SN850X 2 TB', spec: 'M.2 2280 · PCIe 4.0 · 2 TB', price: 'HK$ 999', kind: 'storage', image: '/images/products/sn850x-2tb.webp', searchBrands: ['Western Digital'], match: { storageInterface: 'M.2' }, specifications: [
 		['Capacity', '2 TB'],
 		['Form factor', 'M.2 2280'],
 		['Interface', 'PCIe 4.0 ×4 (NVMe)'],
@@ -192,7 +193,7 @@ export const products: Product[] = [
 		['Sequential write (up to)', '6,600 MB/s'],
 		['Write endurance', '1,200 TBW'],
 	] },
-	{ category: 'storage', code: 'SSD / NVMe', name: 'Crucial T500 1 TB', spec: 'M.2 2280 · PCIe 4.0 · 1 TB', price: 'HK$ 699', kind: 'storage', match: { storageInterface: 'M.2' }, specifications: [
+	{ category: 'storage', code: 'SSD / NVMe', name: 'Crucial T500 1 TB', spec: 'M.2 2280 · PCIe 4.0 · 1 TB', price: 'HK$ 699', kind: 'storage', image: '/images/products/crucial-t500-1tb.webp', match: { storageInterface: 'M.2' }, specifications: [
 		['Capacity', '1 TB'],
 		['Form factor', 'M.2 2280'],
 		['Interface', 'PCIe 4.0 ×4 (NVMe)'],
@@ -200,7 +201,7 @@ export const products: Product[] = [
 		['Sequential write (up to)', '6,800 MB/s'],
 		['Write endurance', '600 TBW'],
 	] },
-	{ category: 'storage', code: 'SSD / NVMe', name: 'Kingston KC3000 1 TB', spec: 'M.2 2280 · PCIe 4.0 · 1 TB', price: 'HK$ 599', kind: 'storage', match: { storageInterface: 'M.2' }, specifications: [
+	{ category: 'storage', code: 'SSD / NVMe', name: 'Kingston KC3000 1 TB', spec: 'M.2 2280 · PCIe 4.0 · 1 TB', price: 'HK$ 599', kind: 'storage', image: '/images/products/kingston-kc3000-1tb.webp', match: { storageInterface: 'M.2' }, specifications: [
 		['Capacity', '1,024 GB'],
 		['Form factor', 'M.2 2280'],
 		['Interface', 'PCIe 4.0 ×4 (NVMe)'],
@@ -209,7 +210,7 @@ export const products: Product[] = [
 		['Write endurance', '800 TBW'],
 	] },
 
-	{ category: 'power', code: 'PSU / 850 W', name: 'RM850e', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 899', kind: 'psu', searchBrands: ['Corsair'], match: { wattage: 850 }, specifications: [
+	{ category: 'power', code: 'PSU / 850 W', name: 'RM850e', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 899', kind: 'psu', image: '/images/products/corsair-rm850e.webp', searchBrands: ['Corsair'], match: { wattage: 850 }, specifications: [
 		['Rated output', '850 W'],
 		['Form factor', 'ATX'],
 		['PSU standard', 'ATX 3.0'],
@@ -217,7 +218,7 @@ export const products: Product[] = [
 		['Efficiency rating', '80 PLUS Gold'],
 		['Cabling', 'Fully modular'],
 	] },
-	{ category: 'power', code: 'PSU / 850 W', name: 'Straight Power 12', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Platinum', price: 'HK$ 1,099', kind: 'psu', searchBrands: ['be quiet!'], match: { wattage: 850 }, specifications: [
+	{ category: 'power', code: 'PSU / 850 W', name: 'Straight Power 12', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Platinum', price: 'HK$ 1,099', kind: 'psu', image: '/images/products/straight-power-12-850w.webp', searchBrands: ['be quiet!'], match: { wattage: 850 }, specifications: [
 		['Rated output', '850 W'],
 		['Form factor', 'ATX'],
 		['PSU standard', 'ATX 3.0'],
@@ -225,7 +226,7 @@ export const products: Product[] = [
 		['Efficiency rating', '80 PLUS Platinum'],
 		['Cabling', 'Fully modular'],
 	] },
-	{ category: 'power', code: 'PSU / 750 W', name: 'MAG A750GL PCIE5', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 699', kind: 'psu', searchBrands: ['MSI'], match: { wattage: 750 }, specifications: [
+	{ category: 'power', code: 'PSU / 750 W', name: 'MAG A750GL PCIE5', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 699', kind: 'psu', image: '/images/products/msi-mag-a750gl.webp', searchBrands: ['MSI'], match: { wattage: 750 }, specifications: [
 		['Rated output', '750 W'],
 		['Form factor', 'ATX'],
 		['PSU standard', 'ATX 3.0'],
@@ -233,7 +234,7 @@ export const products: Product[] = [
 		['Efficiency rating', '80 PLUS Gold'],
 		['Cabling', 'Fully modular'],
 	] },
-	{ category: 'power', code: 'PSU / 1000 W', name: 'FOCUS GX-1000', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 1,299', kind: 'psu', searchBrands: ['Seasonic', '海韻'], match: { wattage: 1000 }, specifications: [
+	{ category: 'power', code: 'PSU / 1000 W', name: 'FOCUS GX-1000', spec: 'ATX 3.0 · PCIe 5.0 · 80 PLUS Gold', price: 'HK$ 1,299', kind: 'psu', image: '/images/products/seasonic-focus-gx-1000.webp', searchBrands: ['Seasonic', '海韻'], match: { wattage: 1000 }, specifications: [
 		['Rated output', '1,000 W'],
 		['Form factor', 'ATX'],
 		['PSU standard', 'ATX 3.0'],
@@ -250,14 +251,14 @@ export const products: Product[] = [
 		['Max GPU length', '355 mm with front fans, 300 mm with a 360 mm front radiator'],
 		['Max CPU cooler height', '170 mm'],
 	] },
-	{ category: 'cases', code: 'CASE / ATX', name: 'H6 Flow', spec: 'ATX · Dual-chamber · Tempered glass', price: 'HK$ 999', kind: 'case', searchBrands: ['NZXT'], match: { supportedFormFactors: ['ITX', 'mATX', 'ATX'] }, specifications: [
+	{ category: 'cases', code: 'CASE / ATX', name: 'H6 Flow', spec: 'ATX · Dual-chamber · Tempered glass', price: 'HK$ 999', kind: 'case', image: '/images/products/nzxt-h6-flow.webp', searchBrands: ['NZXT'], match: { supportedFormFactors: ['ITX', 'mATX', 'ATX'] }, specifications: [
 		['Case type', 'Dual-chamber mid-tower'],
 		['Motherboard support', 'ATX, Micro-ATX, Mini-ITX'],
 		['Side panel', 'Tempered glass'],
 		['Max GPU length', '365 mm'],
 		['Max CPU cooler height', '163 mm'],
 	] },
-	{ category: 'cases', code: 'CASE / ATX', name: '4000D Airflow', spec: 'ATX · Airflow front panel · Tempered glass', price: 'HK$ 699', kind: 'case', searchBrands: ['Corsair'], match: { supportedFormFactors: ['ITX', 'mATX', 'ATX', 'E-ATX'] }, specifications: [
+	{ category: 'cases', code: 'CASE / ATX', name: '4000D Airflow', spec: 'ATX · Airflow front panel · Tempered glass', price: 'HK$ 699', kind: 'case', image: '/images/products/corsair-4000d-airflow.webp', searchBrands: ['Corsair'], match: { supportedFormFactors: ['ITX', 'mATX', 'ATX', 'E-ATX'] }, specifications: [
 		['Case type', 'Mid-tower'],
 		['Motherboard support', 'ATX, Micro-ATX, Mini-ITX, E-ATX (up to 305 × 277 mm)'],
 		['Front panel', 'Airflow grille'],
@@ -265,7 +266,7 @@ export const products: Product[] = [
 		['Max GPU length', '360 mm'],
 		['Max CPU cooler height', '170 mm'],
 	] },
-	{ category: 'cases', code: 'CASE / ATX', name: 'LANCOOL 216', spec: 'ATX · Mesh front panel · Tempered glass', price: 'HK$ 799', kind: 'case', searchBrands: ['Lian Li', '聯力'], match: { supportedFormFactors: ['ITX', 'mATX', 'ATX', 'E-ATX'] }, specifications: [
+	{ category: 'cases', code: 'CASE / ATX', name: 'LANCOOL 216', spec: 'ATX · Mesh front panel · Tempered glass', price: 'HK$ 799', kind: 'case', image: '/images/products/lian-li-lancool-216.webp', searchBrands: ['Lian Li', '聯力'], match: { supportedFormFactors: ['ITX', 'mATX', 'ATX', 'E-ATX'] }, specifications: [
 		['Case type', 'Mid-tower'],
 		['Motherboard support', 'ATX, Micro-ATX, Mini-ITX, E-ATX (under 280 mm wide)'],
 		['Front panel', 'Mesh'],
@@ -274,28 +275,28 @@ export const products: Product[] = [
 		['Max CPU cooler height', '180.5 mm'],
 	] },
 
-	{ category: 'cooling', code: 'COOLER / 240', name: 'Liquid Freezer III 240', spec: '2×120 mm · AIO liquid cooler', price: 'HK$ 899', kind: 'cooler', searchBrands: ['ARCTIC'], specifications: [
+	{ category: 'cooling', code: 'COOLER / 240', name: 'Liquid Freezer III 240', spec: '2×120 mm · AIO liquid cooler', price: 'HK$ 899', kind: 'cooler', image: '/images/products/arctic-liquid-freezer-iii-240.webp', searchBrands: ['ARCTIC'], specifications: [
 		['Cooler type', 'All-in-one liquid cooler'],
 		['Radiator size', '240 mm'],
 		['Radiator dimensions', '277 × 120 × 38 mm'],
 		['Fan configuration', '2 × 120 mm'],
 		['CPU sockets', 'AMD AM5 / AM4, Intel LGA1851 / LGA1700'],
 	] },
-	{ category: 'cooling', code: 'COOLER / DUAL TOWER', name: 'Thermalright Peerless Assassin 120 SE', spec: '2×120 mm · Dual-tower air cooler', price: 'HK$ 299', kind: 'cooler', image: '/images/products/peerless-assassin.webp', specifications: [
+	{ category: 'cooling', code: 'COOLER / DUAL TOWER', name: 'Thermalright Peerless Assassin 120 SE', spec: '2×120 mm · Dual-tower air cooler', price: 'HK$ 299', kind: 'cooler', featured: true, image: '/images/products/peerless-assassin.webp', specifications: [
 		['Cooler type', 'Dual-tower air cooler'],
 		['Heatsink height', '155 mm'],
 		['Fan configuration', '2 × 120 mm'],
 		['CPU sockets', 'AMD AM5 / AM4, Intel LGA1851 / LGA1700 / LGA1200 / LGA115x'],
 		['Heat pipes', '6 × 6 mm'],
 	] },
-	{ category: 'cooling', code: 'COOLER / DUAL TOWER', name: 'NH-D15 chromax.black', spec: '2×140 mm · Dual-tower air cooler', price: 'HK$ 899', kind: 'cooler', searchBrands: ['Noctua'], specifications: [
+	{ category: 'cooling', code: 'COOLER / DUAL TOWER', name: 'NH-D15 chromax.black', spec: '2×140 mm · Dual-tower air cooler', price: 'HK$ 899', kind: 'cooler', image: '/images/products/noctua-nh-d15-chromax-black.webp', searchBrands: ['Noctua'], specifications: [
 		['Cooler type', 'Dual-tower air cooler'],
 		['Total height', '168 mm with fans in standard position'],
 		['Fan configuration', '2 × 140 mm'],
 		['CPU sockets', 'AMD AM5 / AM4, Intel LGA1851 / LGA1700 / LGA1200 / LGA115x'],
 		['Heat pipes', '6'],
 	] },
-	{ category: 'cooling', code: 'COOLER / 280', name: 'Kraken 280 RGB', spec: '2×140 mm · AIO liquid cooler', price: 'HK$ 1,399', kind: 'cooler', searchBrands: ['NZXT'], specifications: [
+	{ category: 'cooling', code: 'COOLER / 280', name: 'Kraken 280 RGB', spec: '2×140 mm · AIO liquid cooler', price: 'HK$ 1,399', kind: 'cooler', image: '/images/products/nzxt-kraken-280-rgb.webp', searchBrands: ['NZXT'], specifications: [
 		['Cooler type', 'All-in-one liquid cooler'],
 		['Radiator size', '280 mm'],
 		['Fan configuration', '2 × 140 mm'],
