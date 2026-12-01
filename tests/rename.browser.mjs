@@ -14,7 +14,13 @@ const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Resp
 }) });
 const fixture = `http://127.0.0.1:${server.port}/rename.js`;
 const publish = (name) => browser('eval', `import(${JSON.stringify(fixture)}).then(module => module.publish(${JSON.stringify(name)}))`);
-const wait = (condition) => browser('wait', '--fn', condition);
+const wait = async (condition) => {
+	try {
+		await browser('wait', '--fn', condition);
+	} catch (error) {
+		throw new Error(`Builder condition failed: ${condition}`, { cause: error });
+	}
+};
 const evidence = mkdtempSync(join(tmpdir(), 'storefront-rename-evidence-'));
 const capture = async (name) => {
 	const path = join(evidence, `${name}.png`);
@@ -34,6 +40,17 @@ try {
 	await browser('click', '#build-confirm-cancel');
 	await wait('document.querySelector("#build-tabs [aria-pressed=true]").textContent === "Remote deletion prompt"');
 
+	await browser('click', '#build-delete');
+	await publish('Remote after Escape');
+	await wait('!document.querySelector("#build-confirm").hidden && document.querySelector("#build-confirm-text").textContent.includes("Remote deletion prompt")');
+	await browser('press', 'Escape');
+	await wait('document.querySelector("#build-confirm").hidden && document.querySelector("#build-tabs [aria-pressed=true]").textContent === "Remote after Escape"');
+	await capture('escape-applies-deferred-delete-refresh');
+
+	await browser('eval', `import(${JSON.stringify(fixture)}).then(module => module.publishOnStorageClear('Remote after clear'))`);
+	await wait('document.querySelector("#build-tabs [aria-pressed=true]").textContent === "Remote after clear"');
+	await capture('storage-clear-refreshes-clean-tab');
+
 	await browser('click', '#build-rename');
 	await browser('fill', '#build-tabs input', 'Unfinished rename');
 	await publish('Remote after cancel');
@@ -50,7 +67,7 @@ try {
 	await wait('document.querySelector("#build-save-status").textContent.includes("another tab") && document.querySelector("#build-tabs [aria-pressed=true]").textContent === "My unsaved draft"');
 	assert.match(await browser('eval', `import(${JSON.stringify(fixture)}).then(module => module.savedName())`), /Remote after commit/);
 	await capture('stale-rename-retains-draft');
-	console.log(`Rename, focus, cancellation, delete confirmation and stale draft checks passed. Evidence: ${evidence}`);
+	console.log(`Rename, focus, cancellation, storage clear and stale draft checks passed. Evidence: ${evidence}`);
 } finally {
 	server.stop();
 }
