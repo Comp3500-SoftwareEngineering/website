@@ -12,7 +12,6 @@ import (
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/catalogue"
 )
 
-// Products is what the API serves: the `categories` and `products` collections as JSON, plus the catalogue that saved builds are checked against.
 type Products struct {
 	JSON      []byte
 	Catalogue *catalogue.Catalogue

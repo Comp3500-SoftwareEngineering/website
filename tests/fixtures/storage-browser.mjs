@@ -52,12 +52,10 @@ export async function run() {
 		check(stale.dirty && stale.state === draft, 'rejected save lost the draft');
 		check(await store.read() === serialize(winner), 'winner was changed');
 
-		// A failed notification happens after commit and must not be reported as a lost save.
 		const noMirror = indexedBuildStorage(() => ({ getItem: () => null, setItem: () => { throw new Error('Storage denied'); } }), factory);
 		check(await noMirror.compareAndSet(serialize(winner), serialize(draft)), 'mirror failure changed commit result');
 		check(await store.read() === serialize(draft), 'mirror failure rolled back committed data');
 
-		// Abort after a real put request succeeds, before the transaction can commit.
 		const abortFactory = () => ({ open: (_name, version) => {
 			const open = indexedDB.open(database, version);
 			open.addEventListener('success', () => {

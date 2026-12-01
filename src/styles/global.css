@@ -139,7 +139,6 @@ header nav a[aria-current] { color: var(--color-ink); text-decoration: underline
 .build-summary-total { font-weight: 650; }
 #build-summary-total { grid-column: -2; }
 .build-bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; background: var(--color-surface); padding: 12px 0; }
-/* Short windows scroll the page so filters cannot consume the entire result scrollport. */
 @media (min-width: 1024px) and (min-height: 768px) {
 	.build-picker { position: sticky; top: 24px; max-height: calc(100dvh - var(--build-bar-height, 80px) - 48px); overflow: auto; }
 }

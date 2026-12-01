@@ -27,7 +27,6 @@ export function findPart(slot: SlotId, slug: string): Product | undefined {
 	return product?.category === slot ? product : undefined;
 }
 
-// The catalogue is static for the lifetime of this module; rebuild the index on page load.
 const partsBySlug = new Map(products.map((product) => [productSlug(product), product]));
 
 export function parsePrice(price: string): number {

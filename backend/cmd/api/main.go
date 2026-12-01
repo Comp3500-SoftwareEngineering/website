@@ -39,7 +39,7 @@ func main() {
 	}
 }
 
-// healthcheck is what `docker compose` runs inside the distroless image, which has no shell or curl.
+// The distroless image has no shell or curl, so the binary checks itself.
 func healthcheck(getenv func(string) string, client *http.Client) error {
 	addr := getenv("API_ADDR")
 	if addr == "" {

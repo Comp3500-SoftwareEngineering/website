@@ -26,7 +26,6 @@ export interface ProductMatch {
 	/** Largest motherboard this case accepts, plus every smaller size. */
 	supportedFormFactors?: readonly string[];
 	m2Slots?: number;
-	/** `M.2` or `SATA`. */
 	storageInterface?: string;
 }
 

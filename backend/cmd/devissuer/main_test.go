@@ -77,7 +77,7 @@ func TestRunServesTheIssuerThenStops(t *testing.T) {
 	}()
 	base := "http://" + <-addr
 
-	// One connection per request, bodies read to the end: Shutdown waits for a connection that never sent a request.
+	// One connection per request: Shutdown waits for a connection that never sent a request.
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 	get := func(res *http.Response, err error) int {
 		t.Helper()

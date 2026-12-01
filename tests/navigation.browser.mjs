@@ -1,7 +1,6 @@
 import { browserSession } from './helpers/browser.mjs';
 import { categories, products, productSlug } from '../src/data/products.ts';
 
-// Requires agent-browser and a running dev or preview server.
 const session = process.env.BROWSER_SESSION ?? `storefront-navigation-${process.pid}`;
 const baseUrl = process.env.TEST_URL ?? 'http://localhost:4321';
 const browser = browserSession(session);
@@ -37,7 +36,7 @@ try {
 	browser('click', 'a.btn-action');
 	wait("location.pathname === '/products/' && document.querySelector('#result-count')?.textContent === 'Products: 32'");
 	for (const product of products) {
-		// Keep automated history updates below Chromium's navigation flood limit.
+		// Chrome limits history updates (see ui.bombadil.sh), so space the clicks out.
 		browser('wait', '500');
 		browser('click', 'header nav a[href="/products/"]');
 		wait("!location.search && document.querySelector('#result-count')?.textContent === 'Products: 32'");
