@@ -21,7 +21,7 @@ bun run astro dev --background
 bun run check && bun test && bun run build</code></pre>
 
 		<h2 class="mt-8 text-xl font-650">Turn on sign-in</h2>
-		<p>Create a Supabase project, enable email links, Google and TOTP multi-factor authentication, and allow each <code>/login/</code> redirect URL. Then set two public values at build time. Email accounts must add an authenticator app and enter its 6-digit code, which changes every 30 seconds. Google accounts are exempt.</p>
+		<p>Create a Supabase project, enable email links, Google and TOTP multi-factor authentication, and allow each <code>/login/</code> redirect URL. Then set two public values at build time. Email accounts must add an authenticator app and enter its 6-digit code, which changes every 30 seconds. Google accounts are exempt, except administrators.</p>
 		<pre class="overflow-x-auto rounded-lg bg-black/5 p-4 text-sm"><code>PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...</code></pre>
 

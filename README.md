@@ -32,7 +32,7 @@ bun run build   # static site into dist/
 
 Without these settings the site works on its own and `/login/` says sign-in is unavailable.
 
-**Real accounts.** Create a Supabase project, enable email links and Google, enable TOTP multi-factor authentication, and allow each `/login/` redirect URL. Email accounts must set up an authenticator app (secret key, 6-digit code that changes every 30 seconds) and the API refuses them until they have; Google accounts are exempt. Set at build time:
+**Real accounts.** Create a Supabase project, enable email links and Google, enable TOTP multi-factor authentication, and allow each `/login/` redirect URL. Email accounts must set up an authenticator app (secret key, 6-digit code that changes every 30 seconds) and the API refuses them until they have; Google accounts are exempt, except administrators, who always need it. Set at build time:
 
 ```sh
 PUBLIC_SUPABASE_URL=https://your-project.supabase.co
@@ -49,6 +49,8 @@ cp docker-compose.override.example.yml docker-compose.override.yml   # set DEV_A
 docker compose up --build
 cd .. && PUBLIC_API_URL=http://localhost:8080 PUBLIC_DEV_ISSUER_URL=http://localhost:9999 bun run astro dev --background
 ```
+
+Administrators (`app_metadata.role` set to `admin`, with TOTP, Google sign-ins included) can add, replace and delete products through `/v1/admin/products/<slug>`; there is no admin page yet. See [`backend/API.md`](backend/API.md).
 
 Both `.env` and the override file are gitignored. Once they exist, `./restart.sh` (Linux), `./restart-macos.sh` or `.\restart-windows.ps1` rebuilds and restarts all of it, site included; add `stop` to stop it. Details: [`deploy/README.md`](deploy/README.md) and [`backend/API.md`](backend/API.md).
 
