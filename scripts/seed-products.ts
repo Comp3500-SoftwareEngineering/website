@@ -18,5 +18,3 @@ export function seedScript(): string {
 }`;
 	return `${upsert('categories', cats)}\n${upsert('products', items)}\n`;
 }
-
-if (import.meta.main) process.stdout.write(seedScript());
