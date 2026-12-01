@@ -44,8 +44,10 @@ Data lives in the `mongo-data` volume and survives `docker compose down`; `docke
 
 MongoDB holds the catalogue (`categories` and `products`, one document per product, `_id` is the slug). The API loads it when it starts, checks saved builds against it and serves it at `GET /v1/products`. It refuses to start while the collections are empty. Restart the API after you change a product.
 
+`docker compose up` fills an empty database by itself: on the first start with a new data volume, MongoDB runs `deploy/mongo/init.js` (creates the app user) and then `deploy/mongo/seed-catalogue.js`, which loads the example data from `src/data/catalogue.json` (mounted at `/seed/catalogue.json`). Both run once, so a volume that already has data is left alone. To load the file again: `bun run seed:products --force`, or `docker compose down -v` (deletes the data) and `up`.
+
 ```sh
-bun run seed:products             # first time: fill MongoDB from src/data/catalogue.json; a non-empty collection is left alone
+bun run seed:products             # fill an existing database whose collections are empty; a non-empty collection is left alone
 bun run seed:products --force     # overwrite MongoDB from the file (discards edits made in MongoDB)
 bun run sync:catalogue            # the other way: copy MongoDB into src/data/catalogue.json, then commit it
 ```
