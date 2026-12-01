@@ -38,13 +38,17 @@ cd ../backend && MONGO_TEST_URI="mongodb://$MONGO_APP_USER:$MONGO_APP_PASSWORD@1
 
 Data lives in the `mongo-data` volume and survives `docker compose down`; `docker compose down -v` deletes it. Back it up with `mongodump` before relying on it.
 
-## Load the catalogue into MongoDB
+## The catalogue
+
+MongoDB holds the catalogue (`categories` and `products`, one document per product, `_id` is the slug). The API loads it when it starts, checks saved builds against it and serves it at `GET /v1/products`. It refuses to start while the collections are empty. Restart the API after you change a product.
 
 ```sh
-bun run seed:products
+bun run seed:products             # first time: fill MongoDB from src/data/catalogue.json; a non-empty collection is left alone
+bun run seed:products --force     # overwrite MongoDB from the file (discards edits made in MongoDB)
+bun run sync:catalogue            # the other way: copy MongoDB into src/data/catalogue.json, then commit it
 ```
 
-This copies `src/data/products.ts` into the `categories` and `products` collections (one document per product, `_id` is the slug). It can be repeated: it upserts and removes products that are no longer in the file. The site and the API still read the catalogue from `products.ts`; the collections are a copy until they are switched over.
+The static site never calls the API at run time. It is built from the committed snapshot, so Cloudflare builds need no backend. After you change products in MongoDB, run `sync:catalogue`, review the diff and commit.
 
 ## Run the site against it
 

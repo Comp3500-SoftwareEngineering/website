@@ -12,6 +12,7 @@
     "check": "astro check",
     "export:catalogue": "bun scripts/export-catalogue.mjs",
     "seed:products": "deploy/seed-products.sh",
+    "sync:catalogue": "bun scripts/sync-catalogue.mjs",
     "test": "bun test",
     "test:navigation": "bun tests/navigation.browser.mjs",
     "test:builder": "bun tests/builder.browser.mjs",

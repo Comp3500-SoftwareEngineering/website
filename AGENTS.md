@@ -34,18 +34,19 @@ A Go API that stores each signed-in user's saved builds (design and limits in `b
 ```sh
 cd backend && go vet ./... && go test -race ./...   # no network; the MongoDB tests are skipped
 MONGO_TEST_URI=... MONGO_TEST_DB=... go test -race ./internal/store/   # also runs them against a real MongoDB (see deploy/README.md)
-bun run export:catalogue                            # rewrite backend/internal/catalogue/catalogue.json after changing src/data/products.ts
+bun run sync:catalogue                              # pull MongoDB (via the running API) into src/data/catalogue.json and backend/internal/catalogue/catalogue.json
+bun run export:catalogue                            # only rewrite backend/internal/catalogue/catalogue.json from the snapshot
 ```
 
-`src/data/products.ts` stays the only source of the catalogue; `bun test` fails when `catalogue.json` is stale.
+The catalogue lives in MongoDB; `src/data/catalogue.json` is its committed snapshot and `bun test` fails when `backend/internal/catalogue/catalogue.json` is stale against it.
 
 The site talks to the backend only when it is built or started with `PUBLIC_API_URL`. `PUBLIC_DEV_ISSUER_URL` additionally shows a local sign-in form on `/login/` (absent from normal builds).
 
 ## Architecture
 
-The storefront is a fully static Astro 7 site. The optional Go service in `backend/` (above) only stores signed-in users' saved builds. All interactive behavior is client-side scripts in `.astro` pages, and all data is the hard-coded catalogue in `src/data/products.ts`.
+The storefront is a fully static Astro 7 site. The optional Go service in `backend/` (above) only stores signed-in users' saved builds. All interactive behavior is client-side scripts in `.astro` pages, and all data is the catalogue snapshot in `src/data/catalogue.json` (copied from MongoDB).
 
-- **Catalogue data.** `products.ts` holds `categories` (8 fixed ids, `as const`) and `products`. A product's URL slug is derived from its name by `productSlug`, so renaming a product changes its route, share links and saved builds. `price` is a display string (`'HK$ 2,799'`); `parsePrice` in `lib/custom-build.ts` turns it into a number. `match` holds the compatibility facts (socket, wattage, DDR generation, form factors, M.2 slots).
+- **Catalogue data.** MongoDB is the source of truth (collections `categories` and `products`, one document per product, `_id` is the slug). The API reads it at startup, validates saved builds against it and serves it at `GET /v1/products`. `bun run sync:catalogue` copies it into `src/data/catalogue.json` (and rewrites `backend/internal/catalogue/catalogue.json`); commit both so a build needs no backend. `products.ts` holds `categories` (8 fixed ids, `as const`), the types, and `products` read from that snapshot. `bun run seed:products` goes the other way (file to MongoDB) and leaves a non-empty collection alone unless you pass `--force`. A product's URL slug is derived from its name by `productSlug`, so renaming a product changes its route, share links and saved builds. `price` is a display string (`'HK$ 2,799'`); `parsePrice` in `lib/custom-build.ts` turns it into a number. `match` holds the compatibility facts (socket, wattage, DDR generation, form factors, M.2 slots).
 - **Client navigation.** `BaseLayout.astro` enables `<ClientRouter />` with native view transitions switched off (pages swap with no animation, and native transitions freeze the page and abort after 4 s), so page setup runs in `astro:page-load` handlers, not on module load. Listeners added on `document` or `window` inside a handler must be removed on `astro:before-swap` (see `build.astro`). The navigation test asserts that moving between pages never does a full reload.
 - **Catalogue page.** `/products/` renders every product server-side. Its script filters in place from the URL (`?category=`, `?q=`), hiding items and updating `#result-count`, heading, breadcrumb and title. Search matching is `matchesSearch` in `lib/catalogue.ts` (NFKC, case and punctuation insensitive, all terms must match). The header search form and `CategoryNav` keep `q` and `category` in sync across both.
 - **Custom builder (`/build/`).** The page script holds UI state and calls pure functions:
