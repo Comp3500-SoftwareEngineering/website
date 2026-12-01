@@ -143,7 +143,7 @@ header nav a[aria-current] { color: var(--color-ink); text-decoration: underline
 @media (min-width: 1024px) and (min-height: 768px) {
 	.build-picker { position: sticky; top: 24px; max-height: calc(100dvh - var(--build-bar-height, 80px) - 48px); overflow: auto; }
 }
-@media (max-width: 639px) {
+@media (width < 640px) {
 	.build-chip, .build-match button { min-height: 44px; }
 	.build-summary-head { display: none; }
 	.build-summary-row { grid-template-columns: minmax(0, 1fr) auto; }
