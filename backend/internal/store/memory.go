@@ -39,9 +39,15 @@ func (m *Memory) Put(_ context.Context, userID string, expected int64, s state.S
 func (m *Memory) Delete(_ context.Context, userID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	delete(m.docs, userID)
+	d, ok := m.docs[userID]
+	if !ok || d.State == nil {
+		return nil
+	}
+	m.docs[userID] = Doc{Version: d.Version + 1}
 	return nil
 }
+
+func (m *Memory) Ping(context.Context) error { return nil }
 
 func clone(s *state.State) *state.State {
 	if s == nil {

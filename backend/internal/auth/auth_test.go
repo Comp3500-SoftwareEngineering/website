@@ -151,6 +151,18 @@ func TestRejectedTokens(t *testing.T) {
 	}
 }
 
+func TestRejectionKeepsTheReasonInTheErrorChain(t *testing.T) {
+	f := newFixture(t)
+	expired := sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) { c["exp"] = time.Now().Add(-time.Hour).Unix() }))
+	_, err := f.v.Verify(expired)
+	if !errors.Is(err, ErrInvalidToken) || !errors.Is(err, jwt.ErrTokenExpired) {
+		t.Fatalf("callers can tell an expired token from other failures: %v", err)
+	}
+	if strings.Contains(err.Error(), expired) {
+		t.Fatal("the error must not echo the token")
+	}
+}
+
 func TestNewRequiresSettings(t *testing.T) {
 	kf := func(*jwt.Token) (any, error) { return nil, nil }
 	for name, c := range map[string]Config{"no issuer": {Audience: audience}, "no audience": {Issuer: issuer}} {

@@ -121,3 +121,15 @@ func TestLoadProductsFromSeededCollections(t *testing.T) {
 		t.Fatalf("products must carry slug and no _id: %v", err)
 	}
 }
+
+func TestMongoPing(t *testing.T) {
+	m := mongoFromEnv(t)
+	if err := m.Ping(context.Background()); err != nil {
+		t.Fatalf("a reachable database answers ping: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := m.Ping(ctx); err == nil {
+		t.Fatal("a cancelled context must fail the ping")
+	}
+}

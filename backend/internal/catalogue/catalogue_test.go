@@ -1,6 +1,12 @@
 package catalogue
 
-import "testing"
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"reflect"
+	"testing"
+)
 
 func TestEmbeddedCatalogue(t *testing.T) {
 	c, err := Load()
@@ -53,5 +59,41 @@ func TestFromPairs(t *testing.T) {
 	}
 	if _, err := FromPairs([]string{"a"}, []Pair{{"a", "x"}, {"a", "x"}}); err == nil {
 		t.Error("a duplicate slug must be rejected")
+	}
+}
+
+func TestEmbeddedCatalogueMatchesTheSiteSnapshot(t *testing.T) {
+	raw, err := os.ReadFile("../../../src/data/catalogue.json")
+	if errors.Is(err, os.ErrNotExist) {
+		t.Skip("the site snapshot is not next to this module (a Docker build context, for example)")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot struct {
+		Categories []struct{ ID string }
+		Products   []struct{ Slug, Category string }
+	}
+	if err := json.Unmarshal(raw, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	var slots []string
+	for _, c := range snapshot.Categories {
+		slots = append(slots, c.ID)
+	}
+	var pairs []Pair
+	for _, p := range snapshot.Products {
+		pairs = append(pairs, Pair{Slot: p.Category, Slug: p.Slug})
+	}
+	want, err := FromPairs(slots, pairs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.slots, want.slots) {
+		t.Fatal("backend/internal/catalogue/catalogue.json is stale against src/data/catalogue.json: run `bun run sync:catalogue` (or `bun run export:catalogue`) and commit both")
 	}
 }

@@ -22,10 +22,10 @@ const (
 )
 
 type userDoc struct {
-	ID        string      `bson:"_id"`
-	Version   int64       `bson:"version"`
-	State     state.State `bson:"state"`
-	UpdatedAt time.Time   `bson:"updatedAt"`
+	ID        string       `bson:"_id"`
+	Version   int64        `bson:"version"`
+	State     *state.State `bson:"state"`
+	UpdatedAt time.Time    `bson:"updatedAt"`
 }
 
 type Mongo struct {
@@ -73,6 +73,13 @@ func requireCredentials(uri string) error {
 	return nil
 }
 
+func (m *Mongo) Ping(ctx context.Context) error {
+	if err := m.client.Ping(ctx, readpref.Primary()); err != nil {
+		return fmt.Errorf("store: ping: %w", err)
+	}
+	return nil
+}
+
 func (m *Mongo) Close(ctx context.Context) error { return m.client.Disconnect(ctx) }
 
 func (m *Mongo) Get(ctx context.Context, userID string) (Doc, error) {
@@ -86,7 +93,7 @@ func (m *Mongo) Get(ctx context.Context, userID string) (Doc, error) {
 	if err != nil {
 		return Doc{}, fmt.Errorf("store: get: %w", err)
 	}
-	return Doc{Version: doc.Version, State: &doc.State}, nil
+	return Doc{Version: doc.Version, State: doc.State}, nil
 }
 
 func (m *Mongo) Put(ctx context.Context, userID string, expected int64, s state.State) (int64, error) {
@@ -94,7 +101,7 @@ func (m *Mongo) Put(ctx context.Context, userID string, expected int64, s state.
 	defer cancel()
 	now := time.Now().UTC()
 	if expected == NoVersion {
-		_, err := m.users.InsertOne(ctx, userDoc{ID: userID, Version: 1, State: s, UpdatedAt: now})
+		_, err := m.users.InsertOne(ctx, userDoc{ID: userID, Version: 1, State: &s, UpdatedAt: now})
 		switch {
 		case mongo.IsDuplicateKeyError(err):
 			return 0, ErrConflict
@@ -110,7 +117,7 @@ func (m *Mongo) Put(ctx context.Context, userID string, expected int64, s state.
 			{Key: "$set", Value: bson.D{{Key: "state", Value: s}, {Key: "updatedAt", Value: now}}},
 			{Key: "$inc", Value: bson.D{{Key: "version", Value: int64(1)}}},
 		},
-		options.FindOneAndUpdate().SetReturnDocument(options.After),
+		options.FindOneAndUpdate().SetReturnDocument(options.After).SetProjection(bson.D{{Key: "version", Value: 1}}),
 	).Decode(&updated)
 	switch {
 	case errors.Is(err, mongo.ErrNoDocuments):
@@ -124,7 +131,13 @@ func (m *Mongo) Put(ctx context.Context, userID string, expected int64, s state.
 func (m *Mongo) Delete(ctx context.Context, userID string) error {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
-	if _, err := m.users.DeleteOne(ctx, bson.D{{Key: "_id", Value: userID}}); err != nil {
+	_, err := m.users.UpdateOne(ctx,
+		bson.D{{Key: "_id", Value: userID}, {Key: "state", Value: bson.D{{Key: "$ne", Value: nil}}}},
+		bson.D{
+			{Key: "$set", Value: bson.D{{Key: "state", Value: nil}, {Key: "updatedAt", Value: time.Now().UTC()}}},
+			{Key: "$inc", Value: bson.D{{Key: "version", Value: int64(1)}}},
+		})
+	if err != nil {
 		return fmt.Errorf("store: delete: %w", err)
 	}
 	return nil

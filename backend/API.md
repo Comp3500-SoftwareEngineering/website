@@ -11,7 +11,7 @@ A small Go service that stores each signed-in user's saved builds. The static si
 
 ## Authentication
 
-Every endpoint except `GET /healthz` needs `Authorization: Bearer <Supabase access token>`. The service verifies the token locally against the project's JWKS (`<issuer>/.well-known/jwks.json`). It accepts a token only when all of these hold:
+Every endpoint except `GET /healthz`, `GET /readyz` and `GET /v1/products` needs `Authorization: Bearer <Supabase access token>`. The service verifies the token locally against the project's JWKS (`<issuer>/.well-known/jwks.json`). It accepts a token only when all of these hold:
 
 - signed with `ES256` or `RS256` (no `none`, no `HS*`), key chosen by `kid`;
 - `iss` equals the configured issuer; `aud` equals `authenticated`; `exp` is present and in the future (30 s clock skew);
@@ -22,7 +22,13 @@ Authorization uses `sub` only. `user_metadata` is never read (users can edit it)
 ## Endpoints
 
 ### `GET /healthz`
-No auth. `200 {"status":"ok"}`. For container health checks.
+No auth. `200 {"status":"ok"}`. Liveness only: it does not look at MongoDB.
+
+### `GET /readyz`
+No auth. `200 {"status":"ready"}` when the storage answers a ping within 2 seconds, otherwise `503 {"error":"not_ready",...}` (the cause goes to the log, not the response). The container health check (`/api -healthcheck`) uses it.
+
+### `GET /v1/products`
+No auth. The catalogue as stored in MongoDB: `{"categories":[{"id","name"}],"products":[{"slug",...}]}`. It is loaded once at startup, so restart the API after changing a product. `Cache-Control: public, max-age=60`. Absent (`404`) with `STORE=memory`.
 
 ### `GET /v1/me`
 `200 {"id":"<sub>"}`.
@@ -39,7 +45,7 @@ Body: `{"state": <State>}`.
 - `422` when the state is invalid (see limits). `413` when the body is over 64 KiB. `400` for malformed JSON or unknown fields.
 
 ### `DELETE /v1/me`
-Deletes the caller's document. `204`. The access token stays valid until it expires, so a later `GET /v1/state` returns `version: 0`.
+Deletes the caller's saved builds. `204`, and a second call does nothing. The user id and the version number stay behind as a tombstone: the version keeps counting up, so a tab that read an earlier version cannot overwrite data saved after the delete. A later `GET /v1/state` returns `state: null` with the next version (for a user who had saved once, `version: 2`), and the next `PUT` must send that version in `If-Match`. A user who never saved still reads `version: 0`.
 
 ## State
 
@@ -61,7 +67,8 @@ Limits, enforced by `internal/state` (the server rejects, it does not silently r
 | builds per user | 1 to 20 |
 | build `id` | `[A-Za-z0-9_-]`, 1 to 32 characters, unique |
 | `activeId` | must match a build id |
-| build `name` | valid UTF-8, no control characters, not blank, 1 to 24 Unicode code points |
+| build `name` | valid UTF-8, 1 to 24 Unicode code points, at least one visible character, no control characters and no direction-changing characters (right-to-left override and isolates, `U+200E/F`, `U+061C`, line and paragraph separators). Zero-width joiners and variation selectors are allowed, so emoji sequences work |
+| build `parts` | required, an object (`{}` for an empty build); `null` or a missing key is rejected |
 | `parts` keys | only catalogue slot ids |
 | part `slug` | must exist in the catalogue for that slot (`internal/catalogue/catalogue.json`) |
 | part `quantity` | integer 1 to 9 |
@@ -69,11 +76,11 @@ Limits, enforced by `internal/state` (the server rejects, it does not silently r
 
 ## Errors
 
-All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `invalid_request` (400, 422), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
+All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `invalid_request` (400, 422), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
 
 ## CORS
 
-Allowed origins come from `ALLOWED_ORIGINS` (exact `scheme://host[:port]`, no wildcard, no path). Methods `GET, PUT, DELETE, OPTIONS`; headers `Authorization, Content-Type, If-Match`; exposed header `ETag`; no credentials. Responses carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+Allowed origins come from `ALLOWED_ORIGINS` (exact `scheme://host[:port]`, no wildcard, no path). Methods `GET, PUT, DELETE, OPTIONS`; headers `Authorization, Content-Type, If-Match`; exposed header `ETag`; no credentials. Responses carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. Every response has an `X-Request-Id` (exposed to browsers); a client may send its own `X-Request-Id` of 1 to 64 characters of `A-Z a-z 0-9 . _ -`, anything else is replaced. The same id is on every log line of the request.
 
 ## Configuration (environment, trusted)
 

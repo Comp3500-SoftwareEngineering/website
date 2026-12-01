@@ -66,7 +66,7 @@ func ParseOrigins(list string) ([]string, error) {
 		return nil, errors.New("ALLOWED_ORIGINS is required (comma-separated exact origins)")
 	}
 	var origins []string
-	for _, o := range strings.Split(list, ",") {
+	for o := range strings.SplitSeq(list, ",") {
 		o = strings.TrimSpace(o)
 		if err := checkOrigin(o); err != nil {
 			return nil, err

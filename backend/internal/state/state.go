@@ -1,9 +1,9 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
-	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -65,6 +65,9 @@ func Validate(s State, c *catalogue.Catalogue) error {
 		if err := validName(b.Name); err != nil {
 			return invalid(path+".name", "%v", err)
 		}
+		if b.Parts == nil {
+			return invalid(path+".parts", "is required (use {} for an empty build)")
+		}
 		for slot, part := range b.Parts {
 			ppath := path + ".parts." + printable(slot)
 			if !c.HasSlot(slot) {
@@ -86,24 +89,40 @@ func Validate(s State, c *catalogue.Catalogue) error {
 
 func validName(name string) error {
 	if !utf8.ValidString(name) {
-		return fmt.Errorf("must be valid UTF-8")
-	}
-	if strings.TrimSpace(name) == "" {
-		return fmt.Errorf("must not be blank")
+		return errors.New("must be valid UTF-8")
 	}
 	if utf8.RuneCountInString(name) > MaxNameRunes {
 		return fmt.Errorf("must be at most %d characters", MaxNameRunes)
 	}
+	visible := false
 	for _, r := range name {
-		if unicode.IsControl(r) {
-			return fmt.Errorf("must not contain control characters")
+		if unicode.IsControl(r) || isBidiOrLineBreak(r) {
+			return errors.New("must not contain control or direction-changing characters")
 		}
+		if !unicode.IsSpace(r) && !unicode.Is(unicode.Cf, r) {
+			visible = true
+		}
+	}
+	if !visible {
+		return errors.New("must not be blank")
 	}
 	return nil
 }
 
+// isBidiOrLineBreak reports characters that can make a name display as something else (right-to-left override, isolates, marks) or break a line.
+// Zero-width joiners and variation selectors stay allowed because emoji sequences need them.
+func isBidiOrLineBreak(r rune) bool {
+	switch {
+	case r == 0x061c, r == 0x200e, r == 0x200f, r == 0x2028, r == 0x2029:
+		return true
+	case r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+		return true
+	}
+	return false
+}
+
 func printable(s string) string {
-	if len(s) > 32 || !idPattern.MatchString(s) {
+	if len(s) > MaxIDLength || !idPattern.MatchString(s) {
 		return "?"
 	}
 	return s

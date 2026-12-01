@@ -2,9 +2,15 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -26,21 +32,43 @@ type Server struct {
 	ProductsJSON   []byte
 }
 
-type ctxKey struct{}
+type ctxKey int
+
+const (
+	userKey ctxKey = iota
+	requestIDKey
+)
+
+func userFrom(ctx context.Context) string {
+	user, _ := ctx.Value(userKey).(string)
+	return user
+}
+
+func (s *Server) log(r *http.Request) *slog.Logger {
+	id, _ := r.Context().Value(requestIDKey).(string)
+	return s.Logger.With("request_id", id)
+}
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", s.healthz)
-	mux.HandleFunc("GET /v1/products", s.products)
-	mux.Handle("GET /v1/me", s.authenticated(s.me))
-	mux.Handle("DELETE /v1/me", s.authenticated(s.deleteMe))
-	mux.Handle("GET /v1/state", s.authenticated(s.getState))
-	mux.Handle("PUT /v1/state", s.authenticated(s.putState))
+	known := map[string]bool{}
+	handle := func(pattern string, h http.Handler) {
+		mux.Handle(pattern, h)
+		_, path, _ := strings.Cut(pattern, " ")
+		known[path] = true
+	}
+	handle("GET /healthz", http.HandlerFunc(s.healthz))
+	handle("GET /readyz", http.HandlerFunc(s.readyz))
+	handle("GET /v1/products", http.HandlerFunc(s.products))
+	handle("GET /v1/me", s.authenticated(s.me))
+	handle("DELETE /v1/me", s.authenticated(s.deleteMe))
+	handle("GET /v1/state", s.authenticated(s.getState))
+	handle("PUT /v1/state", s.authenticated(s.putState))
 
-	known := map[string]bool{"/healthz": true, "/v1/me": true, "/v1/state": true, "/v1/products": true}
 	routed := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// ServeMux answers unknown routes in plain text.
-		if _, pattern := mux.Handler(r); pattern == "" {
+		h, pattern := mux.Handler(r)
+		if pattern == "" {
 			if known[r.URL.Path] {
 				writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed")
 			} else {
@@ -48,13 +76,24 @@ func (s *Server) Handler() http.Handler {
 			}
 			return
 		}
-		mux.ServeHTTP(w, r)
+		h.ServeHTTP(w, r)
 	})
-	return s.recoverer(s.logRequests(s.securityHeaders(s.cors(routed))))
+	return s.requestID(s.logRequests(s.recoverer(s.securityHeaders(s.cors(routed)))))
 }
 
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.Store.Ping(ctx); err != nil {
+		s.log(r).Warn("not ready", "error", err.Error())
+		writeError(w, http.StatusServiceUnavailable, "not_ready", "Storage is not reachable")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 }
 
 func (s *Server) products(w http.ResponseWriter, _ *http.Request) {
@@ -80,7 +119,7 @@ func (s *Server) authenticated(next func(http.ResponseWriter, *http.Request, str
 			unauthorized(w)
 			return
 		}
-		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, claims.Sub)), claims.Sub)
+		next(w, r.WithContext(context.WithValue(r.Context(), userKey, claims.Sub)), claims.Sub)
 	})
 }
 
@@ -113,13 +152,36 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+func (s *Server) requestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := r.Header.Get("X-Request-Id")
+		if !requestIDPattern.MatchString(id) {
+			var raw [8]byte
+			_, _ = rand.Read(raw[:])
+			id = hex.EncodeToString(raw[:])
+		}
+		w.Header().Set("X-Request-Id", id)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestIDKey, id)))
+	})
+}
+
 func (s *Server) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
-			if rec := recover(); rec != nil {
-				s.Logger.Error("panic in handler", "path", r.URL.Path)
-				writeError(w, http.StatusInternalServerError, "internal", "Internal error")
+			rec := recover()
+			if rec == nil {
+				return
 			}
+			if err, ok := rec.(error); ok && errors.Is(err, http.ErrAbortHandler) {
+				panic(rec)
+			}
+			s.log(r).Error("panic in handler", "path", r.URL.Path, "panic", fmt.Sprint(rec), "stack", string(debug.Stack()))
+			if sw, ok := w.(*statusWriter); ok && sw.wrote {
+				return
+			}
+			writeError(w, http.StatusInternalServerError, "internal", "Internal error")
 		}()
 		next.ServeHTTP(w, r)
 	})
@@ -128,16 +190,35 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 type statusWriter struct {
 	http.ResponseWriter
 	status int
+	wrote  bool
 }
 
-func (w *statusWriter) WriteHeader(code int) { w.status = code; w.ResponseWriter.WriteHeader(code) }
+func (w *statusWriter) WriteHeader(code int) {
+	if !w.wrote {
+		w.status, w.wrote = code, true
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusWriter) Write(b []byte) (int, error) {
+	w.wrote = true
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		defer func() {
+			level := slog.LevelInfo
+			if sw.status >= 500 {
+				level = slog.LevelWarn
+			}
+			s.log(r).Log(r.Context(), level, "request", "method", r.Method, "path", r.URL.Path, "status", sw.status, "ms", time.Since(start).Milliseconds())
+		}()
 		next.ServeHTTP(sw, r)
-		s.Logger.Info("request", "method", r.Method, "path", r.URL.Path, "status", sw.status, "ms", time.Since(start).Milliseconds())
 	})
 }
 
@@ -163,7 +244,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		}
 		if ok {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Access-Control-Expose-Headers", "ETag")
+			w.Header().Set("Access-Control-Expose-Headers", "ETag, X-Request-Id")
 		}
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 			if ok {

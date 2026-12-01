@@ -99,11 +99,10 @@ func (i *Issuer) Handler() http.Handler {
 }
 
 func (i *Issuer) jwks(w http.ResponseWriter, _ *http.Request) {
-	pad := func(b []byte) []byte { return append(make([]byte, 32-len(b)), b...) }
 	b64 := base64.RawURLEncoding.EncodeToString
 	writeJSON(w, http.StatusOK, map[string]any{"keys": []map[string]string{{
 		"kty": "EC", "crv": "P-256", "alg": "ES256", "use": "sig", "kid": i.kid,
-		"x": b64(pad(i.key.X.Bytes())), "y": b64(pad(i.key.Y.Bytes())),
+		"x": b64(i.key.X.FillBytes(make([]byte, 32))), "y": b64(i.key.Y.FillBytes(make([]byte, 32))),
 	}}})
 }
 

@@ -2,6 +2,7 @@ package config
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -75,30 +76,36 @@ func TestRejected(t *testing.T) {
 		}
 		return m
 	}
-	cases := map[string]map[string]string{
-		"no issuer":                 base(map[string]string{"SUPABASE_ISSUER": ""}),
-		"http issuer":               base(map[string]string{"SUPABASE_ISSUER": "http://project.supabase.co/auth/v1"}),
-		"issuer with query":         base(map[string]string{"SUPABASE_ISSUER": "https://project.supabase.co/auth/v1?x=1"}),
-		"issuer with credentials":   base(map[string]string{"SUPABASE_ISSUER": "https://user:pw@project.supabase.co/auth/v1"}),
-		"issuer is not a url":       base(map[string]string{"SUPABASE_ISSUER": "project"}),
-		"http jwks on public host":  base(map[string]string{"SUPABASE_JWKS_URL": "http://project.supabase.co/keys"}),
-		"no origins":                base(map[string]string{"ALLOWED_ORIGINS": ""}),
-		"wildcard origin":           base(map[string]string{"ALLOWED_ORIGINS": "*"}),
-		"wildcard subdomain":        base(map[string]string{"ALLOWED_ORIGINS": "https://*.example.com"}),
-		"origin with path":          base(map[string]string{"ALLOWED_ORIGINS": "https://store.4realcomputer.com/app"}),
-		"origin trailing slash":     base(map[string]string{"ALLOWED_ORIGINS": "https://store.4realcomputer.com/"}),
-		"origin with credentials":   base(map[string]string{"ALLOWED_ORIGINS": "https://a:b@store.4realcomputer.com"}),
-		"http public origin":        base(map[string]string{"ALLOWED_ORIGINS": "http://store.4realcomputer.com"}),
-		"one bad among good":        base(map[string]string{"ALLOWED_ORIGINS": "https://store.4realcomputer.com,*"}),
-		"unknown store":             base(map[string]string{"STORE": "redis"}),
-		"mongo without uri":         base(map[string]string{"STORE": "mongo"}),
-		"mongo with http uri":       base(map[string]string{"STORE": "mongo", "MONGO_URI": "http://db:27017"}),
-		"mongo bad db name":         base(map[string]string{"STORE": "mongo", "MONGO_URI": "mongodb://a:b@db/x", "MONGO_DB": "a.b"}),
-		"mongo db name with dollar": base(map[string]string{"STORE": "mongo", "MONGO_URI": "mongodb://a:b@db/x", "MONGO_DB": "$x"}),
+	tests := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"no issuer", base(map[string]string{"SUPABASE_ISSUER": ""}), "SUPABASE_ISSUER is required"},
+		{"http issuer", base(map[string]string{"SUPABASE_ISSUER": "http://project.supabase.co/auth/v1"}), "must use https"},
+		{"issuer with query", base(map[string]string{"SUPABASE_ISSUER": "https://project.supabase.co/auth/v1?x=1"}), "not a valid URL"},
+		{"issuer with credentials", base(map[string]string{"SUPABASE_ISSUER": "https://user:pw@project.supabase.co/auth/v1"}), "not a valid URL"},
+		{"issuer is not a url", base(map[string]string{"SUPABASE_ISSUER": "project"}), "not a valid URL"},
+		{"http jwks on public host", base(map[string]string{"SUPABASE_JWKS_URL": "http://project.supabase.co/keys"}), "SUPABASE_JWKS_URL must use https"},
+		{"no origins", base(map[string]string{"ALLOWED_ORIGINS": ""}), "ALLOWED_ORIGINS is required"},
+		{"wildcard origin", base(map[string]string{"ALLOWED_ORIGINS": "*"}), "wildcards"},
+		{"wildcard subdomain", base(map[string]string{"ALLOWED_ORIGINS": "https://*.example.com"}), "wildcards"},
+		{"origin with path", base(map[string]string{"ALLOWED_ORIGINS": "https://store.4realcomputer.com/app"}), "must look like"},
+		{"origin trailing slash", base(map[string]string{"ALLOWED_ORIGINS": "https://store.4realcomputer.com/"}), "must look like"},
+		{"origin with credentials", base(map[string]string{"ALLOWED_ORIGINS": "https://a:b@store.4realcomputer.com"}), "must look like"},
+		{"http public origin", base(map[string]string{"ALLOWED_ORIGINS": "http://store.4realcomputer.com"}), "must use https"},
+		{"one bad among good", base(map[string]string{"ALLOWED_ORIGINS": "https://store.4realcomputer.com,*"}), "wildcards"},
+		{"unknown store", base(map[string]string{"STORE": "redis"}), "STORE must be memory or mongo"},
+		{"mongo without uri", base(map[string]string{"STORE": "mongo"}), "MONGO_URI is required"},
+		{"mongo with http uri", base(map[string]string{"STORE": "mongo", "MONGO_URI": "http://db:27017"}), "MONGO_URI is required"},
+		{"mongo bad db name", base(map[string]string{"STORE": "mongo", "MONGO_URI": "mongodb://a:b@db/x", "MONGO_DB": "a.b"}), "MONGO_DB must be"},
+		{"mongo db name with dollar", base(map[string]string{"STORE": "mongo", "MONGO_URI": "mongodb://a:b@db/x", "MONGO_DB": "$x"}), "MONGO_DB must be"},
 	}
-	for name, m := range cases {
-		if _, err := FromEnv(env(m)); err == nil {
-			t.Errorf("%s: expected an error", name)
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := FromEnv(env(tt.env)); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("want an error mentioning %q, got %v", tt.want, err)
+			}
+		})
 	}
 }

@@ -27,7 +27,6 @@ type Claims struct {
 }
 
 type Verifier struct {
-	cfg    Config
 	keys   jwt.Keyfunc
 	parser *jwt.Parser
 }
@@ -46,7 +45,6 @@ func New(cfg Config, keys jwt.Keyfunc) (*Verifier, error) {
 		return nil, errors.New("auth: keyfunc is required")
 	}
 	return &Verifier{
-		cfg:  cfg,
 		keys: requireKid(keys),
 		parser: jwt.NewParser(
 			jwt.WithValidMethods([]string{"ES256", "RS256"}),
@@ -72,7 +70,7 @@ func (v *Verifier) Verify(token string) (Claims, error) {
 	}
 	var c tokenClaims
 	if _, err := v.parser.ParseWithClaims(token, &c, v.keys); err != nil {
-		return Claims{}, fmt.Errorf("%w: %v", ErrInvalidToken, err)
+		return Claims{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
 	}
 	switch {
 	case c.Subject == "":

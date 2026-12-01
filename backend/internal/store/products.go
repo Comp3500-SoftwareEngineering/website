@@ -40,13 +40,20 @@ func (m *Mongo) LoadProducts(ctx context.Context) (Products, error) {
 	if err != nil {
 		return Products{}, fmt.Errorf("store: load products: %w", err)
 	}
+	return buildProducts(categories, products)
+}
+
+// buildProducts turns the stored documents into the public JSON (slug instead of _id, no order) and the catalogue that saved builds are checked against.
+func buildProducts(categories, products []bson.M) (Products, error) {
 	if len(categories) == 0 || len(products) == 0 {
 		return Products{}, errors.New("store: the catalogue is empty; run `bun run seed:products`")
 	}
-
 	ids := make([]string, 0, len(categories))
 	for _, category := range categories {
-		id, _ := category["_id"].(string)
+		id, ok := category["_id"].(string)
+		if !ok || id == "" {
+			return Products{}, errors.New("store: a category document has no string _id")
+		}
 		ids = append(ids, id)
 		category["id"] = id
 		delete(category, "_id")
@@ -54,8 +61,14 @@ func (m *Mongo) LoadProducts(ctx context.Context) (Products, error) {
 	}
 	pairs := make([]catalogue.Pair, 0, len(products))
 	for _, product := range products {
-		slug, _ := product["_id"].(string)
-		slot, _ := product["category"].(string)
+		slug, ok := product["_id"].(string)
+		if !ok || slug == "" {
+			return Products{}, errors.New("store: a product document has no string _id")
+		}
+		slot, ok := product["category"].(string)
+		if !ok {
+			return Products{}, fmt.Errorf("store: product %q has no category", slug)
+		}
 		pairs = append(pairs, catalogue.Pair{Slot: slot, Slug: slug})
 		product["slug"] = slug
 		delete(product, "_id")
