@@ -3,27 +3,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BuildSession } from '../src/lib/build-session.ts';
-import { renameBuild, STORAGE_KEY } from '../src/lib/custom-build.ts';
+import { renameBuild } from '../src/lib/custom-build.ts';
 
 const DEPTH = Number(process.env.INTERLEAVING_DEPTH ?? 7);
 const TABS = [0, 1];
-// Web Locks granted one holder at a time, as in the browser. `undefined` is the plain-HTTP fallback.
-const serialLocks = () => {
-	let queue = Promise.resolve();
-	return { request: (_name, work) => (queue = queue.then(work, work)) };
-};
 
 // One world: a shared store plus, per tab, the copy of it that tab reads (`view`) and a BuildSession.
 // shared: every tab reads the store directly (what the Web Storage spec promises).
 // cached: a tab's reads lag until the browser delivers the change with a `storage` event (how multi-process browsers implement it).
-function world(mode, locks) {
+async function world(mode, atomic = true) {
 	const store = { raw: null, writer: 'none' };
 	const tabs = TABS.map((id) => {
 		const tab = { id, view: { raw: null, writer: 'none' }, edits: 0, drafts: [] };
 		const read = () => (mode === 'shared' ? store : tab.view);
 		const storage = {
-			getItem: (key) => (key === STORAGE_KEY ? read().raw : null),
-			setItem: (key, raw) => {
+			read: async () => read().raw,
+			compareAndSet: async (expected, raw) => {
+				// The legacy control compares a cached read; production compares inside the write transaction.
+				if ((atomic ? store.raw : read().raw) !== expected) return false;
 				const replaced = { ...store };
 				// The only overwrite allowed: of a value this tab has already read back (its session's `saved`).
 				if (replaced.raw !== tab.lastRead) world.lost.push({ tab: id, overwrote: replaced.writer });
@@ -31,14 +28,16 @@ function world(mode, locks) {
 				store.writer = `tab ${id} edit ${tab.edits}`;
 				tab.view = { ...store };
 				tab.lastRead = raw;
+				return true;
 			},
 		};
-		tab.session = new BuildSession(() => storage, locks?.());
+		tab.session = new BuildSession(storage);
 		tab.lastRead = read().raw;
 		tab.state = tab.session.state;
 		return tab;
 	});
 	const world = { store, tabs, lost: [], mode };
+	await Promise.all(tabs.map((tab) => tab.session.ready));
 	return world;
 }
 
@@ -54,17 +53,17 @@ const actions = (w) => [
 	...w.tabs.filter((tab) => tab.view.raw !== w.store.raw).map((tab) => ({ name: `tab ${tab.id} receives the storage event`, run: async () => {
 		tab.view = { ...w.store };
 		// build.astro's onStorage handler: refresh, then adopt the session's state.
-		tab.session.refresh();
+		await tab.session.refresh();
 		if (!tab.session.dirty) tab.lastRead = tab.view.raw;
 		tab.state = tab.session.state;
 	} })),
 ];
 
-async function explore(mode, locks) {
+async function explore(mode, atomic = true) {
 	const counterexamples = [];
 	let runs = 0;
 	const replay = async (path) => {
-		const w = world(mode, locks);
+		const w = await world(mode, atomic);
 		const steps = [];
 		for (const index of path) {
 			const action = actions(w)[index];
@@ -87,18 +86,17 @@ async function explore(mode, locks) {
 const shortest = (list) => list.reduce((a, b) => (b.steps.length < a.steps.length ? b : a));
 const describe = ({ steps, lost }) => `${steps.join(' → ')} ⇒ tab ${lost.tab} overwrote ${lost.overwrote}, which it never read`;
 
-for (const [label, locks] of [['with Web Locks', serialLocks], ['without Web Locks', undefined]]) {
-	test(`no tab overwrites saved builds it has not read (shared storage, ${label})`, async () => {
-		const { runs, counterexamples } = await explore('shared', locks);
+for (const mode of ['shared', 'cached']) {
+	test(`no tab overwrites saved builds it has not read (${mode} snapshots, atomic writes)`, async () => {
+		const { runs, counterexamples } = await explore(mode);
+		console.log(`${mode}: ${runs} schedules through depth ${DEPTH}`);
 		assert.ok(runs > 100);
 		assert.equal(counterexamples.length && describe(shortest(counterexamples)), 0);
 	});
 }
 
-// Known finding: with per-tab cached storage the stale-read window lets a save pass its check and overwrite another tab's build.
-// This test documents the shortest such order. If it starts failing because none is found, the design changed: update the skill.
-test('cached storage: the stale-read lost update is still reachable (known finding)', async () => {
-	const { counterexamples } = await explore('cached', serialLocks);
+test('legacy cached comparison reproduces the original two-save counterexample', async () => {
+	const { counterexamples } = await explore('cached', false);
 	assert.ok(counterexamples.length > 0);
 	assert.equal(describe(shortest(counterexamples)), 'tab 0 edits and saves → tab 1 edits and saves ⇒ tab 1 overwrote tab 0 edit 1, which it never read');
 });
