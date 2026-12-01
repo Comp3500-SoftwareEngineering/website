@@ -5,7 +5,7 @@ description: Drive the COMP/3500 Astro PC storefront (catalogue, search, categor
 
 # Verify the storefront
 
-The app is a static Astro site with client-side navigation (`<ClientRouter />`). All behavior runs in the browser; there is no backend. The custom builder keeps saved builds in `localStorage` key `comp3500.custom-build.v1`.
+The app is a static Astro site with client-side navigation (`<ClientRouter />`). Storefront behavior runs in the browser. A preview build has no backend: the optional Go service in `backend/` is used only when the site is built with `PUBLIC_API_URL`, and its sign-in and sync are covered by `bun run test:sync`, not by this skill. The custom builder keeps saved builds in IndexedDB (database `comp3500.custom-build.v1`, store `builds`). The `localStorage` key of the same name is only a mirror.
 
 ## Launch
 
@@ -13,7 +13,7 @@ The app is a static Astro site with client-side navigation (`<ClientRouter />`).
 .claude/skills/verify-storefront/verify.sh launch [port]   # default 4399
 ```
 
-It runs `astro build`, then `astro preview --ignore-lock` in the background (so it never collides with a preview you started yourself), and waits until `/build/` serves the builder markup. Ready output is `ready http://localhost:<port> (pid N)`. Logs are in `/tmp/verify-storefront-<port>/`. For a parallel run pick another port. Launch refuses a port it did not start.
+It runs `astro build`, then `astro preview --ignore-lock` in the background (so it never collides with a preview you started yourself), and waits until `/build/` serves the builder markup. Ready output is `ready http://localhost:<port> (pid N)`. Logs and the recorded pid are in `${XDG_RUNTIME_DIR:-/tmp}/verify-storefront-<uid>-<port>/`, a directory only you can use. The port must be a number. For a parallel run pick another port. Launch refuses a port it did not start.
 
 Use a preview build, not `astro dev`. Dev mode injects a toolbar and HMR scripts that change the DOM and timing.
 
@@ -38,12 +38,13 @@ B wait --fn "document.querySelector('#result-count')"
 Define `B` as a function. In zsh, `B="agent-browser --session x"; $B open` fails because the variable does not split into words.
 
 - `B fill <css> <text>`, `B click <css>`, `B press Escape`, `B find role button click --name "<accessible name>"`.
-- `B wait --fn "<js expression>"` waits for a state. Wait on the observable result, never on a fixed sleep.
+- `B wait --fn "<js expression>"` waits for a state. Wait on the observable result, never on a fixed sleep. Wait for each action's result before the next click: a click sent while the page is still re-rendering can be lost.
+- `B dblclick` delivers a single click to the page. For two clicks run `B click` twice.
 - `B eval "<js>"` reads state. Read it, do not set it. Driving through `eval` (calling `click()` or writing `localStorage`) is not a user path.
 - `B set viewport 390 844` for mobile. The layout changes at 640 and 1024 px.
 - Client navigation does not reload the page. To prove that, run `B eval "window.probe = performance.timeOrigin"` before you navigate and check that it is unchanged after.
 
-Stable handles: `#site-search`, the button named `Search products`, `#result-count`, `[data-product]`, `[data-category="<id>"]`, `.category-browser` (the mobile drawer), `#empty-results`, `[data-clear-search]`, `#custom-build`, `[data-slot="<id>"]`, `[data-part="<slug>"]`, `#build-total`, `#build-match-status`. Category ids: `processors graphics motherboards memory storage power cases cooling`. A product slug is its name lower-cased with runs of non-alphanumerics turned into `-`, for example `ryzen-5-7600`.
+Stable handles: `#site-search`, the button named `Search products`, `#result-count`, `[data-product]`, `.category-browser` (the mobile drawer), `.category-nav` (the desktop sidebar and the home strip), `#empty-results`, `#search-state`, `[data-clear-search]`, `[data-catalogue-return]` (the back link on a product page), `#product-specifications`, `#custom-build` (ready when it has no `inert` attribute), `[data-slot="<id>"]`, `[data-part="<slug>"]`, `#build-total`, `#build-selected`, `#build-match-status`, `#build-save-status`, `#build-bar`, `#build-next`, `#build-tabs`, `#build-confirm`. Every `[data-category="<id>"]` exists twice (drawer and sidebar), so always scope it with `.category-nav` or `.category-browser`. Category ids: `processors graphics motherboards memory storage power cases cooling`. A product slug is its name lower-cased with runs of non-alphanumerics turned into `-`, for example `ryzen-5-7600`.
 
 The feature recipes are in [features/README.md](features/README.md).
 
