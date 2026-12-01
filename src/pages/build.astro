@@ -10,11 +10,11 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 
 <BaseLayout title="Custom build | Comp3500-SoftwareEngineering" description="Pick one part for each category, set quantities and see the total for your PC build.">
 	<noscript><p class="shell pt-6 text-sm text-muted">Custom build needs JavaScript.</p></noscript>
-	<div id="custom-build" class="shell py-6 sm:py-8">
+	<div id="custom-build" class="shell py-6 sm:py-8" inert>
 		<h1 class="m-0 text-2xl font-650 tracking-tight sm:text-3xl">Custom build</h1>
 		<div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 			<div class="flex min-w-0 items-center gap-2">
-				<div id="build-tabs" class="build-tabs" role="group" aria-label="Builds"></div>
+				<div id="build-tabs" class="build-tabs min-h-9" role="group" aria-label="Builds"></div>
 				<button id="build-add" type="button" class="btn-ghost build-text-button">New build</button>
 			</div>
 			<div id="build-actions" class="flex flex-wrap gap-1">
@@ -31,7 +31,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		<p id="build-status" class="mb-0 mt-3 min-h-5 text-sm text-muted" aria-live="polite"></p>
 		<p id="build-save-status" class="mt-2 text-sm" role="status"></p>
 		<div id="build-match" class="mt-3" aria-live="polite">
-			<p id="build-match-status" class="m-0 text-sm font-600"></p>
+			<p id="build-match-status" class="m-0 min-h-5 text-sm font-600"></p>
 			<ul id="build-match-notes" class="m-0 mt-2 list-none p-0 text-sm"></ul>
 		</div>
 		<div id="build-share-fallback" class="mt-3 flex flex-wrap items-center gap-3" hidden>
@@ -121,7 +121,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 								<button type="button" class="build-result" data-part={productSlug(product)} data-slot={slot.id} aria-pressed="false">
 									<span class="build-media" aria-hidden="true">
 										{product.image
-											? <img src={product.image} alt="" width="48" height="48" />
+											? <img src={product.image} alt="" width="48" height="48" loading="lazy" decoding="async" />
 											: <PartIcon kind={product.kind} />}
 									</span>
 									<span class="min-w-0 flex-1 text-left">
@@ -198,16 +198,20 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 	import type { MatchMode, SortOrder } from '../lib/part-filter';
 	import type { BuildState, SlotId } from '../lib/custom-build';
 	import { BuildSession } from '../lib/build-session';
+	import { indexedBuildStorage } from '../lib/build-storage';
 
-	const session = new BuildSession(() => window.localStorage, navigator.locks);
+	const session = new BuildSession(indexedBuildStorage(() => window.localStorage));
+	let changes: BroadcastChannel | undefined;
+	try { changes = new BroadcastChannel(STORAGE_KEY); } catch { /* Storage events still notify other tabs. */ }
 	window.addEventListener('beforeunload', (event) => {
-		if (session.dirty) event.preventDefault();
+		if (session.dirty || document.querySelector('#build-tabs input')) event.preventDefault();
 	});
 
-	document.addEventListener('astro:page-load', async () => {
+	const init = async () => {
 		const root = document.querySelector<HTMLElement>('#custom-build');
 		if (!root) return;
 		const field = <ElementType extends Element>(selector: string) => root.querySelector<ElementType>(selector);
+		let refreshPending = false;
 
 		const showSaveStatus = () => {
 			const status = document.querySelector('#build-save-status');
@@ -217,11 +221,14 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			const pending = session.save(value);
 			showSaveStatus();
 			const saved = await pending;
+			if (saved) changes?.postMessage(null);
 			showSaveStatus();
+			if (saved && refreshPending) await refresh();
 			return saved;
 		};
 
-		session.refresh();
+		await session.refresh();
+		if (!root.isConnected) return;
 		let state = session.state;
 		const shared = decodeShare(location.search);
 		if (shared) {
@@ -417,7 +424,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			query = '';
 			selectedChips = [];
 			render();
-			if (window.innerWidth < 1024) field<HTMLElement>('#build-picker')!.scrollIntoView({ block: 'nearest' });
 		};
 
 		field<HTMLSelectElement>('#picker-slot')!.addEventListener('change', (event) => {
@@ -481,6 +487,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 				}
 				render();
 				if (restoreFocus) field<HTMLButtonElement>('#build-rename')!.focus();
+				if (!save && refreshPending) void refresh();
 			};
 			input.addEventListener('keydown', (event) => {
 				if (event.key === 'Enter') { event.preventDefault(); finish(true); }
@@ -514,6 +521,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		field<HTMLButtonElement>('#build-confirm-cancel')!.addEventListener('click', () => {
 			confirming = false;
 			render();
+			if (refreshPending) void refresh();
 		});
 		field<HTMLButtonElement>('#build-share')!.addEventListener('click', async () => {
 			const build = activeBuild(state);
@@ -578,38 +586,63 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 				return;
 			}
 			const slotButton = target.closest('[data-select-slot]');
-			if (slotButton) changeSlot(slotButton.closest<HTMLElement>('[data-slot]')!.dataset.slot as SlotId);
+			if (slotButton) {
+				changeSlot(slotButton.closest<HTMLElement>('[data-slot]')!.dataset.slot as SlotId);
+				if (window.innerWidth < 1024) {
+					field<HTMLSelectElement>('#picker-slot')!.focus({ preventScroll: true });
+					field<HTMLElement>('#build-picker')!.scrollIntoView({ block: 'start' });
+				}
+			}
 		});
 
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape' || !root.isConnected || !confirming) return;
 			confirming = false;
 			render();
+			if (refreshPending) void refresh();
 		};
 		document.addEventListener('keydown', onKey);
-		const onStorage = (event: StorageEvent) => {
-			if (event.key !== STORAGE_KEY && event.key !== null) return;
-			if (field('#build-tabs input')) return;
-			session.refresh();
+		const refresh = async () => {
+			refreshPending = true;
+			const applied = await session.refresh(() => root.isConnected && !field('#build-tabs input') && !confirming);
+			if (!root.isConnected) return;
+			showSaveStatus();
+			if (!applied || field('#build-tabs input') || confirming) return;
+			refreshPending = false;
 			state = session.state;
 			confirming = false;
 			render();
 		};
+		const onStorage = (event: StorageEvent) => {
+			if (event.key === STORAGE_KEY || event.key === null) void refresh();
+		};
 		window.addEventListener('storage', onStorage);
+		changes?.addEventListener('message', refresh);
+		const measureBar = () => root.style.setProperty('--build-bar-height', `${field<HTMLElement>('#build-bar')!.getBoundingClientRect().height}px`);
+		const resize = new ResizeObserver(measureBar);
+		resize.observe(field('#build-bar')!);
 		document.addEventListener('astro:before-swap', () => {
+			field<HTMLInputElement>('#build-tabs input')?.blur();
 			document.removeEventListener('keydown', onKey);
 			window.removeEventListener('storage', onStorage);
+			changes?.removeEventListener('message', refresh);
+			resize.disconnect();
 			window.clearTimeout(statusTimer);
 		}, { once: true });
 
 		render();
+		measureBar();
+	};
+	// Unlock the page even if setup throws, so a script error cannot leave it unclickable.
+	document.addEventListener('astro:page-load', () => {
+		void init().finally(() => { document.querySelector<HTMLElement>('#custom-build')?.removeAttribute('inert'); });
 	});
 </script>
 <style>
   .build-slot { margin-bottom: 12px; border-radius: 10px; border: 1px solid var(--color-border, #e5e7eb); overflow: hidden;transition: border-color 0.15s, box-shadow 0.15s;}
   .build-slot[aria-current="true"] { border-color: var(--color-ink, #111827); box-shadow: 0 2px 8px rgba(0,0,0,0.06);}
-  .build-slot-select { width: 100%; min-height: 68px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; background: var(--color-surface, #fff); border: none; cursor: pointer; transition: background 0.15s;}
-  .build-slot-select:hover { background: var(--color-paper, #f9fafb);}
+  .build-slot-select { width: 100%; min-height: 68px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; background: transparent; border: none; cursor: pointer; transition: background 0.15s;}
+  .build-slot-select:hover { background: var(--color-hover);}
   .build-media { width: 48px; height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;}
   .build-media img { object-fit: contain;}
 
@@ -631,22 +664,23 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
   .build-bar .btn-action { margin-left: auto; padding: 0 20px; height: 44px; border-radius: 8px; font-weight: 600;}
 
   .build-summary-table { border-top: 1px solid var(--color-border, #e5e7eb);}
-  .build-summary-row { padding: 12px 16px; display: grid; grid-template-columns: 1fr 2fr repeat(3, 1fr); gap: 12px; align-items: center; border-bottom: 1px solid var(--color-border, #f3f4f6); font-size: 14px;}
-  .build-summary-head { padding: 10px 16px; display: grid; grid-template-columns: 1fr 2fr repeat(3, 1fr); gap: 12px; font-size: 12px; font-weight: 600; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.5px; background: var(--color-paper, #f9fafb);}
+  .build-summary-row { padding: 12px 16px; align-items: center; border-bottom: 1px solid var(--color-border, #f3f4f6); font-size: 14px;}
+  .build-summary-row > :nth-child(-n+2) { overflow-wrap: anywhere;}
+  .build-summary-head { padding: 10px 16px; font-size: 12px; font-weight: 600; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.5px; background: var(--color-paper, #f9fafb);}
   .build-summary-total { font-size: 16px; font-weight: 700; background: var(--color-paper, #f9fafb);}
 
   .build-field { min-height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-border, #d1d5db); background: var(--color-paper, #fff); font-size: 14px; transition: border-color 0.15s;}
-  .build-field:focus { outline: none; border-color: var(--color-ink, #111827);}
+  .build-field:focus { border-color: var(--color-ink, #111827);}
 
   .build-tab { padding: 8px 14px; min-height: 36px; border-radius: 6px; border: none; background: transparent; font-size: 14px; cursor: pointer; transition: all 0.15s;}
   .build-tab[aria-pressed="true"] { background: var(--color-ink, #111827); color: var(--color-paper, #fff);}
 
-@media (max-width: 640px) {
-  .build-summary-row,
-  .build-summary-head { grid-template-columns: 1fr 1fr;}
-  .build-summary-label { display: block; font-size: 12px; color: var(--color-muted, #6b7280);}
-  .build-bar { padding: 12px;}
-  #build-total { font-size: 22px !important;}
+@media (width < 640px) {
+  .build-summary-head { display: none;}
+  .build-summary-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 8px; padding: 10px 12px; font-size: 13px;}
+  .build-summary-row > :nth-child(2) { text-align: right;}
+  .build-summary-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;}
+  .build-summary-total { font-size: 15px;}
 }
 @media (max-width: 640px) { .build-slot { margin-bottom: 10px;}
   .build-slot-select { min-height: 60px; padding: 10px 12px; gap: 10px;}
@@ -655,10 +689,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
   .build-step { min-width: 38px; min-height: 38px;}
   .build-results { grid-template-columns: 1fr !important;}
   .build-result { padding: 10px 12px; gap: 10px;}
-  .build-summary-row,
-  .build-summary-head { grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px; font-size: 13px;}
-  .build-summary-label { display: block; font-size: 11px; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.4px; }
-  .build-summary-total { font-size: 15px;}
   .build-bar { padding: 12px; gap: 8px;}
   #build-total { font-size: 20px !important;}
   .build-bar .btn-action { width: 100%; margin: 4px 0 0; height: 46px; border-radius: 8px;}

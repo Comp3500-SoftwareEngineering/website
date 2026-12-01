@@ -16,7 +16,15 @@ const path = Astro.url.pathname;
 			<a href="/" class="hidden min-h-11 items-center md:inline-flex" aria-current={path === '/' ? 'page' : undefined}>Home</a>
 			<a href="/products/" class="inline-flex min-h-11 items-center" aria-current={path === '/products/' ? 'page' : undefined}>Components</a>
 			<a href="/build/" class="inline-flex min-h-11 items-center" aria-current={path === '/build/' ? 'page' : undefined}>Build</a>
-		    <a href="/login" class="inline-flex min-h-11 items-center" aria-current={path === '/login' ? 'page' : undefined}>Login</a>
+			<a href="/login/" class="inline-flex min-h-11 items-center" aria-current={path === '/login/' ? 'page' : undefined}>Login</a>
 		</nav>
 	</div>
 </header>
+
+<style>
+	@media (width < 375px) {
+		.shell { grid-template-columns: minmax(0, 1fr); }
+		nav { grid-column: 1; grid-row: 2; }
+		form { grid-column: 1; grid-row: 3; }
+	}
+</style>

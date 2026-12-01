@@ -33,6 +33,12 @@ const sections = categories.map((category) => ({ ...category, products: products
 		const params = new URLSearchParams(window.location.search);
 		const query = params.get('q') ?? '';
 		const category = categories.find((item) => item.id === params.get('category'));
+		const detailParams = new URLSearchParams();
+		if (query.trim()) {
+			detailParams.set('q', query);
+			if (category) detailParams.set('category', category.id);
+		}
+		const detailSearch = detailParams.size ? `?${detailParams}` : '';
 		const label = category?.name ?? 'All components';
 		document.querySelector('#catalogue-heading')!.textContent = label;
 		document.querySelector('#catalogue-breadcrumb')!.textContent = label;
@@ -50,7 +56,11 @@ const sections = categories.map((category) => ({ ...category, products: products
 			section.querySelectorAll<HTMLElement>('[data-product]').forEach((product) => {
 				const matches = (!category || section.id === category.id) && matchesSearch(product.dataset.search ?? '', query);
 				product.hidden = !matches;
-				if (matches) sectionCount++;
+			if (matches) {
+				const link = product.querySelector<HTMLAnchorElement>('.product-link')!;
+				link.href = `${link.pathname}${detailSearch}`;
+				sectionCount++;
+			}
 			});
 			section.hidden = sectionCount === 0;
 			section.querySelector('[data-section-count]')!.textContent = `Items: ${sectionCount}`;

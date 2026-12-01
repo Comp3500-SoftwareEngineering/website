@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { browserSession } from './helpers/browser.mjs';
 import { categories, products, productSlug } from '../src/data/products.ts';
 
 // Requires agent-browser and a running dev or preview server.
-const session = `storefront-navigation-${process.pid}`;
+const session = process.env.BROWSER_SESSION ?? `storefront-navigation-${process.pid}`;
 const baseUrl = process.env.TEST_URL ?? 'http://localhost:4321';
-const browser = (...args) => execFileSync('agent-browser', ['--session', session, ...args], { encoding: 'utf8', timeout: 30_000 });
+const browser = browserSession(session);
 const wait = (condition) => browser('wait', '--fn', condition);
 const check = (source = '') => browser('eval', `(() => {
 	if (window.navigationProbe.document !== document || window.navigationProbe.time !== performance.timeOrigin) throw Error('Full-page reload');
@@ -25,6 +25,9 @@ try {
 		browser('set', 'viewport', String(width), '1000');
 		check(`
 			if (document.documentElement.scrollWidth > innerWidth) throw Error('Page overflow');
+			const logo = document.querySelector('header a[aria-label="Comp3500 home"]').getBoundingClientRect();
+			const nav = document.querySelector('header nav').getBoundingClientRect();
+			if (logo.right > nav.left && logo.bottom > nav.top && nav.right > logo.left && nav.bottom > logo.top) throw Error('Header logo overlaps navigation');
 			const columns = getComputedStyle(document.querySelector('.catalogue-grid')).gridTemplateColumns.split(' ').length;
 			if (columns !== ${width < 640 ? 1 : width < 1024 ? 2 : 4}) throw Error('Incorrect responsive columns');
 			if (${width} < 640 && document.querySelector('.product-action').getBoundingClientRect().height < 44) throw Error('Small mobile action');
@@ -42,6 +45,20 @@ try {
 		browser('click', `main .product-link[href="${route}"]`);
 		wait(`location.pathname === ${JSON.stringify(route)} && document.querySelector('main h1')?.textContent === ${JSON.stringify(product.name)}`);
 		check(`if (document.title !== ${JSON.stringify(`${product.name} | Comp3500-SoftwareEngineering`)}) throw Error('Stale page title');`);
+		for (const width of [320, 1440]) {
+			browser('set', 'viewport', String(width), '1000');
+			check(`
+				const table = document.querySelector('table[aria-labelledby="product-specifications"]');
+				if (!table || table.offsetWidth === 0) throw Error('Missing specifications table');
+				const rows = Array.from(table.rows, row => [
+					row.querySelector('th[scope=row]')?.textContent,
+					row.querySelector('td')?.textContent,
+				]);
+				const expectedRows = ${JSON.stringify(product.specifications)};
+				if (JSON.stringify(rows) !== JSON.stringify(expectedRows)) throw Error('Incorrect specifications');
+				if (document.documentElement.scrollWidth > innerWidth) throw Error('Product detail overflow');
+			`);
+		}
 		browser('click', `main a[href="/products/?category=${product.category}"]`);
 		wait(`location.pathname === '/products/' && new URLSearchParams(location.search).get('category') === '${product.category}' && document.querySelector('#result-count')?.textContent === 'Products: 4'`);
 		check();
@@ -55,6 +72,11 @@ try {
 	check();
 	browser('forward');
 	wait("document.querySelector('#site-search')?.value === 'NVIDIA' && document.querySelector('#result-count')?.textContent === 'Products: 2'");
+	check();
+	browser('click', 'main .product-link[href^="/products/geforce-rtx-4060-ti/"]');
+	wait("document.querySelector('[data-catalogue-return]')?.textContent.includes('search results')");
+	browser('click', '[data-catalogue-return]');
+	wait("location.pathname === '/products/' && document.querySelector('#catalogue-heading')?.textContent === 'All components' && document.querySelector('#site-search')?.value === 'NVIDIA' && document.querySelector('#result-count')?.textContent === 'Products: 2'");
 	check();
 	search('qzxdoesnotexist', 0);
 	check("if (document.querySelector('#empty-results').hidden) throw Error('Missing empty state');");
@@ -125,12 +147,38 @@ try {
 		browser('eval', 'window.navigationProbe = { document, time: performance.timeOrigin };');
 		check(`if (!document.querySelector('.category-browser [data-category="${category === 'unknown' ? '' : category}"]')?.hasAttribute('aria-current')) throw Error('Incorrect direct-load category');`);
 	}
+	browser('set', 'viewport', '390', '844');
+	browser('click', 'header nav a[href="/build/"]');
+	wait("document.querySelector('#build-match-status')?.textContent === 'Incomplete'");
+	browser('click', '[data-slot="processors"] [data-select-slot]');
+	check("if (document.activeElement.id !== 'picker-slot') throw Error('Picker did not receive focus');");
+	browser('click', '[data-part="ryzen-5-7600"]');
+	wait("document.querySelector('#build-total')?.textContent === 'HK$ 1,399'");
+	browser('set', 'viewport', '1280', '600');
+	browser('click', '[data-slot="processors"] [data-select-slot]');
+	browser('click', '[data-part="amd-ryzen-7-7800x3d"]');
+	wait("document.querySelector('#build-total')?.textContent === 'HK$ 2,799'");
+	browser('click', '#build-next');
+	wait("document.querySelector('#build-summary') && !document.querySelector('#build-summary').hidden");
+	for (const [width, desktopHead] of [[390, false], [640, true]]) {
+		browser('set', 'viewport', String(width), '844');
+		check(`
+			const head = document.querySelector('.build-summary-head');
+			const headVisible = head.getClientRects().length > 0;
+			const labelsVisible = document.querySelector('.build-summary-label').getClientRects().length > 0;
+			if (headVisible !== ${desktopHead} || labelsVisible === ${desktopHead}) throw Error('Repeated or missing summary labels at ${width}px');
+			if (headVisible) {
+				const columns = getComputedStyle(head).gridTemplateColumns;
+				for (const row of document.querySelectorAll('[data-summary-slot]')) {
+					if (getComputedStyle(row).gridTemplateColumns !== columns) throw Error('Summary columns shifted');
+				}
+			}
+		`);
+	}
 	console.log(`Navigation passed for ${products.length} product routes, repeated search, history, mobile categories and responsive layouts.`);
 } catch (error) {
 	console.error(browser('eval', `({ url: location.href, category: document.querySelector('#catalogue-heading')?.textContent, count: document.querySelector('#result-count')?.textContent })`));
 	console.error(browser('console'));
 	console.error(browser('errors'));
 	throw error;
-} finally {
-	browser('close');
 }

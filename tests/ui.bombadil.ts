@@ -14,6 +14,9 @@ const SITE = 'Comp3500-SoftwareEngineering';
 const page = extract(({ document, window }) => {
 	const count = document.querySelector('#result-count');
 	const total = document.querySelector('#build-total');
+	const picker = document.querySelector('[data-results]:not([hidden])');
+	const results = document.querySelector('.build-results');
+	const pickerRows = picker ? [...picker.querySelectorAll('[data-part]')].filter(shown) : [];
 	const h1s = [...document.querySelectorAll('h1')].filter(shown);
 	const controls = [...document.querySelectorAll('button, summary, select, input:not([type=hidden]), a.btn-action, a.category-link, [data-part]')].filter(shown);
 	return {
@@ -33,13 +36,26 @@ const page = extract(({ document, window }) => {
 			summary: money(document.querySelector('#build-summary-total')?.textContent),
 			lines: [...document.querySelectorAll('[data-slot] [data-line]')].reduce((sum, line) => sum + money(line.textContent), 0),
 		},
+		picker: picker && shown(picker) ? {
+			unfiltered: !(document.querySelector<HTMLInputElement>('#picker-search')?.value.trim())
+				&& !document.querySelector('[data-chips]:not([hidden]) [aria-pressed="true"]')
+				&& document.querySelector('[data-compat="off"]')?.getAttribute('aria-pressed') === 'true',
+			visible: pickerRows.length,
+			available: picker.querySelectorAll('[data-part]').length,
+			label: text(document.querySelector('#picker-count')),
+			roomForResult: !pickerRows.length || !results || results.scrollHeight <= results.clientHeight
+				|| results.clientHeight >= Math.min(...pickerRows.map((row) => row.getBoundingClientRect().height)),
+		} : null,
 		missingAlt: [...document.querySelectorAll('img')].filter((img) => shown(img) && !img.hasAttribute('alt')).length,
+		categoryOverflow: [...document.querySelectorAll('.category-choice')].some((link) => shown(link) && link.scrollWidth > link.clientWidth),
 		// WCAG 2.5.8: interactive controls are at least 24 by 24 CSS pixels.
 		smallTargets: controls.filter((el) => { const r = el.getBoundingClientRect(); return r.width < 24 || r.height < 24; }).map((el) => el.outerHTML.slice(0, 80)),
 	};
 });
 
 export const noHorizontalOverflow = always(() => !page.current.overflow);
+
+export const categoryLabelsFitTheirTargets = always(() => !page.current.categoryOverflow);
 
 export const oneHeadingPerPage = always(() => page.current.h1.length === 1);
 
@@ -71,6 +87,14 @@ export const buildTotalIsSumOfLines = always(() => {
 	const b = page.current.build;
 	return !b || (b.total === b.lines && b.summary === b.total);
 });
+
+export const clearedPickerShowsEveryPart = always(() => {
+	const picker = page.current.picker;
+	return !picker || (!picker.unfiltered || picker.visible === picker.available)
+		&& picker.label === `Parts: ${picker.visible}`;
+});
+
+export const pickerScrollportFitsAResult = always(() => !page.current.picker || page.current.picker.roomForResult);
 
 export const imagesHaveAlt = always(() => page.current.missingAlt === 0);
 

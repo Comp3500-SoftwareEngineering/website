@@ -23,8 +23,12 @@ export function slotParts(slot: SlotId): Product[] {
 }
 
 export function findPart(slot: SlotId, slug: string): Product | undefined {
-	return slotParts(slot).find((product) => productSlug(product) === slug);
+	const product = partsBySlug.get(slug);
+	return product?.category === slot ? product : undefined;
 }
+
+// The catalogue is static for the lifetime of this module; rebuild the index on page load.
+const partsBySlug = new Map(products.map((product) => [productSlug(product), product]));
 
 export function parsePrice(price: string): number {
 	const digits = price.replace(/[^\d]/g, '');
@@ -48,11 +52,13 @@ function defaultName(builds: readonly Build[]): string {
 
 function nextId(builds: readonly Build[]): string {
 	const highest = builds.reduce((max, build) => Math.max(max, Number(build.id) || 0), 0);
-	return String(highest + 1);
+	let number = Number.isSafeInteger(highest + 1) ? highest + 1 : 1;
+	while (builds.some((build) => build.id === String(number))) number += 1;
+	return String(number);
 }
 
 function cutName(name: string): string {
-	return Array.from(name.trim()).slice(0, MAX_NAME_LENGTH).join('');
+	return Array.from(name.trim()).slice(0, MAX_NAME_LENGTH).join('').trimEnd();
 }
 
 export function initialState(): BuildState {
@@ -199,7 +205,7 @@ export function deserialize(raw: string | null | undefined): BuildState {
 			for (const slot of slots) {
 				const part = item.parts[slot.id];
 				if (!isRecord(part) || typeof part.slug !== 'string' || !findPart(slot.id, part.slug)) continue;
-				const quantity = typeof part.quantity === 'number' ? part.quantity : Number(part.quantity);
+				const quantity = typeof part.quantity === 'number' || typeof part.quantity === 'string' ? Number(part.quantity) : 1;
 				parts[slot.id] = { slug: part.slug, quantity: clampQuantity(quantity) };
 			}
 		}
