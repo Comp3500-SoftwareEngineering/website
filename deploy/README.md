@@ -2,6 +2,8 @@
 
 ## Local development (no Supabase, no email setup)
 
+One command starts everything (MongoDB, catalogue, API, local issuer, site) and restarts it when it is already running: `./restart.sh` on Linux, `./restart-macos.sh` on macOS, `.\restart-windows.ps1` in PowerShell on Windows. Add `stop` to stop it. They need `deploy/.env` and `deploy/docker-compose.override.yml` (below). The manual steps:
+
 ```sh
 cd deploy
 cp .env.example .env                                                  # gitignored: put random passwords in it (openssl rand -hex 24)
@@ -61,6 +63,10 @@ PUBLIC_API_URL=http://localhost:8080 PUBLIC_DEV_ISSUER_URL=http://localhost:9999
 The URLs can also go in a gitignored `.env`. Open `/login/`, sign in with a listed email, then use `/build/`: your builds are saved to the account and any other browser that signs in with the same email sees them. `ALLOWED_ORIGINS` (in the override file) must contain the site's origin, `http://localhost:4321` by default. `bun run test:sync` runs the same journey with two browsers.
 
 Without `PUBLIC_API_URL` the site behaves as before and keeps builds only in the browser.
+
+## Image versions
+
+The Go, distroless and MongoDB images are pinned by digest, so a build does not change when a tag moves. To update one: `docker pull <image:tag>`, read the new digest with `docker image inspect <image:tag> --format '{{index .RepoDigests 0}}'`, put it in `backend/Dockerfile` or `deploy/docker-compose.yml`, rebuild and run the tests. Dependencies are checked by hand with `go list -m -u all` and `go mod verify` in `backend/`; run `govulncheck ./...` before a release when it is installed.
 
 ## Production
 

@@ -32,6 +32,7 @@ TEST_URL=http://localhost:4321 bun run test:ui           # Bombadil property-bas
 A Go API that stores each signed-in user's saved builds (design and limits in `backend/API.md`; Supabase Auth owns identity). Packages under `backend/internal/`: `auth` (JWT check), `state` (rules), `store` (persistence: `memory` for tests, `mongo` for real use), `httpapi` (HTTP), `catalogue`, `config`. For local login without Supabase or email, `cmd/devissuer` issues tokens for the emails listed in the gitignored `deploy/docker-compose.override.yml` (see `deploy/README.md`).
 
 ```sh
+./restart.sh                                        # (also restart-macos.sh, restart-windows.ps1) MongoDB, catalogue, API, local issuer and the site; `stop` to stop
 cd backend && go vet ./... && go test -race ./...   # no network; the MongoDB tests are skipped
 MONGO_TEST_URI=... MONGO_TEST_DB=... go test -race ./internal/store/   # also runs them against a real MongoDB (see deploy/README.md)
 bun run sync:catalogue                              # pull MongoDB (via the running API) into src/data/catalogue.json and backend/internal/catalogue/catalogue.json
