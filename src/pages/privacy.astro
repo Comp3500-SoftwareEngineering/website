@@ -6,7 +6,7 @@ import InformationLayout from '../layouts/InformationLayout.astro';
 	<p>This notice describes how the COMP3500 Group 56 prototype handles sign-in and saved builds. The project’s publication details are still under review.</p>
 
 	<h2>Optional sign-in</h2>
-	<p>You can browse the catalogue and save builds in this browser without signing in. Where sign-in is enabled, Supabase Auth uses the email address you enter to send a sign-in link. If you choose Google, you sign in through Google and Supabase uses the result to create or sign in to your account.</p>
+	<p>You can browse the catalogue and save builds in this browser without signing in. Where email sign-in is enabled, Supabase Auth uses your email address to send a sign-in link. After opening the link, you enter a time-based one-time password (TOTP) from an authenticator app. Supabase Auth stores the authenticator enrolment with your account and verifies the code. Where Google sign-in is enabled, Google authenticates you and Supabase Auth uses the result to sign you in. The site’s authenticator-code step applies to email sign-in.</p>
 
 	<h2>Saved builds and account sync</h2>
 	<p>Builds are saved in this browser. When you are signed in and account sync is enabled, the Go API verifies your access token and stores your build names, selected parts and quantities in MongoDB under your account ID.</p>
@@ -17,4 +17,7 @@ import InformationLayout from '../layouts/InformationLayout.astro';
 
 	<h2>Clearing browser data</h2>
 	<p>Clearing this site’s browser data removes its local copies and browser sign-in state. It does not delete the account or its server-side builds. Account builds can appear again if you sign in and reopen the builder. See the <a href="/cookie-storage/">Cookie and Storage Policy</a> for the storage details.</p>
+
+	<h2>Personal data enquiries</h2>
+	<p>For questions about personal data held by the project, email <a href="mailto:admin@4realcomputer.com">admin@4realcomputer.com</a>.</p>
 </InformationLayout>

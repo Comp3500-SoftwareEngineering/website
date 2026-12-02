@@ -6,6 +6,7 @@ import { browserSession } from './helpers/browser.mjs';
 
 const browser = browserSession(process.env.BROWSER_SESSION ?? `storefront-compliance-${process.pid}`);
 const baseUrl = process.env.TEST_URL ?? 'http://localhost:4399';
+const contact = 'mailto:admin@4realcomputer.com';
 const evidence = mkdtempSync(join(tmpdir(), 'storefront-compliance-evidence-'));
 const routes = {
 	'/about/': 'About the Project',
@@ -40,7 +41,7 @@ browser('press', 'Enter');
 browser('wait', '--fn', "document.activeElement.matches('main#top')");
 browser('press', 'Tab');
 browser('wait', '--fn', "document.activeElement.textContent === 'Browse PC components'");
-for (const label of ['plan a PC build', 'Home', 'Components', 'Build', ...Object.values(routes)]) {
+for (const label of ['plan a PC build', 'Home', 'Components', 'Build', ...Object.values(routes), 'Contact Us']) {
 	browser('press', 'Tab');
 	browser('wait', '--fn', `document.activeElement.textContent === ${JSON.stringify(label)} && document.activeElement.matches(':focus-visible')`);
 }
@@ -51,6 +52,8 @@ browser('wait', '--fn', `(() => {
 	return style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2
 		&& rect.top >= 0 && rect.bottom <= innerHeight;
 })()`);
+assert.equal(browser('get', 'attr', 'footer a:focus', 'href').trim(), contact);
+capture('desktop-contact-focus');
 
 for (const [width, device] of [[1440, 'desktop'], [390, 'mobile'], [320, 'narrow']]) {
 	browser('set', 'viewport', String(width), '950');
@@ -69,7 +72,14 @@ for (const [width, device] of [[1440, 'desktop'], [390, 'mobile'], [320, 'narrow
 					return rect.left >= 0 && rect.right <= document.documentElement.clientWidth + 1;
 				});
 		})()`);
-		if (device !== 'narrow' && (path === '/about/' || path === '/privacy/')) {
+		if (path === '/privacy/') {
+			assert.equal(browser('get', 'text', `article a[href="${contact}"]`).trim(), 'admin@4realcomputer.com');
+			assert.match(browser('get', 'text', 'article'), /Supabase Auth stores the authenticator enrolment/);
+		}
+		if (path === '/cookie-storage/') {
+			assert.match(browser('get', 'text', 'article'), /Supabase Auth stores the authenticator enrolment/);
+		}
+		if (device !== 'narrow' && ['/about/', '/privacy/', '/cookie-storage/'].includes(path)) {
 			capture(`${device}-${path.split('/')[1]}`);
 		}
 	}
