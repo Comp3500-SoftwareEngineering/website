@@ -49,6 +49,7 @@ import '../../styles/staff.css';
 </BaseLayout>
 
 <script>
+	import { navigate } from 'astro:transitions/client';
 	import { mountStaffPortal } from '../../lib/staff-portal';
-	document.addEventListener('astro:page-load', mountStaffPortal);
+	document.addEventListener('astro:page-load', () => mountStaffPortal(navigate));
 </script>

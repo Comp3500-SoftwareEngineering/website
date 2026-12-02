@@ -55,7 +55,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       </div>
     )}
     <p id="auth-status" role="status">{configured ? 'Loading sign-in…' : devConfigured ? '' : 'Sign-in is unavailable on this site.'}</p>
-    <p class="mt-4 mb-0 text-sm"><a class="underline" href="/staff/">Staff Portal demo</a></p>
+    {import.meta.env.DEV && <p class="mt-4 mb-0 text-sm"><a class="underline" href="/staff/">Staff Portal demo</a></p>}
   </div>
 </div>
 </BaseLayout>

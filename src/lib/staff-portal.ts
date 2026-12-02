@@ -317,7 +317,7 @@ function currentRoute() {
 	};
 }
 
-export function mountStaffPortal() {
+export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 	const root = document.querySelector<HTMLElement>('#staff-demo');
 	const content = root?.querySelector<HTMLElement>('#staff-content');
 	const nav = root?.querySelector<HTMLElement>('.staff-nav');
@@ -398,6 +398,16 @@ export function mountStaffPortal() {
 		announcement.textContent = message;
 	};
 
+	const show = () => {
+		if (dialog.open) dialog.close();
+		announcement.textContent = '';
+		render();
+	};
+	const go = async (hash: string) => {
+		if (location.hash !== hash) await navigate(hash);
+		show();
+	};
+
 	const activeOrder = () => {
 		const { section, id } = currentRoute();
 		return section === 'orders' ? demo.orders.find((order) => order.id === id) : undefined;
@@ -407,19 +417,13 @@ export function mountStaffPortal() {
 		event.preventDefault();
 		content.querySelector<HTMLElement>('h2[tabindex], [data-role="staff"], [data-role="guest"]')?.focus();
 	}, { signal: listeners.signal });
-	window.addEventListener('hashchange', () => {
-		if (dialog.open) dialog.close();
-		announcement.textContent = '';
-		render();
-	}, { signal: listeners.signal });
+	window.addEventListener('hashchange', show, { signal: listeners.signal });
 	root.addEventListener('click', (event) => {
 		if (!(event.target instanceof Element)) return;
 		const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
 		if (link && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
-			// The storefront router updates the URL without a hashchange for these links.
 			event.preventDefault();
-			if (location.hash !== link.hash) location.hash = link.hash;
-			else render();
+			void go(link.hash);
 			return;
 		}
 		const button = event.target.closest<HTMLButtonElement>('button');
@@ -479,8 +483,7 @@ export function mountStaffPortal() {
 				if (term && !(key === 'sort' && term === 'newest')) filters.set(key, term);
 			}
 			const target = '#' + action.slice('filter-'.length) + (filters.size ? '?' + filters : '');
-			if (location.hash !== target) location.hash = target;
-			else render();
+			void go(target);
 			return;
 		}
 		if (action === 'update-stock') {
