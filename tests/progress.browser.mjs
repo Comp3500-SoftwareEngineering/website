@@ -50,25 +50,31 @@ try {
 		window.probe.hold = true;
 	`);
 
-	browser('eval', `new Promise((resolve, reject) => {
-		const begin = () => {
-			const event = new Event('astro:before-preparation');
-			event.signal = new AbortController().signal;
-			document.dispatchEvent(event);
-		};
-		const width = () => document.querySelector('.page-progress').getBoundingClientRect().width;
-		begin();
-		document.dispatchEvent(new Event('astro:page-load'));
-		setTimeout(() => {
-			const full = width();
-			begin();
-			const restarted = width();
-			dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-			if (full < innerWidth * 0.9) return reject(Error('Done did not fill the bar: ' + full));
-			if (restarted > innerWidth / 2) return reject(Error('A new load starts from a full bar: ' + restarted));
-			resolve();
-		}, 200);
-	})`);
+	check(`
+		window.probe.restart = undefined;
+		window.probe.hold = false;
+		document.addEventListener('astro:page-load', () => {
+			window.probe.full = document.querySelector('.page-progress').style.transform;
+			window.probe.hold = true;
+			setTimeout(() => {
+				document.addEventListener('astro:before-preparation', () => requestAnimationFrame(() => {
+					window.probe.restart = document.querySelector('.page-progress').getBoundingClientRect().width;
+				}), { once: true });
+				document.querySelector('header nav a[href="/build/"]').click();
+			}, 220);
+		}, { once: true });
+		document.querySelector('header nav a[href="/products/"]').click();
+	`);
+	wait('window.probe.restart !== undefined');
+	check(`
+		if (window.probe.full !== 'scaleX(1)') throw Error('Done did not fill the bar: ' + window.probe.full);
+		if (window.probe.restart > innerWidth / 2) throw Error('A new load starts from a full bar: ' + window.probe.restart);
+		window.probe.hold = false;
+		window.probe.release.splice(0).forEach((go) => go());
+	`);
+	wait("location.pathname === '/build/'");
+	wait(hidden);
+	check('window.probe.hold = true;');
 
 	click('/login/');
 	wait(active);

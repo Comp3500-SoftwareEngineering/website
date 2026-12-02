@@ -1,5 +1,5 @@
 export const TRICKLE_MS = 200;
-export const FADE_MS = 300;
+export const FADE_MS = 320;
 
 const FIRST = 0.1;
 const CEILING = 0.9;
