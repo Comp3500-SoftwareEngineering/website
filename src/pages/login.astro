@@ -121,7 +121,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       const address = session.user.email;
       field('#auth-user').textContent = address ? `Signed in as ${address}.` : 'You are signed in.';
     };
-    const settle = async (session: Session | null) => {
+    const settle = async (session: Session | null, ownsSignIn: boolean) => {
       if (!session) {
         options.hidden = false;
         account.hidden = true;
@@ -135,6 +135,10 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         return;
       }
       if (challenging) return;
+      if (!ownsSignIn) {
+        status.textContent = 'Finish signing in in the other tab.';
+        return;
+      }
       challenging = true;
       options.hidden = account.hidden = true;
       try {
@@ -151,7 +155,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       }
     };
     const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
-      setTimeout(() => { void settle(session); }, 0);
+      setTimeout(() => { void settle(session, isCallback || event === 'INITIAL_SESSION'); }, 0);
       if (event === 'INITIAL_SESSION') {
         status.textContent = isCallback && !session ? 'Could not complete sign-in. Please try again.' : '';
         if (isCallback) history.replaceState(history.state, '', '/login/');

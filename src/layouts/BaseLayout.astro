@@ -40,3 +40,11 @@ const {
 		<SiteFooter />
 	</body>
 </html>
+
+<script>
+	import { signInChanged } from '../lib/auth-tabs';
+
+	window.addEventListener('storage', (event) => {
+		if (signInChanged(event)) location.reload();
+	});
+</script>
