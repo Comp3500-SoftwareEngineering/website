@@ -102,9 +102,31 @@ Windows 用 `.\restart-windows.ps1`。MongoDB 和 API 跑在 Docker，網站是�
 3. 接著要求掃 QR code 並輸入 6 位數。
 4. 開 `/build/` 加一個零件，登入狀態下會存到你的帳號。
 
+## 第 10 步：員工帳號（Staff Portal）
+
+`/staff/` 只給 `staff` 或 `admin` 帳號。先讓那個帳號在網站登入過一次，再設角色。
+
+`https://supabase.com/dashboard/project/<ref>/sql/new`
+
+1. 貼下面這段，把引號裡換成帳號的 email（一個以上用逗號分開）。
+2. 按 **Run**。結果要列出每個帳號，`role` 是 `staff`。
+3. 回網站 **Sign out 再登入一次**，角色才生效。
+
+```sql
+update auth.users
+set raw_app_meta_data = raw_app_meta_data || '{"role":"staff"}'::jsonb
+where email in ('第一個地址', '第二個地址')
+returning email, raw_app_meta_data->>'role' as role;
+```
+
+登入完成後會自動到 `/staff/`。email 帳號要先輸入 6 位數。
+
+Staff Portal 是示範：資料是假的，重新整理就還原，限制只在畫面上。
+
 ## 卡住了
 
 - **`Error 400: redirect_uri_mismatch`**：第 5 步的重新導向 URI 沒填或打錯。改完等幾分鐘。
 - **Google 說無權存取**：帳號沒加到第 3 步的測試使用者。
 - **`Could not complete sign-in`**：用了別的瀏覽器開信裡的連結，或第 7 步沒加 `/login/` 網址。
+- **登入後沒到 `/staff/`**：多半是舊的登入。Sign out 再登入。SQL 回 `No rows returned` 代表 email 打錯。
 - **收不到信**：Supabase 內建寄信次數很少，等一小時再試。
