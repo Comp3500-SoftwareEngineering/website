@@ -110,6 +110,13 @@ for (const script of ['restart.sh', 'restart-macos.sh']) {
 		assert.equal(up(calls), undefined);
 	});
 
+	test(`${script} reads a last line that has no newline, and ignores stray spaces`, options, () => {
+		const { status, output, calls } = run(script, { envFile: 'SUPABASE_URL=https://ref.supabase.co/  \nSUPABASE_PUBLISHABLE_KEY=sb_publishable_test ', override: false });
+		assert.equal(status, 0, output);
+		assert.match(up(calls), /issuer=https:\/\/ref\.supabase\.co\/auth\/v1 /);
+		assert.match(site(calls), /url=https:\/\/ref\.supabase\.co key=sb_publishable_test$/);
+	});
+
 	test(`${script} refuses a secret key`, options, () => {
 		const { status, output, calls } = run(script, { envFile: lines({ ...supabase, SUPABASE_PUBLISHABLE_KEY: 'sb_secret_abc' }) });
 		assert.notEqual(status, 0);

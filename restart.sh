@@ -45,7 +45,7 @@ create_env() {
 	    'docker volume rm deploy_mongo-data'
 	(
 		umask 077
-		while IFS= read -r line; do
+		while IFS= read -r line || [[ -n $line ]]; do
 			case $line in
 				MONGO_ROOT_PASSWORD=*) line=MONGO_ROOT_PASSWORD=$(random_password) ;;
 				MONGO_APP_PASSWORD=*) line=MONGO_APP_PASSWORD=$(random_password) ;;
@@ -63,12 +63,12 @@ setting() {
 	local found
 
 	if [[ -z $value ]]; then
-		while IFS='=' read -r key found; do
+		while IFS='=' read -r key found || [[ -n $key ]]; do
 			[[ $key == "$name" ]] && value=$found
 		done < deploy/.env
 	fi
 	value=${value%$'\r'}
-	value=${value//[\"\']/}
+	value=${value//[\"\' ]/}
 	printf '%s' "${value%/}"
 }
 
