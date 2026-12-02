@@ -1,6 +1,6 @@
 import type { SecondFactor } from './mfa';
 
-export function runSecondFactor(panel: HTMLElement, factor: SecondFactor, report: (message: string) => void, cancel: () => void | Promise<void>): Promise<boolean> {
+export function runSecondFactor(panel: HTMLElement, factor: SecondFactor, report: (message: string) => void, cancel: () => void | Promise<void>, ended?: AbortSignal): Promise<boolean> {
 	const part = <T extends HTMLElement>(selector: string) => panel.querySelector<T>(selector)!;
 	const setup = part('#mfa-setup');
 	const qr = part<HTMLImageElement>('#mfa-qr');
@@ -34,6 +34,7 @@ export function runSecondFactor(panel: HTMLElement, factor: SecondFactor, report
 			panel.hidden = true;
 			resolve(verified);
 		};
+		ended?.addEventListener('abort', () => close(false), { signal: listeners.signal });
 		form.addEventListener('submit', async (event) => {
 			event.preventDefault();
 			submit.disabled = true;

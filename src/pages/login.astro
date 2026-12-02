@@ -114,15 +114,40 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 
     const auth = client.auth;
     const panel = field('#mfa-panel');
-    let challenging = false;
+    let challenge: AbortController | undefined;
     const showAccount = (session: Session) => {
       options.hidden = true;
       account.hidden = false;
       const address = session.user.email;
       field('#auth-user').textContent = address ? `Signed in as ${address}.` : 'You are signed in.';
     };
+    const unfinished = 'Sign-in is not finished. Finish it in the other tab, or reload this page.';
+    const endChallenge = () => {
+      challenge?.abort();
+      challenge = undefined;
+    };
+    const askForCode = async (ended: AbortSignal) => {
+      options.hidden = account.hidden = true;
+      status.textContent = '';
+      try {
+        const factor = await supabaseSecondFactor(auth.mfa);
+        if (ended.aborted) return;
+        const verified = await runSecondFactor(panel, factor, (message) => { status.textContent = message; }, async () => { await auth.signOut({ scope: 'local' }); }, ended);
+        if (verified) {
+          const { data: refreshed } = await auth.getSession();
+          if (refreshed.session) showAccount(refreshed.session);
+        }
+      } catch {
+        if (ended.aborted) return;
+        status.textContent = 'Could not set up two-factor sign-in. Reload to try again, or sign out.';
+        account.hidden = false;
+        field('#auth-user').textContent = 'Sign-in is not finished.';
+      }
+    };
     const settle = async (session: Session | null, ownsSignIn: boolean) => {
       if (!session) {
+        if (challenge) status.textContent = '';
+        endChallenge();
         options.hidden = false;
         account.hidden = true;
         return;
@@ -134,25 +159,17 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         status.textContent = '';
         return;
       }
-      if (challenging) return;
+      if (challenge) return;
       if (!ownsSignIn) {
-        status.textContent = 'Finish signing in in the other tab.';
+        status.textContent = unfinished;
         return;
       }
-      challenging = true;
-      options.hidden = account.hidden = true;
-      try {
-        const factor = await supabaseSecondFactor(auth.mfa);
-        const verified = await runSecondFactor(panel, factor, (message) => { status.textContent = message; }, async () => { await auth.signOut({ scope: 'local' }); });
-        if (verified) {
-          const { data: refreshed } = await auth.getSession();
-          if (refreshed.session) showAccount(refreshed.session);
-        }
-      } catch {
-        status.textContent = 'Could not set up two-factor sign-in. Please try again.';
-      } finally {
-        challenging = false;
-      }
+      const current = challenge = new AbortController();
+      await navigator.locks.request('comp3500.second-factor', { ifAvailable: true }, async (lock) => {
+        if (lock) await askForCode(current.signal);
+        else status.textContent = unfinished;
+      });
+      if (challenge === current) challenge = undefined;
     };
     const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
       setTimeout(() => { void settle(session, isCallback || event === 'INITIAL_SESSION'); }, 0);
@@ -161,7 +178,10 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         if (isCallback) history.replaceState(history.state, '', '/login/');
       }
     });
-    document.addEventListener('astro:before-swap', () => subscription.unsubscribe(), { once: true });
+    document.addEventListener('astro:before-swap', () => {
+      subscription.unsubscribe();
+      endChallenge();
+    }, { once: true });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
