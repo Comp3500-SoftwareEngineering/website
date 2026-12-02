@@ -1,6 +1,6 @@
 ---
-const path = Astro.url.pathname;
 import Searchwindow from './Searchwindow.astro';
+const path = Astro.url.pathname;
 ---
 <header class="bg-secondary">
 	<div class="shell grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-3 md:min-h-[84px] md:grid-cols-[184px_minmax(0,1fr)_auto] md:items-center md:gap-8">
@@ -31,16 +31,3 @@ import Searchwindow from './Searchwindow.astro';
 </style>
 
 <Searchwindow />
-
-<script>
-	function bindSearchInput() {
-     const siteSearchInput = document.querySelector('#site-search');
-     const modal = document.querySelector('#search-modal');
-     const modalInput = document.querySelector('#search-modal-input');
-     if (!siteSearchInput || !modal || !modalInput) return;
-     function handleClick(e) { e.preventDefault(); modal.hidden = false; setTimeout(() => modalInput.focus(), 0);}
- 
-     siteSearchInput.removeEventListener('mousedown', handleClick);
-     siteSearchInput.addEventListener('mousedown', handleClick);}
-     document.addEventListener('astro:page-load', bindSearchInput);
-</script>

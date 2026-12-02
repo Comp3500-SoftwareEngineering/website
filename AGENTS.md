@@ -18,6 +18,7 @@ Browser tests need a running dev or preview server and `agent-browser` on PATH. 
 
 ```sh
 TEST_URL=http://localhost:4321 bun run test:navigation   # scripted journeys, viewports, no full reloads
+TEST_URL=http://localhost:4321 bun run test:search       # the header search window: dialog, same results as the catalogue, Enter, Escape, phone width
 TEST_URL=http://localhost:4321 bun run test:builder      # viewport clicks, empty-picker recovery, reload and summary
 TEST_URL=http://localhost:4321 bun run test:storage      # real IndexedDB migration and concurrent save properties
 TEST_URL=http://localhost:4321 bun run test:rename       # editor focus, deferred notifications and stale drafts

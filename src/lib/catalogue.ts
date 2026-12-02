@@ -14,12 +14,8 @@ export function matchesSearch(text: string, query: string) {
 	const searchable = normalizeSearch(text);
 	return query.trim().split(/\s+/).every((term) => searchable.includes(normalizeSearch(term)));
 }
-export function searchProductsModal(productList: any[], keyword: string) {
-  const kw = keyword.toLowerCase().trim();
-  if (!kw) return [];
-  return productList.filter(p =>
-    p.name?.toLowerCase().includes(kw) ||
-    p.category?.toLowerCase().includes(kw) ||
-    p.description?.toLowerCase().includes(kw)
-  )
+
+export function searchProductsModal(productList: readonly Product[], query: string) {
+	if (!query.trim()) return [];
+	return productList.filter((product) => matchesSearch(productSearchText(product), query));
 }
