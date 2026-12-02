@@ -23,6 +23,7 @@ export function runSecondFactor(panel: HTMLElement, factor: SecondFactor, report
 		if (!link.hidden) link.href = factor.setup.uri;
 	}
 	code.value = '';
+	submit.disabled = false;
 	panel.hidden = false;
 	code.focus();
 

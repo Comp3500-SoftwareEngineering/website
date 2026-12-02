@@ -21,8 +21,8 @@ async function forgetAuthenticator() {
 	assert.equal(reset.status, 204);
 }
 
-function startSignIn() {
-	device('open', `${site}/login/`);
+function startSignIn(openPage = true) {
+	if (openPage) device('open', `${site}/login/`);
 	wait('document.querySelector("#dev-form") && !document.querySelector("#dev-form").hidden');
 	device('fill', '#dev-email', email);
 	device('click', '#dev-form button[type="submit"]');
@@ -30,14 +30,14 @@ function startSignIn() {
 }
 
 function scanQr(expected) {
-	const probe = Bun.spawnSync(['zbarimg', '--version']);
-	if (probe.exitCode !== 0) {
+	const scanner = Bun.which('zbarimg');
+	if (!scanner) {
 		console.log('zbarimg is not installed, so the QR code was shown but not scanned.');
 		return;
 	}
 	const picture = join(mkdtempSync(join(tmpdir(), 'mfa-qr-')), 'login.png');
 	device('screenshot', picture);
-	const scan = Bun.spawnSync(['zbarimg', '--quiet', '--raw', picture]);
+	const scan = Bun.spawnSync([scanner, '--quiet', '--raw', picture]);
 	assert.equal(scan.exitCode, 0, `no QR code could be read from the screenshot: ${scan.stderr}`);
 	assert.equal(scan.stdout.toString().trim(), expected, 'the QR code must carry exactly the authenticator link');
 	console.log('The QR code was scanned and carries the authenticator link.');
@@ -115,7 +115,8 @@ try {
 	device('click', '#dev-sign-out');
 	wait('!document.querySelector("#dev-form").hidden');
 	assert.equal(stored(), null);
-	startSignIn();
+	startSignIn(false);
+	assert.equal(read('document.querySelector("#mfa-form button[type=submit]").disabled'), false, 'the Verify button is available without reloading');
 	assert.equal(read('document.querySelector("#mfa-setup").hidden'), true, 'the second sign-in only asks for a code');
 	enterCode(firstCode);
 	wait('document.querySelector("#auth-status").textContent.includes("not valid")');
