@@ -320,17 +320,15 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 	const root = document.querySelector<HTMLElement>('#staff-demo');
 	const content = root?.querySelector<HTMLElement>('#staff-content');
 	const nav = root?.querySelector<HTMLElement>('.staff-nav');
-	const exit = root?.querySelector<HTMLElement>('#staff-sign-out');
+	const reset = root?.querySelector<HTMLElement>('#staff-reset');
 	const announcement = root?.querySelector('#staff-announcement');
 	const dialog = root?.querySelector<HTMLDialogElement>('#staff-confirm');
 	const confirmTitle = dialog?.querySelector('#staff-confirm-title');
 	const confirmCopy = dialog?.querySelector('#staff-confirm-copy');
 	const confirmSubmit = dialog?.querySelector('#staff-confirm-submit');
-	if (!root || !content || !nav || !exit || !announcement || !dialog || !confirmTitle || !confirmCopy || !confirmSubmit) return;
+	if (!root || !content || !nav || !reset || !announcement || !dialog || !confirmTitle || !confirmCopy || !confirmSubmit) return;
 
-	const entry = content.innerHTML;
 	let demo = createStaffDemo();
-	let role: 'staff' | 'customer' | 'guest' = 'guest';
 	const listeners = new AbortController();
 	let confirmation: { hash: string; apply: () => void } | undefined;
 	document.addEventListener('astro:before-swap', () => {
@@ -351,38 +349,26 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 	dialog.addEventListener('close', () => {
 		const action = confirmation;
 		confirmation = undefined;
-		if (dialog.returnValue === 'apply' && role === 'staff' && action?.hash === location.hash) action.apply();
+		if (dialog.returnValue === 'apply' && action?.hash === location.hash) action.apply();
 	}, { signal: listeners.signal });
 
 	const render = (focus = true) => {
-		nav.hidden = role !== 'staff';
-		exit.hidden = role !== 'staff';
-		if (role === 'guest') {
-			content.innerHTML = entry;
-		} else if (role === 'customer') {
-			content.innerHTML = `<section class="staff-panel staff-access">
-				<h2 tabindex="-1">Staff access required</h2><p>This demo customer role cannot access staff tools.</p>
-				<div class="staff-actions"><button type="button" class="staff-button" data-role="guest">Choose a demo role</button>
-					<a class="staff-link" href="/">Return to store</a></div>
-			</section>`;
-		} else {
-			const { section, id, filters } = currentRoute();
-			for (const link of nav.querySelectorAll('a')) {
-				if (link.hash === `#${section}`) link.setAttribute('aria-current', 'location');
-				else link.removeAttribute('aria-current');
-			}
-			if (!id && section === 'orders') content.innerHTML = orderList(demo, filters);
-			else if (!id && section === 'inventory') content.innerHTML = inventoryList(demo, filters);
-			else if (section === 'movements') content.innerHTML = movementList(demo, filters);
-			else if (id && section === 'orders') {
-				const order = demo.orders.find((item) => item.id === id);
-				content.innerHTML = order ? orderDetails(demo, order) : '<h2 tabindex="-1">Order not found</h2><a class="staff-link" href="#orders">All orders</a>';
-			} else if (id && section === 'inventory') {
-				const item = demo.stock(id);
-				content.innerHTML = item ? inventoryDetails(item) : '<h2 tabindex="-1">Part not found</h2><a class="staff-link" href="#inventory">All inventory</a>';
-			} else content.innerHTML = overview(demo);
+		const { section, id, filters } = currentRoute();
+		for (const link of nav.querySelectorAll('a')) {
+			if (link.hash === `#${section}`) link.setAttribute('aria-current', 'location');
+			else link.removeAttribute('aria-current');
 		}
-		if (focus) content.querySelector<HTMLElement>('h2[tabindex], [data-role="staff"]')?.focus();
+		if (!id && section === 'orders') content.innerHTML = orderList(demo, filters);
+		else if (!id && section === 'inventory') content.innerHTML = inventoryList(demo, filters);
+		else if (section === 'movements') content.innerHTML = movementList(demo, filters);
+		else if (id && section === 'orders') {
+			const order = demo.orders.find((item) => item.id === id);
+			content.innerHTML = order ? orderDetails(demo, order) : '<h2 tabindex="-1">Order not found</h2><a class="staff-link" href="#orders">All orders</a>';
+		} else if (id && section === 'inventory') {
+			const item = demo.stock(id);
+			content.innerHTML = item ? inventoryDetails(item) : '<h2 tabindex="-1">Part not found</h2><a class="staff-link" href="#inventory">All inventory</a>';
+		} else content.innerHTML = overview(demo);
+		if (focus) content.querySelector<HTMLElement>('h2[tabindex]')?.focus();
 	};
 
 	const finish = (message: string, success: boolean, focusSelector?: string, errorSelector = '#staff-error') => {
@@ -414,7 +400,7 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 
 	document.querySelector('.skip-link')?.addEventListener('click', (event) => {
 		event.preventDefault();
-		content.querySelector<HTMLElement>('h2[tabindex], [data-role="staff"], [data-role="guest"]')?.focus();
+		content.querySelector<HTMLElement>('h2[tabindex]')?.focus();
 	}, { signal: listeners.signal });
 	window.addEventListener('hashchange', show, { signal: listeners.signal });
 	root.addEventListener('click', (event) => {
@@ -426,18 +412,12 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 			return;
 		}
 		const button = event.target.closest<HTMLButtonElement>('button');
-		const nextRole = button?.dataset.role;
-		if (nextRole === 'staff' || nextRole === 'customer' || nextRole === 'guest') {
-			if (role === 'staff' && nextRole === 'guest') {
-				demo = createStaffDemo();
-				history.replaceState(history.state, '', location.pathname);
-			}
-			role = nextRole;
-			announcement.textContent = '';
+		if (button?.id === 'staff-reset') {
+			demo = createStaffDemo();
+			announcement.textContent = 'Sample data restored.';
 			render();
 			return;
 		}
-		if (role !== 'staff') return;
 		const order = activeOrder();
 		if (!order) return;
 		if (button?.dataset.action === 'reserve') {
@@ -459,7 +439,7 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 	}, { signal: listeners.signal });
 
 	root.addEventListener('input', (event) => {
-		if (role !== 'staff' || !(event.target instanceof Element)) return;
+		if (!(event.target instanceof Element)) return;
 		const form = event.target.closest<HTMLFormElement>('form[data-action="update-stock"]');
 		if (!form) return;
 		const { id } = currentRoute();
@@ -471,7 +451,6 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 		const form = event.target;
 		if (!(form instanceof HTMLFormElement) || !form.dataset.action) return;
 		event.preventDefault();
-		if (role !== 'staff') return;
 		const action = form.dataset.action;
 		const fields = new FormData(form);
 		const value = (name: string) => String(fields.get(name) ?? '').trim();
@@ -524,4 +503,8 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 			});
 		}
 	}, { signal: listeners.signal });
+
+	nav.hidden = false;
+	reset.hidden = false;
+	render(false);
 }

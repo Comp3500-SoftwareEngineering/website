@@ -14,7 +14,7 @@ import '../../styles/staff.css';
 				<h1 class="staff-title">Staff Portal</h1>
 				<p class="staff-muted">Frontend demo. Sample data resets when you leave or reload.</p>
 			</div>
-			<button type="button" class="staff-button" data-role="guest" id="staff-sign-out" hidden>Exit demo</button>
+			<button type="button" class="staff-button" id="staff-reset" hidden>Reset demo</button>
 		</div>
 		<nav class="staff-nav" aria-label="Staff navigation" hidden>
 			<a href="#overview">Overview</a>
@@ -25,13 +25,9 @@ import '../../styles/staff.css';
 		<p class="staff-feedback" id="staff-announcement" role="status"></p>
 		<div id="staff-content">
 			<section class="staff-panel staff-access">
-				<h2>Staff sign-in</h2>
-				<p>Choose a demo role to try the portal or preview the access restriction.</p>
-				<div class="staff-actions">
-					<button type="button" class="staff-button staff-primary" data-role="staff">Enter as staff</button>
-					<button type="button" class="staff-button" data-role="customer">Enter as customer</button>
-				</div>
-				<a class="staff-link" href="/login/">Store account sign-in</a>
+				<h2>Staff sign-in required</h2>
+				<p>Sign in with a staff account to use the portal.</p>
+				<a class="staff-link" href="/login/">Go to sign in</a>
 			</section>
 		</div>
 		<dialog class="staff-dialog" id="staff-confirm" aria-labelledby="staff-confirm-title" aria-describedby="staff-confirm-copy">
@@ -50,6 +46,13 @@ import '../../styles/staff.css';
 
 <script>
 	import { navigate } from 'astro:transitions/client';
+	import { accessToken } from '../../lib/auth';
+	import { hasStaffAccess } from '../../lib/staff-access';
 	import { mountStaffPortal } from '../../lib/staff-portal';
-	document.addEventListener('astro:page-load', () => mountStaffPortal(navigate));
+	document.addEventListener('astro:page-load', async () => {
+		const page = document.querySelector('#staff-demo');
+		if (!page) return;
+		const allowed = hasStaffAccess(await accessToken().catch(() => null));
+		if (allowed && page.isConnected) mountStaffPortal(navigate);
+	});
 </script>

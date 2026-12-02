@@ -37,6 +37,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     <div id="auth-account" hidden>
       <p class="auth-desc" id="auth-user"></p>
       <button type="button" class="btn-login" id="auth-sign-out">Sign out</button>
+      <p class="mt-4 mb-0 text-sm" data-staff-link hidden><a class="underline" href="/staff/">Staff Portal</a></p>
     </div>
     {devConfigured && (
       <div id="dev-login">
@@ -51,6 +52,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         <div id="dev-account" hidden>
           <p class="auth-desc" id="dev-user"></p>
           <button type="button" class="btn-login" id="dev-sign-out">Sign out</button>
+          <p class="mt-4 mb-0 text-sm" data-staff-link hidden><a class="underline" href="/staff/">Staff Portal</a></p>
         </div>
       </div>
     )}
@@ -72,7 +74,6 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       <button type="button" class="btn-link" id="mfa-cancel">Cancel and sign out</button>
     </div>
     <p id="auth-status" role="status">{configured ? 'Loading sign-in…' : devConfigured ? '' : 'Sign-in is unavailable on this site.'}</p>
-    {import.meta.env.DEV && <p class="mt-4 mb-0 text-sm"><a class="underline" href="/staff/">Staff Portal demo</a></p>}
   </div>
 </div>
 </BaseLayout>
@@ -80,6 +81,8 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 <script>
   import { getSupabase } from '../lib/supabase';
   import { methodNames, needsSecondFactor } from '../lib/mfa';
+  import { navigate } from 'astro:transitions/client';
+  import { hasStaffAccess } from '../lib/staff-access';
   import { runSecondFactor } from '../lib/mfa-panel';
   import { supabaseSecondFactor } from '../lib/supabase-mfa';
   import type { Session } from '@supabase/supabase-js';
@@ -121,6 +124,13 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       account.hidden = false;
       const address = session.user.email;
       field('#auth-user').textContent = address ? `Signed in as ${address}.` : 'You are signed in.';
+      field('#auth-account [data-staff-link]').hidden = !hasStaffAccess(session.access_token);
+    };
+    let arrived = false;
+    const goToPortal = (session: Session) => {
+      if (arrived || !hasStaffAccess(session.access_token)) return;
+      arrived = true;
+      void navigate('/staff/');
     };
     const unfinished = 'Sign-in is not finished. Finish it in the other tab, or reload this page.';
     const endChallenge = () => {
@@ -136,7 +146,10 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         const verified = await runSecondFactor(panel, factor, (message) => { status.textContent = message; }, async () => { await auth.signOut({ scope: 'local' }); }, ended);
         if (verified) {
           const { data: refreshed } = await auth.getSession();
-          if (refreshed.session) showAccount(refreshed.session);
+          if (refreshed.session) {
+            showAccount(refreshed.session);
+            goToPortal(refreshed.session);
+          }
         }
       } catch {
         if (ended.aborted) return;
@@ -158,6 +171,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       if (!needsSecondFactor(data?.currentLevel, methods)) {
         showAccount(session);
         status.textContent = '';
+        if (isCallback) goToPortal(session);
         return;
       }
       if (challenge) return;
@@ -226,6 +240,8 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     if (!devUrl || !box) return;
     const { devLogin, devLogout, devSecondFactor, devSession } = await import('../lib/dev-auth');
     const { runSecondFactor } = await import('../lib/mfa-panel');
+    const { hasStaffAccess } = await import('../lib/staff-access');
+    const { navigate } = await import('astro:transitions/client');
     const panel = document.querySelector<HTMLElement>('#mfa-panel')!;
     const form = box.querySelector<HTMLFormElement>('#dev-form')!;
     const email = box.querySelector<HTMLInputElement>('#dev-email')!;
@@ -238,6 +254,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       form.hidden = Boolean(session);
       account.hidden = !session;
       user.textContent = session ? `Signed in locally as ${session.email}.` : '';
+      box.querySelector<HTMLElement>('[data-staff-link]')!.hidden = !hasStaffAccess(session?.accessToken ?? null);
     };
 
     form.addEventListener('submit', async (event) => {
@@ -248,7 +265,11 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         status.textContent = '';
         form.hidden = true;
         const factor = await devSecondFactor(devUrl, first);
-        await runSecondFactor(panel, factor, (message) => { status.textContent = message; }, () => {});
+        const verified = await runSecondFactor(panel, factor, (message) => { status.textContent = message; }, () => {});
+        if (verified && hasStaffAccess(devSession()?.accessToken ?? null)) {
+          await navigate('/staff/');
+          return;
+        }
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : 'Local sign-in failed.';
       }
