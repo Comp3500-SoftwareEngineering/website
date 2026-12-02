@@ -32,7 +32,7 @@ bun run build   # static site into dist/
 
 Without these settings the site works on its own and `/login/` says sign-in is unavailable.
 
-**Real accounts.** Create a Supabase project, enable email links and Google, enable TOTP multi-factor authentication, and allow each `/login/` redirect URL. Email accounts must set up an authenticator app (secret key, 6-digit code that changes every 30 seconds) and the API refuses them until they have; Google accounts are exempt, except administrators, who always need it. Set at build time:
+**Real accounts.** Step-by-step guide in Traditional Chinese: [`setup.md`](setup.md). In short, create a Supabase project, enable email links and Google, enable TOTP multi-factor authentication, and allow each `/login/` redirect URL. Email accounts must set up an authenticator app (secret key, 6-digit code that changes every 30 seconds) and the API refuses them until they have; Google accounts are exempt, except administrators, who always need it. Set at build time:
 
 ```sh
 PUBLIC_SUPABASE_URL=https://your-project.supabase.co

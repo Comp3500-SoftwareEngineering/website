@@ -1,6 +1,6 @@
 # 設定教學：Google 與 email 登入（Supabase）
 
-照順序做，約 40 分鐘。做完可以在 `http://localhost:4321` 用真的 Google 帳號和 email 登入。
+照順序做，約 40 分鐘（第 7 步另計 15 分鐘）。做完可以在 `http://localhost:4321` 用真的 Google 帳號和 email 登入。
 
 只想在本機開發、不需要真的帳號，不用做這份。改用本機測試登入：見 [`deploy/README.md`](deploy/README.md)。
 
