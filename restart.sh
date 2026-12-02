@@ -32,6 +32,30 @@ site_stop() {
 	bun run astro dev stop &>/dev/null
 }
 
+random_password() {
+	od -An -N24 -tx1 /dev/urandom | tr -d ' \n'
+}
+
+create_env() {
+	local line
+
+	docker volume inspect deploy_mongo-data &>/dev/null && die \
+	    'deploy/.env is missing but the database already exists.' \
+	    'Restore the old file, or delete the data first:' \
+	    'docker volume rm deploy_mongo-data'
+	(
+		umask 077
+		while IFS= read -r line; do
+			case $line in
+				MONGO_ROOT_PASSWORD=*) line=MONGO_ROOT_PASSWORD=$(random_password) ;;
+				MONGO_APP_PASSWORD=*) line=MONGO_APP_PASSWORD=$(random_password) ;;
+			esac
+			printf '%s\n' "$line"
+		done < deploy/.env.example > deploy/.env
+	)
+	echo '==> wrote deploy/.env with new random passwords'
+}
+
 setting() {
 	local name=$1
 	local value=${!name}
@@ -76,10 +100,7 @@ if [[ $1 == stop ]]; then
 	exit 0
 fi
 
-if [[ ! -f deploy/.env ]]; then
-	die 'deploy/.env is missing: cp deploy/.env.example deploy/.env' \
-	    'and put random passwords in it'
-fi
+[[ -f deploy/.env ]] || create_env
 supabase_url=$(setting SUPABASE_URL)
 supabase_key=$(setting SUPABASE_PUBLISHABLE_KEY)
 issuer=$ISSUER
@@ -99,9 +120,11 @@ if [[ -n $supabase_url || -n $supabase_key ]]; then
 	wait_for "$API/healthz" 'the API'
 else
 	[[ -f deploy/docker-compose.override.yml ]] || die \
-	    'deploy/docker-compose.override.yml is missing: copy' \
-	    'deploy/docker-compose.override.example.yml to it and set' \
-	    'DEV_ALLOWED_EMAILS'
+	    'no sign-in is set up yet. For real sign-in, put SUPABASE_URL and' \
+	    'SUPABASE_PUBLISHABLE_KEY in deploy/.env (see setup.md).' \
+	    'For local test sign-in, copy' \
+	    'deploy/docker-compose.override.example.yml to' \
+	    'deploy/docker-compose.override.yml and set DEV_ALLOWED_EMAILS.'
 	echo '==> MongoDB, API and local issuer'
 	echo '    (an empty database loads the example catalogue by itself)'
 	compose up -d --build || die 'docker compose failed'
@@ -111,6 +134,7 @@ fi
 
 echo '==> site'
 site_stop
+bun install --frozen-lockfile || die 'bun install failed'
 PUBLIC_API_URL=$API PUBLIC_DEV_ISSUER_URL=$issuer \
 PUBLIC_SUPABASE_URL=$supabase_url PUBLIC_SUPABASE_PUBLISHABLE_KEY=$supabase_key \
     bun run astro dev --background || die 'the site did not start'

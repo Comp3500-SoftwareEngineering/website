@@ -71,29 +71,21 @@ https://<ref>.supabase.co/auth/v1/callback
 
 ## 第 8 步：啟動
 
-第一次先做：
+在倉庫根目錄跑一次。它會自己裝套件、建 `deploy/.env`、產生資料庫密碼：
 
 ```sh
-bun install
-cp deploy/.env.example deploy/.env
+./restart.sh          # Linux
+./restart-macos.sh    # macOS
 ```
 
-打開 `deploy/.env`：
-
-1. 兩個密碼用 `openssl rand -hex 24` 產生的字串。
-2. 把最後兩行的 `#` 拿掉，填你的值：
+第一次且還沒填 Supabase 時，它會停下來要求設定。打開 `deploy/.env`，把最後兩行的 `#` 拿掉，填你的值：
 
 ```sh
 SUPABASE_URL=https://<ref>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
-然後在倉庫根目錄跑：
-
-```sh
-./restart.sh          # Linux
-./restart-macos.sh    # macOS
-```
+再跑一次同一個指令。
 
 Windows 用 `.\restart-windows.ps1`。MongoDB 和 API 跑在 Docker，網站是本機的開發伺服器，商品資料第一次會自動匯入。
 

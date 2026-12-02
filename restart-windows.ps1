@@ -31,7 +31,22 @@ if ($Action -eq 'stop') {
 	return
 }
 
-if (-not (Test-Path deploy/.env)) { throw 'deploy/.env is missing: Copy-Item deploy/.env.example deploy/.env and put random passwords in it' }
+function New-Password {
+	$bytes = New-Object byte[] 24
+	[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+	return -join ($bytes | ForEach-Object { $_.ToString('x2') })
+}
+if (-not (Test-Path deploy/.env)) {
+	docker volume inspect deploy_mongo-data *> $null
+	if ($LASTEXITCODE -eq 0) { throw 'deploy/.env is missing but the database already exists. Restore the old file, or delete the data first: docker volume rm deploy_mongo-data' }
+	$lines = Get-Content deploy/.env.example | ForEach-Object {
+		if ($_ -like 'MONGO_ROOT_PASSWORD=*') { "MONGO_ROOT_PASSWORD=$(New-Password)" }
+		elseif ($_ -like 'MONGO_APP_PASSWORD=*') { "MONGO_APP_PASSWORD=$(New-Password)" }
+		else { $_ }
+	}
+	[System.IO.File]::WriteAllLines((Join-Path $PSScriptRoot 'deploy/.env'), [string[]]$lines)
+	Write-Host '==> wrote deploy/.env with new random passwords'
+}
 function Get-Setting([string]$Name) {
 	$value = [Environment]::GetEnvironmentVariable($Name)
 	if (-not $value) {
@@ -48,7 +63,7 @@ if ($Supabase) {
 	if (-not ($SupabaseUrl -and $SupabaseKey)) { throw 'set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or neither' }
 	if (-not $SupabaseKey.StartsWith('sb_publishable_')) { throw 'SUPABASE_PUBLISHABLE_KEY must be the publishable key (sb_publishable_...), never a secret key' }
 } elseif (-not (Test-Path deploy/docker-compose.override.yml)) {
-	throw 'deploy/docker-compose.override.yml is missing: copy deploy/docker-compose.override.example.yml to it and set DEV_ALLOWED_EMAILS'
+	throw 'no sign-in is set up yet. For real sign-in, put SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in deploy/.env (see setup.md). For local test sign-in, copy deploy/docker-compose.override.example.yml to deploy/docker-compose.override.yml and set DEV_ALLOWED_EMAILS.'
 }
 
 function Wait-For([string]$Url, [string]$Label) {
@@ -73,6 +88,8 @@ if ($Supabase) {
 
 Write-Host '==> site'
 Stop-Site
+bun install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw 'bun install failed' }
 $env:PUBLIC_API_URL = $Api
 $env:PUBLIC_DEV_ISSUER_URL = if ($Supabase) { '' } else { $Issuer }
 $env:PUBLIC_SUPABASE_URL = $SupabaseUrl
