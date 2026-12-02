@@ -28,17 +28,20 @@ type Config struct {
 	IssuerURL      string
 	Audience       string
 	Emails         []string
+	AdminEmails    []string
 	AllowedOrigins []string
 	TokenTTL       time.Duration
 }
 
 type Issuer struct {
-	cfg    Config
-	key    *ecdsa.PrivateKey
-	kid    string
-	emails map[string]struct{}
-	origin map[string]struct{}
-	now    func() time.Time
+	cfg     Config
+	key     *ecdsa.PrivateKey
+	kid     string
+	emails  map[string]struct{}
+	admins  map[string]struct{}
+	origin  map[string]struct{}
+	now     func() time.Time
+	factors *factors
 }
 
 func New(cfg Config) (*Issuer, error) {
@@ -62,6 +65,17 @@ func New(cfg Config) (*Issuer, error) {
 		}
 		emails[n] = struct{}{}
 	}
+	admins := make(map[string]struct{}, len(cfg.AdminEmails))
+	for _, e := range cfg.AdminEmails {
+		n, err := normalizeEmail(e)
+		if err != nil {
+			return nil, errors.New("devissuer: an admin email is not a usable email address")
+		}
+		if _, ok := emails[n]; !ok {
+			return nil, errors.New("devissuer: an admin email is not on the allow-list")
+		}
+		admins[n] = struct{}{}
+	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
@@ -71,7 +85,7 @@ func New(cfg Config) (*Issuer, error) {
 	for _, o := range cfg.AllowedOrigins {
 		origins[o] = struct{}{}
 	}
-	return &Issuer{cfg: cfg, key: key, kid: base64.RawURLEncoding.EncodeToString(digest[:8]), emails: emails, origin: origins, now: time.Now}, nil
+	return &Issuer{cfg: cfg, key: key, kid: base64.RawURLEncoding.EncodeToString(digest[:8]), emails: emails, admins: admins, origin: origins, now: time.Now, factors: &factors{byEmail: map[string]*factor{}}}, nil
 }
 
 func normalizeEmail(raw string) (string, error) {
@@ -95,6 +109,9 @@ func (i *Issuer) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /.well-known/jwks.json", i.jwks)
 	mux.HandleFunc("POST /dev/login", i.login)
+	mux.HandleFunc("POST /dev/mfa/enroll", i.enroll)
+	mux.HandleFunc("POST /dev/mfa/verify", i.verify)
+	mux.HandleFunc("DELETE /dev/mfa", i.reset)
 	return i.cors(mux)
 }
 
@@ -125,10 +142,22 @@ func (i *Issuer) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "not_allowed", "This email is not on the local allow-list")
 		return
 	}
+	i.writeToken(w, email, i.factors.enrolled(email), "aal1", "otp")
+}
+
+func (i *Issuer) writeToken(w http.ResponseWriter, email string, enrolled bool, aal string, methods ...string) {
 	now := i.now()
+	amr := make([]map[string]any, len(methods))
+	for n, method := range methods {
+		amr[n] = map[string]any{"method": method, "timestamp": now.Unix()}
+	}
+	appMetadata := map[string]string{"provider": "email"}
+	if _, ok := i.admins[email]; ok {
+		appMetadata["role"] = "admin"
+	}
 	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{
 		"iss": i.cfg.IssuerURL, "aud": i.cfg.Audience, "sub": subject(email), "role": "authenticated", "email": email,
-		"iat": now.Unix(), "exp": now.Add(i.cfg.TokenTTL).Unix(),
+		"iat": now.Unix(), "exp": now.Add(i.cfg.TokenTTL).Unix(), "aal": aal, "amr": amr, "app_metadata": appMetadata,
 	})
 	tok.Header["kid"] = i.kid
 	signed, err := tok.SignedString(i.key)
@@ -136,7 +165,10 @@ func (i *Issuer) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "Internal error")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"access_token": signed, "token_type": "bearer", "expires_in": int(i.cfg.TokenTTL.Seconds())})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"access_token": signed, "token_type": "bearer", "expires_in": int(i.cfg.TokenTTL.Seconds()),
+		"mfa": map[string]bool{"enrolled": enrolled},
+	})
 }
 
 func (i *Issuer) cors(next http.Handler) http.Handler {
@@ -152,7 +184,7 @@ func (i *Issuer) cors(next http.Handler) http.Handler {
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 			if ok {
 				w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 				w.Header().Set("Access-Control-Max-Age", "600")
 			}
 			w.WriteHeader(http.StatusNoContent)

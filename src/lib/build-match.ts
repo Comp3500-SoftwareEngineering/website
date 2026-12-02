@@ -38,11 +38,6 @@ function warning(ruleId: MatchRuleId, severity: 'error' | 'note', message: strin
 	return { ruleId, severity, message, slotIds };
 }
 
-/**
- * Estimated draw is catalogue wattage times quantity for the CPU and GPU
- * (the watt figure already printed on each product, not a turbo boost).
- * A power supply passes when its wattage is at least that draw plus 400 W.
- */
 export function evaluateFacts(parts: Partial<Record<SlotId, MatchFacts>>): MatchResult {
 	const warnings: MatchWarning[] = [];
 	const cpu = parts.processors;

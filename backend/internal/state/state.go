@@ -109,8 +109,6 @@ func validName(name string) error {
 	return nil
 }
 
-// isBidiOrLineBreak reports characters that can make a name display as something else (right-to-left override, isolates, marks) or break a line.
-// Zero-width joiners and variation selectors stay allowed because emoji sequences need them.
 func isBidiOrLineBreak(r rune) bool {
 	switch {
 	case r == 0x061c, r == 0x200e, r == 0x200f, r == 0x2028, r == 0x2029:

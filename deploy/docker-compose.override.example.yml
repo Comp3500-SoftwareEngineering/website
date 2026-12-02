@@ -10,6 +10,7 @@ services:
       DEV_ISSUER_ADDR: 0.0.0.0:9999
       DEV_ISSUER_URL: http://devissuer:9999
       DEV_ALLOWED_EMAILS: you@example.com
+      DEV_ADMIN_EMAILS: you@example.com
       ALLOWED_ORIGINS: http://localhost:4321
     ports:
       - "127.0.0.1:9999:9999"

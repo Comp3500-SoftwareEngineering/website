@@ -5,7 +5,6 @@ import { BuildSession } from '../src/lib/build-session.ts';
 import { addBuild, choosePart, deleteBuild, initialState, renameBuild, serialize, switchBuild } from '../src/lib/custom-build.ts';
 import { memoryBuildStorage } from './helpers/build-storage.mjs';
 
-// Preserve the original reproduction by executing the page's actual refresh callback.
 const source = readFileSync(new URL('../src/pages/build.astro', import.meta.url), 'utf8');
 const match = source.match(/const refresh = async \(\) => \{([\s\S]*?)\n\t\t\};/);
 assert.ok(match, 'Actual page refresh handler must be found');

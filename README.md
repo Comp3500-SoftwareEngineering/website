@@ -11,7 +11,7 @@ A PC hardware storefront: a static Astro site, plus an optional Go API that save
 - `/products/<slug>/` shows one part.
 - `/build/` picks one part per category, sets quantities, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link.
 
-The catalogue is one file: `src/data/products.ts`.
+The catalogue lives in MongoDB. `src/data/catalogue.json` is its committed snapshot, which the site is built from, and `docker compose up` loads it into an empty database.
 
 ## Quick start
 
@@ -32,7 +32,7 @@ bun run build   # static site into dist/
 
 Without these settings the site works on its own and `/login/` says sign-in is unavailable.
 
-**Real accounts.** Create a Supabase project, enable email links and Google, and allow each `/login/` redirect URL. Set at build time:
+**Real accounts.** Step-by-step guide in Traditional Chinese: [`setup.md`](setup.md). In short, create a Supabase project, enable email links and Google, enable TOTP multi-factor authentication, and allow each `/login/` redirect URL. Email accounts must set up an authenticator app (secret key, 6-digit code that changes every 30 seconds) and the API refuses them until they have; Google accounts are exempt, except administrators, who always need it. Set at build time:
 
 ```sh
 PUBLIC_SUPABASE_URL=https://your-project.supabase.co
@@ -50,13 +50,15 @@ docker compose up --build
 cd .. && PUBLIC_API_URL=http://localhost:8080 PUBLIC_DEV_ISSUER_URL=http://localhost:9999 bun run astro dev --background
 ```
 
-Both `.env` and the override file are gitignored. Once they exist, `./restart.sh` (Linux), `./restart-macos.sh` or `.\restart-windows.ps1` rebuilds and restarts all of it, site included; add `stop` to stop it. Details: [`deploy/README.md`](deploy/README.md) and [`backend/API.md`](backend/API.md).
+Administrators (`app_metadata.role` set to `admin`, with TOTP, Google sign-ins included) can add, replace and delete products through `/v1/admin/products/<slug>`; there is no admin page yet. See [`backend/API.md`](backend/API.md).
+
+To sign in with a real Supabase project instead, put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `deploy/.env` and run the same script ([`setup.md`](setup.md)). Both `.env` and the override file are gitignored. Once they exist, `./restart.sh` (Linux), `./restart-macos.sh` or `.\restart-windows.ps1` rebuilds and restarts all of it, site included; add `stop` to stop it. Details: [`deploy/README.md`](deploy/README.md) and [`backend/API.md`](backend/API.md).
 
 ## Tests
 
 ```sh
 cd backend && go vet ./... && go test -race ./...
-TEST_URL=http://localhost:4321 bun run test:navigation   # also: builder, storage, rename, sync, ui
+TEST_URL=http://localhost:4321 bun run test:navigation   # also: builder, storage, rename, sync, mfa, ui
 ```
 
 Browser tests need a running server and [`agent-browser`](https://github.com/vercel-labs/agent-browser). `test:storage` and `test:rename` need `astro dev`, not the built site. `test:sync` needs the backend. `test:ui` needs Chromium and Linux or macOS. See [`AGENTS.md`](AGENTS.md) for each one.

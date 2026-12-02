@@ -15,8 +15,6 @@ import (
 
 var shutdownTimeout = 10 * time.Second
 
-// SignalContext is cancelled by the first SIGINT or SIGTERM. The default signal behaviour is restored before it is cancelled,
-// so a second signal ends the process instead of waiting for the graceful drain.
 func SignalContext() (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(context.Background())
 	signals := make(chan os.Signal, 1)

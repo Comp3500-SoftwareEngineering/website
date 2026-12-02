@@ -14,3 +14,8 @@ export function matchesSearch(text: string, query: string) {
 	const searchable = normalizeSearch(text);
 	return query.trim().split(/\s+/).every((term) => searchable.includes(normalizeSearch(term)));
 }
+
+export function searchProductsModal(productList: readonly Product[], query: string) {
+	if (!query.trim()) return [];
+	return productList.filter((product) => matchesSearch(productSearchText(product), query));
+}
