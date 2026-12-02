@@ -143,3 +143,7 @@ Use a separate project for development.
 4. Auth, Multi-Factor: enable TOTP enrolment and verification. Email sign-ins must finish a TOTP step before this service accepts them; Google sign-ins do not. Enable no other OAuth provider, because every `oauth` sign-in skips the second factor.
 5. To make someone an administrator, set `app_metadata.role` to `admin` on their user (dashboard, or SQL on `auth.users.raw_app_meta_data`), never `user_metadata`. They must also have a verified TOTP factor, even if they sign in with Google.
 6. Do not give this service the `service_role` key. It only needs the public JWKS.
+
+## Staff portal data
+
+`GET`, `PUT` and `DELETE /v1/staff/data` need a staff account (`app_metadata.role` `staff` or `admin`); anyone else gets `403 forbidden`. `GET` returns `{ version, data: { orders, stock } }`. `PUT` takes `{ data }` with `If-Match: "<version>"` and answers `412 version_conflict` when someone saved first. `DELETE` restores the sample in `internal/staff/seed.json`. The API checks shape and limits (512 KiB), not the order workflow, which the staff page applies. The API loads the sample by itself when the `staff` collection is empty.

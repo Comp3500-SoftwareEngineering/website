@@ -1,0 +1,173 @@
+{
+	"orders": [
+		{
+			"id": "SO-1048",
+			"created": "2026-12-01T10:00:00+08:00",
+			"lines": [
+				{
+					"slug": "flare-x5-32-gb",
+					"quantity": 2,
+					"picked": 0,
+					"unitPrice": 899
+				},
+				{
+					"slug": "samsung-990-pro-2-tb",
+					"quantity": 1,
+					"picked": 0,
+					"unitPrice": 1099
+				}
+			],
+			"customer": {
+				"name": "Adrian Wong",
+				"email": "adrian.wong@example.com",
+				"phone": "+852 0000 1048",
+				"deliveryAddress": "Unit 1, Example Trade Centre, Kowloon Bay, Hong Kong"
+			},
+			"notes": [
+				{
+					"text": "Include the component boxes with the order.",
+					"date": "2026-12-01T10:15:00+08:00"
+				}
+			],
+			"history": [
+				{
+					"status": "pending",
+					"date": "2026-12-01T10:00:00+08:00"
+				}
+			],
+			"state": {
+				"status": "pending"
+			}
+		},
+		{
+			"id": "SO-1046",
+			"created": "2026-11-30T08:00:00+08:00",
+			"lines": [
+				{
+					"slug": "amd-ryzen-7-7800x3d",
+					"quantity": 1,
+					"picked": 0,
+					"unitPrice": 2799
+				},
+				{
+					"slug": "b650-steel-wifi",
+					"quantity": 1,
+					"picked": 0,
+					"unitPrice": 1599
+				}
+			],
+			"customer": {
+				"name": "Marcus Ho",
+				"email": "marcus.ho@example.com",
+				"phone": "+852 0000 1046",
+				"deliveryAddress": "Unit 3, Example Trade Centre, Kennedy Town, Hong Kong"
+			},
+			"notes": [],
+			"history": [
+				{
+					"status": "pending",
+					"date": "2026-11-30T08:00:00+08:00"
+				},
+				{
+					"status": "reserved",
+					"date": "2026-12-01T11:00:00+08:00"
+				}
+			],
+			"state": {
+				"status": "reserved"
+			}
+		},
+		{
+			"id": "SO-1045",
+			"created": "2026-11-30T07:00:00+08:00",
+			"lines": [
+				{
+					"slug": "samsung-990-pro-2-tb",
+					"quantity": 1,
+					"picked": 1,
+					"unitPrice": 1099
+				}
+			],
+			"customer": {
+				"name": "Elaine Lau",
+				"email": "elaine.lau@example.com",
+				"phone": "+852 0000 1045",
+				"deliveryAddress": "Unit 4, Example Trade Centre, Tsuen Wan, Hong Kong"
+			},
+			"notes": [],
+			"history": [
+				{
+					"status": "pending",
+					"date": "2026-11-30T07:00:00+08:00"
+				},
+				{
+					"status": "reserved",
+					"date": "2026-12-01T11:00:00+08:00"
+				},
+				{
+					"status": "picked",
+					"date": "2026-12-01T11:30:00+08:00"
+				}
+			],
+			"state": {
+				"status": "picked"
+			}
+		}
+	],
+	"stock": [
+		{
+			"slug": "amd-ryzen-7-7800x3d",
+			"onHand": 6,
+			"reserved": 1,
+			"movements": [
+				{
+					"type": "Reserved for order",
+					"label": "Reserved for order",
+					"date": "2026-12-01T11:00:00+08:00",
+					"orderId": "SO-1046",
+					"onHand": 0,
+					"reserved": 1,
+					"actor": "Demo staff"
+				}
+			]
+		},
+		{
+			"slug": "b650-steel-wifi",
+			"onHand": 4,
+			"reserved": 1,
+			"movements": [
+				{
+					"type": "Reserved for order",
+					"label": "Reserved for order",
+					"date": "2026-12-01T11:00:00+08:00",
+					"orderId": "SO-1046",
+					"onHand": 0,
+					"reserved": 1,
+					"actor": "Demo staff"
+				}
+			]
+		},
+		{
+			"slug": "flare-x5-32-gb",
+			"onHand": 8,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "samsung-990-pro-2-tb",
+			"onHand": 12,
+			"reserved": 1,
+			"movements": [
+				{
+					"type": "Reserved for order",
+					"label": "Reserved for order",
+					"date": "2026-12-01T11:00:00+08:00",
+					"orderId": "SO-1045",
+					"onHand": 0,
+					"reserved": 1,
+					"actor": "Demo staff"
+				}
+			]
+		}
+	]
+}
