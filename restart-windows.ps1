@@ -1,4 +1,5 @@
 # Restart the local stack on Windows (PowerShell 5.1 or 7): MongoDB, API, local sign-in issuer (Docker Desktop) and the site dev server.
+# With SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY set (deploy/.env or the environment) it signs in with Supabase instead of the local issuer.
 #   .\restart-windows.ps1         rebuild and restart everything
 #   .\restart-windows.ps1 stop    stop the site and the containers (data is kept)
 param([string]$Action = 'start')
@@ -31,7 +32,24 @@ if ($Action -eq 'stop') {
 }
 
 if (-not (Test-Path deploy/.env)) { throw 'deploy/.env is missing: Copy-Item deploy/.env.example deploy/.env and put random passwords in it' }
-if (-not (Test-Path deploy/docker-compose.override.yml)) { throw 'deploy/docker-compose.override.yml is missing: copy deploy/docker-compose.override.example.yml to it and set DEV_ALLOWED_EMAILS' }
+function Get-Setting([string]$Name) {
+	$value = [Environment]::GetEnvironmentVariable($Name)
+	if (-not $value) {
+		foreach ($line in Get-Content deploy/.env) {
+			if ($line.StartsWith("$Name=")) { $value = $line.Substring($Name.Length + 1) }
+		}
+	}
+	return ("$value" -replace '["'']', '').Trim().TrimEnd('/')
+}
+$SupabaseUrl = Get-Setting 'SUPABASE_URL'
+$SupabaseKey = Get-Setting 'SUPABASE_PUBLISHABLE_KEY'
+$Supabase = [bool]($SupabaseUrl -or $SupabaseKey)
+if ($Supabase) {
+	if (-not ($SupabaseUrl -and $SupabaseKey)) { throw 'set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or neither' }
+	if (-not $SupabaseKey.StartsWith('sb_publishable_')) { throw 'SUPABASE_PUBLISHABLE_KEY must be the publishable key (sb_publishable_...), never a secret key' }
+} elseif (-not (Test-Path deploy/docker-compose.override.yml)) {
+	throw 'deploy/docker-compose.override.yml is missing: copy deploy/docker-compose.override.example.yml to it and set DEV_ALLOWED_EMAILS'
+}
 
 function Wait-For([string]$Url, [string]$Label) {
 	for ($i = 0; $i -lt 60; $i++) {
@@ -40,15 +58,25 @@ function Wait-For([string]$Url, [string]$Label) {
 	throw "timed out waiting for $Label at $Url"
 }
 
-Write-Host '==> MongoDB, API and local issuer (an empty database loads the example catalogue by itself)'
-Invoke-Checked { docker compose up -d --build }
-Wait-For "$Api/healthz" 'the API'
-Wait-For "$Issuer/.well-known/jwks.json" 'the local issuer'
+if ($Supabase) {
+	Write-Host "==> MongoDB and API, signing in with Supabase ($SupabaseUrl)"
+	$env:SUPABASE_ISSUER = "$SupabaseUrl/auth/v1"
+	$env:ALLOWED_ORIGINS = $Site
+	Invoke-Checked { docker compose -f docker-compose.yml up -d --build --remove-orphans }
+	Wait-For "$Api/healthz" 'the API'
+} else {
+	Write-Host '==> MongoDB, API and local issuer (an empty database loads the example catalogue by itself)'
+	Invoke-Checked { docker compose up -d --build }
+	Wait-For "$Api/healthz" 'the API'
+	Wait-For "$Issuer/.well-known/jwks.json" 'the local issuer'
+}
 
 Write-Host '==> site'
 Stop-Site
 $env:PUBLIC_API_URL = $Api
-$env:PUBLIC_DEV_ISSUER_URL = $Issuer
+$env:PUBLIC_DEV_ISSUER_URL = if ($Supabase) { '' } else { $Issuer }
+$env:PUBLIC_SUPABASE_URL = $SupabaseUrl
+$env:PUBLIC_SUPABASE_PUBLISHABLE_KEY = $SupabaseKey
 bun run astro dev --background
 if ($LASTEXITCODE -ne 0) { throw 'the site did not start' }
 Wait-For $Site 'the site'
