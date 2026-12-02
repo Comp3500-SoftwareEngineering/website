@@ -5,7 +5,7 @@ Read this index, then follow the matching feature file.
 ## Baseline preconditions
 
 - An instance launched by `verify.sh launch` passes `verify.sh doctor`.
-- A fresh `agent-browser` session, so `localStorage` is empty.
+- A fresh `agent-browser` session, so IndexedDB and `localStorage` are empty.
 - Viewport 1280×900 unless the recipe sets one.
 
 ## Proof and skip reporting
@@ -18,4 +18,5 @@ Read this index, then follow the matching feature file.
 - [Catalogue search](./catalogue-search.md): header search, result count, empty state, clear search.
 - [Category browsing](./category-browsing.md): sidebar and mobile drawer, category filter, combining with search.
 - [Product detail](./product-detail.md): open a product page and go back to its category.
-- [Custom build](./custom-build.md): pick parts, change quantities, total, compatibility status, saved builds, share link.
+- [Custom build](./custom-build.md): pick parts, change quantities, total, compatibility status, saved builds, share link, summary.
+- [Sign-in page](./sign-in.md): what `/login/` shows in a preview build (sign-in itself needs a backend and is covered by `bun run test:sync`).

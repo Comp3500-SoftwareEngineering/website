@@ -1,0 +1,62 @@
+services:
+  api:
+    build:
+      context: ../backend
+      target: api
+    environment:
+      API_ADDR: 0.0.0.0:8080
+      SUPABASE_ISSUER: ${SUPABASE_ISSUER:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      STORE: mongo
+      MONGO_DB: ${MONGO_DB:-comp3500}
+      MONGO_URI: mongodb://${MONGO_APP_USER:?set it in deploy/.env}:${MONGO_APP_PASSWORD:?set it in deploy/.env}@mongo:27017/${MONGO_DB:-comp3500}?authSource=${MONGO_DB:-comp3500}
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [edge, data]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/api", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    pids_limit: 200
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:8@sha256:747773029b84309981a3624a1af64ffc8c4d792283cc0834f26fe01fc6d28b34
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set it in deploy/.env}
+      MONGO_APP_USER: ${MONGO_APP_USER:?set it in deploy/.env}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set it in deploy/.env}
+      MONGO_DB: ${MONGO_DB:-comp3500}
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+      - ./mongo/seed-catalogue.js:/docker-entrypoint-initdb.d/seed-catalogue.js:ro
+      - ../src/data/catalogue.json:/seed/catalogue.json:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  edge: {}
+  data:
+    internal: true
+
+volumes:
+  mongo-data: {}

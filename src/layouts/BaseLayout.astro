@@ -7,11 +7,13 @@ import '../styles/global.css';
 interface Props {
 	title?: string;
 	description?: string;
+	noindex?: boolean;
 }
 
 const {
 	title = 'Comp3500-SoftwareEngineering',
 	description = 'PC components for your next build. Browse processors, graphics cards, memory and more.',
+	noindex = false,
 } = Astro.props;
 ---
 
@@ -24,6 +26,7 @@ const {
 		<ClientRouter fallback="swap" />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="description" content={description} />
+		{noindex && <meta name="robots" content="noindex, nofollow" />}
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
@@ -37,3 +40,36 @@ const {
 		<SiteFooter />
 	</body>
 </html>
+
+<script>
+	import { createProgress } from '../lib/progress-bar';
+
+	const bar = document.createElement('div');
+	bar.className = 'page-progress';
+	bar.setAttribute('aria-hidden', 'true');
+	document.documentElement.append(bar);
+
+	const progress = createProgress((value) => {
+		bar.classList.toggle('is-active', value !== null);
+		bar.classList.toggle('is-done', value === 1);
+		bar.style.transform = `translateX(${((value ?? 0) - 1) * 100}%)`;
+		if (value === null) void bar.offsetWidth;
+	}, { set: (run, ms) => window.setTimeout(run, ms), clear: (id) => window.clearTimeout(id) });
+
+	document.addEventListener('astro:before-preparation', (event) => {
+		progress.start();
+		event.signal.addEventListener('abort', progress.reset, { once: true });
+	});
+	document.addEventListener('astro:page-load', progress.done);
+	window.addEventListener('pageshow', (event) => {
+		if (event.persisted) progress.reset();
+	});
+</script>
+
+<script>
+	import { signInChanged } from '../lib/auth-tabs';
+
+	window.addEventListener('storage', (event) => {
+		if (signInChanged(event)) location.reload();
+	});
+</script>

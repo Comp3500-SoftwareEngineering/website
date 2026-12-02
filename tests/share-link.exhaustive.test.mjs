@@ -1,5 +1,3 @@
-// Exhaustive check over the whole catalogue: a share link and a saved build both bring back exactly the build that was shared or saved.
-// Runs the real encodeShare / decodeShare / restoreShared / serialize / deserialize. See .claude/skills/verify-share-link/SKILL.md.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -10,7 +8,6 @@ import { productSlug } from '../src/data/products.ts';
 
 const choices = slots.map((slot) => [undefined, ...slotParts(slot.id).map(productSlug)]);
 
-// Every build the picker can make with quantity 1: each slot empty or one of its parts.
 function* everyBuild() {
 	const pick = new Array(slots.length).fill(0);
 	while (true) {
@@ -23,7 +20,6 @@ function* everyBuild() {
 	}
 }
 
-// Every slot, part and quantity 1 to MAX_QUANTITY, on top of a full build.
 function* everyQuantity() {
 	const full = Object.fromEntries(slots.map((slot, i) => [slot.id, { slug: choices[i][1], quantity: 1 }]));
 	for (const [i, slot] of slots.entries()) {
@@ -38,7 +34,6 @@ const describe = (parts) => slots.filter((slot) => parts[slot.id]).map((slot) =>
 
 function check(parts) {
 	const build = { id: '1', name: 'Build 1', parts };
-	// Share: the link as build.astro builds it, opened in a browser with no saved builds.
 	const link = new URL(`https://example.test/build/?${encodeShare(build)}`);
 	const decoded = decodeShare(link.search);
 	const empty = Object.keys(parts).length === 0;
@@ -46,7 +41,6 @@ function check(parts) {
 	if (!decoded) return `link for ${describe(parts)} restores nothing`;
 	const opened = activeBuild(restoreShared(initialState(), decoded));
 	if (!same(opened.parts, parts) || buildTotal(opened) !== buildTotal(build)) return `link for ${describe(parts)} opens ${describe(opened.parts)}`;
-	// Save: what BuildSession commits to storage and reads back after a reload.
 	const reloaded = activeBuild(deserialize(serialize({ activeId: '1', builds: [build] })));
 	if (!same(reloaded.parts, parts)) return `saved ${describe(parts)} reloads as ${describe(reloaded.parts)}`;
 	return true;

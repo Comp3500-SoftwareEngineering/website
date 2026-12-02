@@ -1,0 +1,76 @@
+{
+	"slots": [
+		{
+			"id": "processors",
+			"slugs": [
+				"amd-ryzen-7-7800x3d",
+				"ryzen-5-7600",
+				"core-i7-14700k",
+				"core-i5-14600k"
+			]
+		},
+		{
+			"id": "graphics",
+			"slugs": [
+				"asus-tuf-gaming-geforce-rtx-4070-super",
+				"radeon-rx-7800-xt",
+				"geforce-rtx-4060-ti",
+				"radeon-rx-7600-xt"
+			]
+		},
+		{
+			"id": "motherboards",
+			"slugs": [
+				"b650-steel-wifi",
+				"asus-tuf-gaming-b650-plus-wifi",
+				"mag-b760-tomahawk-wifi",
+				"z790-aorus-elite-ax"
+			]
+		},
+		{
+			"id": "memory",
+			"slugs": [
+				"flare-x5-32-gb",
+				"trident-z5-neo-rgb-32-gb",
+				"vengeance-rgb-32-gb",
+				"fury-beast-64-gb"
+			]
+		},
+		{
+			"id": "storage",
+			"slugs": [
+				"samsung-990-pro-2-tb",
+				"wd-black-sn850x-2-tb",
+				"crucial-t500-1-tb",
+				"kingston-kc3000-1-tb"
+			]
+		},
+		{
+			"id": "power",
+			"slugs": [
+				"rm850e",
+				"straight-power-12",
+				"mag-a750gl-pcie5",
+				"focus-gx-1000"
+			]
+		},
+		{
+			"id": "cases",
+			"slugs": [
+				"fractal-design-north-mid-tower",
+				"h6-flow",
+				"4000d-airflow",
+				"lancool-216"
+			]
+		},
+		{
+			"id": "cooling",
+			"slugs": [
+				"liquid-freezer-iii-240",
+				"thermalright-peerless-assassin-120-se",
+				"nh-d15-chromax-black",
+				"kraken-280-rgb"
+			]
+		}
+	]
+}
