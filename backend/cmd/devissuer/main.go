@@ -40,7 +40,7 @@ func run(ctx context.Context, getenv func(string) string, logger *slog.Logger, r
 		return configError{err}
 	}
 	emails := parseEmails(getenv("DEV_ALLOWED_EMAILS"))
-	issuer, err := devissuer.New(devissuer.Config{IssuerURL: getenv("DEV_ISSUER_URL"), Emails: emails, AllowedOrigins: origins})
+	issuer, err := devissuer.New(devissuer.Config{IssuerURL: getenv("DEV_ISSUER_URL"), Emails: emails, AdminEmails: parseEmails(getenv("DEV_ADMIN_EMAILS")), AllowedOrigins: origins})
 	if err != nil {
 		return configError{err}
 	}

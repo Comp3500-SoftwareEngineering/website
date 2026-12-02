@@ -5,7 +5,6 @@ export interface BuildStorage {
 	compareAndSet(expected: string | null, raw: string): Promise<boolean>;
 }
 
-/** IndexedDB owns the saved value; localStorage is only a migration source and change notification. */
 export function indexedBuildStorage(
 	legacy: () => Pick<Storage, 'getItem' | 'setItem'>,
 	factory: () => IDBFactory = () => indexedDB,
@@ -40,14 +39,14 @@ export function indexedBuildStorage(
 			tx.oncomplete = () => { db.close(); resolve(result); };
 		};
 	});
+	const mirrorBestEffort = (raw: string) => {
+		try { legacy().setItem(STORAGE_KEY, raw); } catch { return; }
+	};
 	return {
 		read: async () => (await transaction()).raw,
 		compareAndSet: async (expected, raw) => {
 			const result = await transaction({ expected, raw });
-			if (result.saved) {
-				// A failed notification must not turn a committed save into a reported failure.
-				try { legacy().setItem(STORAGE_KEY, raw); } catch { /* IndexedDB already committed. */ }
-			}
+			if (result.saved) mirrorBestEffort(raw);
 			return result.saved;
 		},
 	};

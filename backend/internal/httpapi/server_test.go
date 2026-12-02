@@ -41,7 +41,9 @@ type env struct {
 	logs  *bytes.Buffer
 }
 
-func setup(t *testing.T, st store.Store) *env {
+func setup(t *testing.T, st store.Store) *env { return setupWith(t, st, nil) }
+
+func setupWith(t *testing.T, st store.Store, customise func(*Server)) *env {
 	t.Helper()
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	b64 := base64.RawURLEncoding.EncodeToString
@@ -62,13 +64,32 @@ func setup(t *testing.T, st store.Store) *env {
 	mem, _ := st.(*store.Memory)
 	logs := &bytes.Buffer{}
 	s := &Server{Store: st, Verifier: v, Catalogue: cat, Logger: slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})), AllowedOrigins: []string{origin}}
+	if customise != nil {
+		customise(s)
+	}
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
 	return &env{t: t, srv: srv, key: key, store: mem, logs: logs}
 }
 
 func (e *env) token(sub string) string {
-	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{"iss": issuer, "aud": "authenticated", "sub": sub, "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix()})
+	return e.tokenWith(sub, "aal2", []map[string]any{{"method": "otp"}, {"method": "totp"}})
+}
+
+func (e *env) tokenWith(sub, aal string, amr []map[string]any) string {
+	return e.tokenClaims(sub, aal, amr, nil)
+}
+
+func (e *env) adminToken(sub string) string {
+	return e.tokenClaims(sub, "aal2", []map[string]any{{"method": "otp"}, {"method": "totp"}}, map[string]any{"app_metadata": map[string]any{"role": "admin"}})
+}
+
+func (e *env) tokenClaims(sub, aal string, amr []map[string]any, extra map[string]any) string {
+	claims := jwt.MapClaims{"iss": issuer, "aud": "authenticated", "sub": sub, "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix(), "aal": aal, "amr": amr}
+	for k, v := range extra {
+		claims[k] = v
+	}
+	tok := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
 	tok.Header["kid"] = "k1"
 	s, err := tok.SignedString(e.key)
 	if err != nil {
@@ -530,5 +551,46 @@ func TestStatusWriterLetsResponseControllerReachTheRealWriter(t *testing.T) {
 	rec := httptest.NewRecorder()
 	if err := http.NewResponseController(&statusWriter{ResponseWriter: rec}).Flush(); err != nil || !rec.Flushed {
 		t.Fatalf("flush must reach the underlying writer: %v flushed=%v", err, rec.Flushed)
+	}
+}
+
+func TestEmailLoginNeedsASecondFactorButGoogleDoesNot(t *testing.T) {
+	e := setup(t, store.NewMemory())
+	emailOnly := e.tokenWith("u", "aal1", []map[string]any{{"method": "otp"}})
+	google := e.tokenWith("g", "aal1", []map[string]any{{"method": "oauth"}})
+	verified := e.token("u")
+
+	for _, tt := range []struct{ method, path, body string }{
+		{"GET", "/v1/me", ""},
+		{"GET", "/v1/state", ""},
+		{"PUT", "/v1/state", goodState},
+		{"DELETE", "/v1/me", ""},
+	} {
+		hdr := map[string]string{"If-Match": `"0"`, "Content-Type": "application/json"}
+		r := e.do(tt.method, tt.path, emailOnly, tt.body, hdr)
+		if r.status != 403 || errCode(t, r) != "mfa_required" || r.header.Get("WWW-Authenticate") != "" {
+			t.Errorf("%s %s with an email login and no second factor: %+v", tt.method, tt.path, r)
+		}
+	}
+	if r := e.do("GET", "/v1/state", google, "", nil); r.status != 200 {
+		t.Errorf("a Google sign-in needs no second factor: %+v", r)
+	}
+	if r := e.do("GET", "/v1/state", verified, "", nil); r.status != 200 {
+		t.Errorf("an email login with a verified authenticator is accepted: %+v", r)
+	}
+	if r := e.put(emailOnly, `"0"`, goodState); r.status == 200 {
+		t.Fatal("a refused request must not save anything")
+	}
+	if r := e.do("GET", "/v1/state", verified, "", nil); !strings.Contains(r.body, `"state":null`) {
+		t.Fatalf("nothing was saved by the refused write: %+v", r)
+	}
+}
+
+func TestSecondFactorRefusalIsNotShownToInvalidTokens(t *testing.T) {
+	e := setup(t, store.NewMemory())
+	for name, tok := range map[string]string{"garbage": "not-a-jwt", "no token": ""} {
+		if r := e.do("GET", "/v1/state", tok, "", nil); r.status != 401 || errCode(t, r) != "unauthorized" {
+			t.Errorf("%s: %+v", name, r)
+		}
 	}
 }

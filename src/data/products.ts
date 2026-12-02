@@ -15,7 +15,6 @@ export interface Product {
 	price: string;
 	spec: string;
 	specifications: readonly [Specification, ...Specification[]];
-	/** Compatibility facts used by Custom build match. */
 	match?: ProductMatch;
 }
 
@@ -27,7 +26,6 @@ export interface ProductMatch {
 	/** Largest motherboard this case accepts, plus every smaller size. */
 	supportedFormFactors?: readonly string[];
 	m2Slots?: number;
-	/** `M.2` or `SATA`. */
 	storageInterface?: string;
 }
 

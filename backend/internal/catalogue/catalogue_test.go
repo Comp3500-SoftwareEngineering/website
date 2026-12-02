@@ -97,3 +97,15 @@ func TestEmbeddedCatalogueMatchesTheSiteSnapshot(t *testing.T) {
 		t.Fatal("backend/internal/catalogue/catalogue.json is stale against src/data/catalogue.json: run `bun run sync:catalogue` (or `bun run export:catalogue`) and commit both")
 	}
 }
+
+func TestHasProductLooksInEverySlot(t *testing.T) {
+	c, err := FromPairs([]string{"a", "b"}, []Pair{{"a", "x"}, {"b", "y"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for slug, want := range map[string]bool{"x": true, "y": true, "z": false, "": false, "a": false} {
+		if got := c.HasProduct(slug); got != want {
+			t.Errorf("HasProduct(%q) = %v, want %v", slug, got, want)
+		}
+	}
+}

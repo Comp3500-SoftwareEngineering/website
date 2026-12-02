@@ -1,5 +1,3 @@
-// Property-based UI test: Bombadil clicks, types and navigates at random and checks these after every step.
-// Run against a dev or preview server: bun run test:ui
 import { always, eventually } from '@antithesishq/bombadil';
 import { extract } from '@antithesishq/bombadil/browser';
 
@@ -10,7 +8,6 @@ const money = (text: string | null | undefined) => Number((text ?? '').replace(/
 const text = (element: Element | null) => element?.textContent?.trim() ?? '';
 const SITE = 'Comp3500-SoftwareEngineering';
 
-// One snapshot of what the user can see; every property below reads only this.
 const page = extract(({ document, window }) => {
 	const count = document.querySelector('#result-count');
 	const total = document.querySelector('#build-total');
@@ -24,7 +21,6 @@ const page = extract(({ document, window }) => {
 		title: document.title,
 		h1: h1s.map(text),
 		overflow: document.documentElement.scrollWidth > window.innerWidth,
-		// Header nav marks exactly the link for the current page.
 		navCurrent: [...document.querySelectorAll('header nav a[aria-current="page"]')].map((a) => a.getAttribute('href')),
 		catalogue: count && {
 			label: text(count),
@@ -59,10 +55,8 @@ export const categoryLabelsFitTheirTargets = always(() => !page.current.category
 
 export const oneHeadingPerPage = always(() => page.current.h1.length === 1);
 
-// Back and forward change the URL first and swap the page after it loads, so these two allow a short loading window.
 const SETTLE: [number, 'seconds'] = [3, 'seconds'];
 
-// After client-side navigation the tab title must describe the page, not the previous one.
 const titleIsCurrent = () => {
 	const { path, title, h1 } = page.current;
 	if (path === '/') return title === SITE;

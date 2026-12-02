@@ -40,15 +40,7 @@ function Wait-For([string]$Url, [string]$Label) {
 	throw "timed out waiting for $Label at $Url"
 }
 
-Write-Host '==> MongoDB'
-Invoke-Checked { docker compose up -d --build --wait mongo }
-Write-Host '==> catalogue (a collection that already has products is left alone)'
-$seed = (bun scripts/seed-products.mjs) -join "`n"
-if ($LASTEXITCODE -ne 0) { throw 'could not build the seed script' }
-Push-Location deploy
-try { $seed | docker compose exec -T mongo sh -c 'mongosh --quiet --file /dev/stdin -u "$MONGO_APP_USER" -p "$MONGO_APP_PASSWORD" --authenticationDatabase "$MONGO_DB" "$MONGO_DB"' } finally { Pop-Location }
-if ($LASTEXITCODE -ne 0) { throw 'seeding failed' }
-Write-Host '==> API and local issuer'
+Write-Host '==> MongoDB, API and local issuer (an empty database loads the example catalogue by itself)'
 Invoke-Checked { docker compose up -d --build }
 Wait-For "$Api/healthz" 'the API'
 Wait-For "$Issuer/.well-known/jwks.json" 'the local issuer'
