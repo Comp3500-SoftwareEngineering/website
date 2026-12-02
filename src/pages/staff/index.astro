@@ -1,0 +1,57 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/staff.css';
+---
+
+<BaseLayout title="Staff Portal | Comp3500-SoftwareEngineering" noindex>
+	<div class="shell staff" id="staff-demo">
+		<nav class="breadcrumbs text-sm text-muted" aria-label="Breadcrumb">
+			<ul><li><a href="/">Home</a></li><li aria-current="page">Staff Portal</li></ul>
+		</nav>
+		<div class="staff-header">
+			<div class="staff-brand">
+				<h1 class="staff-title">Staff Portal</h1>
+				<p class="staff-muted">Frontend demo. Sample data resets when you leave or reload.</p>
+			</div>
+			<button type="button" class="staff-button" id="staff-reset" hidden>Reset demo</button>
+		</div>
+		<nav class="staff-nav" aria-label="Staff navigation" hidden>
+			<a href="#overview">Overview</a>
+			<a href="#orders">Orders</a>
+			<a href="#inventory">Inventory</a>
+			<a href="#movements">Movements</a>
+		</nav>
+		<p class="staff-feedback" id="staff-announcement" role="status"></p>
+		<div id="staff-content">
+			<section class="staff-panel staff-access">
+				<h2>Staff sign-in required</h2>
+				<p>Sign in with a staff account to use the portal.</p>
+				<a class="staff-link" href="/login/">Go to sign in</a>
+			</section>
+		</div>
+		<dialog class="staff-dialog" id="staff-confirm" aria-labelledby="staff-confirm-title" aria-describedby="staff-confirm-copy">
+			<form method="dialog">
+				<h2 id="staff-confirm-title">Confirm action</h2>
+				<p id="staff-confirm-copy"></p>
+				<div class="staff-actions">
+					<button class="staff-button" value="dismiss" autofocus>Go back</button>
+					<button class="staff-button staff-primary" id="staff-confirm-submit" value="apply">Confirm</button>
+				</div>
+			</form>
+		</dialog>
+		<noscript><p>Enable JavaScript to try the Staff Portal demo.</p></noscript>
+	</div>
+</BaseLayout>
+
+<script>
+	import { navigate } from 'astro:transitions/client';
+	import { accessToken } from '../../lib/auth';
+	import { hasStaffAccess } from '../../lib/staff-access';
+	import { mountStaffPortal } from '../../lib/staff-portal';
+	document.addEventListener('astro:page-load', async () => {
+		const page = document.querySelector('#staff-demo');
+		if (!page) return;
+		const allowed = hasStaffAccess(await accessToken().catch(() => null));
+		if (allowed && page.isConnected) mountStaffPortal(navigate);
+	});
+</script>

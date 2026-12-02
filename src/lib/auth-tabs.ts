@@ -1,4 +1,5 @@
 import { methodNames, needsSecondFactor } from './mfa';
+import { tokenClaims } from './token-claims';
 
 const DEV_KEY = 'comp3500.dev-session';
 const SUPABASE_KEY = /^sb-.+-auth-token$/;
@@ -20,9 +21,8 @@ function devUser(value: string | null): string | null {
 function supabaseUser(value: string | null): string | null {
 	try {
 		const session = JSON.parse(value ?? 'null');
-		const payload = session.access_token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/');
-		const claims = JSON.parse(atob(payload));
-		return needsSecondFactor(claims.aal, methodNames(claims.amr)) ? null : session.user.id;
+		const claims = tokenClaims(session.access_token);
+		return !claims || needsSecondFactor(claims.aal, methodNames(claims.amr)) ? null : session.user.id;
 	} catch {
 		return null;
 	}
