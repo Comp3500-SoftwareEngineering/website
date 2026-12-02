@@ -1,0 +1,139 @@
+---
+---
+<dialog id="search-modal" class="search-modal" aria-label="Search components">
+  <div class="search-modal__panel">
+    <div class="search-modal__header">
+      <button type="button" class="search-modal__back" data-search-close aria-label="Close search">←</button>
+      <form action="/products/" method="get" role="search" class="search-modal__form">
+        <input
+          id="search-modal-input"
+          class="search-modal__input"
+          type="search"
+          name="q"
+          aria-label="Search components"
+          placeholder="Search components..."
+          autocomplete="off"
+        />
+      </form>
+      <button type="button" class="search-modal__clear" data-search-clear>Clear search</button>
+    </div>
+    <div class="search-modal__body">
+      <div id="search-result-summary" class="search-modal__summary" aria-live="polite"></div>
+      <div id="search-result-list" class="search-modal__list"></div>
+      <div id="search-empty" class="search-modal__empty" hidden>
+        <div class="search-empty__avatar-group"></div>
+        <h3>No components found</h3>
+        <p>Sorry, no components found.<br>Please try again or browse categories.</p>
+        <button type="button" class="search-modal__clear-btn" data-search-clear>Clear search</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<style is:global>
+.search-modal { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 64px 0 0; border: 0; background: transparent; }
+.search-modal[open] { display: flex; align-items: flex-start; justify-content: center; animation: fadeIn 0.18s ease-out; }
+.search-modal::backdrop { background: rgba(0,0,0,0.4); backdrop-filter: blur(3px); }
+.search-modal__form { flex: 1; min-width: 0; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+.search-modal__panel { width: min(660px, 92vw); background: #ffffff; border-radius: 18px; box-shadow: 0 24px 70px rgba(0,0,0,0.22); overflow: hidden; }
+.search-modal__header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #eeeeee; }
+.search-modal__back { border: none; background: transparent; font-size: 18px; cursor: pointer; padding: 6px 8px; border-radius: 8px; transition: background 0.15s ease; }
+.search-modal__back:hover { background: #f3f3f3; }
+.search-modal__input { width: 100%; min-width: 0; border: none; outline: none; font-size: 1.05rem; padding: 10px 12px; background: #f6f6f6; border-radius: 10px; transition: box-shadow 0.15s ease; }
+.search-modal__input:focus { box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
+.search-modal__clear { border: none; background: transparent; color: #666; cursor: pointer; white-space: nowrap; transition: color 0.15s ease; }
+.search-modal__clear:hover { color: #222; }
+.search-modal__summary { padding: 12px 22px; font-size: 0.92rem; color: #666666; border-bottom: 1px solid #f2f2f2; }
+.search-modal__list { max-height: 440px; overflow-y: auto; }
+.search-modal__list::-webkit-scrollbar { width: 6px; }
+.search-modal__list::-webkit-scrollbar-thumb { background: #ddd; border-radius: 99px; }
+.search-item { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 14px 22px; border-bottom: 1px solid #f4f4f4; cursor: pointer; text-decoration: none; color: inherit; transition: background 0.15s ease; }
+.search-item:last-child { border-bottom: none; }
+.search-item:hover { background-color: #f8f8f8; }
+.search-item__avatar { width: 42px; height: 42px; border-radius: 11px; background: #e9e9e9; display: grid; place-items: center; font-weight: 600; font-size: 1.05rem; color: #444; flex-shrink: 0; transition: transform 0.15s ease, background 0.15s ease; }
+.search-item:hover .search-item__avatar { transform: scale(1.05); background: #e0e0e0; }
+.search-item__info { flex: 1; min-width: 0; display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 16px; }
+.search-item__info strong { font-size: 1.02rem; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: #1a1a1a; }
+.search-item__info span { font-size: 0.875rem; color: #888; flex-shrink: 0; white-space: nowrap; }
+.search-item { animation: searchItemIn 0.22s ease both;}
+.search-item:nth-child(1) { animation-delay: 0ms; }
+.search-item:nth-child(2) { animation-delay: 25ms; }
+.search-item:nth-child(3) { animation-delay: 50ms; }
+.search-item:nth-child(4) { animation-delay: 75ms; }
+.search-item:nth-child(5) { animation-delay: 100ms; }
+.search-item:nth-child(6) { animation-delay: 125ms; }
+.search-item:nth-child(n + 7) { animation-delay: 150ms; }
+@keyframes searchItemIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); }}
+.search-modal__empty { padding: 48px 24px; text-align: center; color: #555; }
+.search-modal__empty h3 { margin: 12px 0 6px; font-weight: 600; }
+.search-modal__empty p { font-size: 0.95rem; color: #707070; line-height: 1.5; margin-bottom: 18px; }
+.search-modal__clear-btn { border: 1px solid #ddd; background: white; padding: 9px 18px; border-radius: 10px; cursor: pointer; font-size: 0.95rem; transition: background 0.15s ease; }
+.search-modal__clear-btn:hover { background: #f7f7f7; }
+</style>
+
+<script>
+import { searchProductsModal } from '../lib/catalogue';
+import { categories, products, productSlug } from '../data/products';
+import type { Product } from '../data/products';
+
+function resultLink(product: Product) {
+  const link = document.createElement('a');
+  link.className = 'search-item';
+  link.href = `/products/${productSlug(product)}/`;
+  const part = (tag: string, text: string, className = '') => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    element.className = className;
+    return element;
+  };
+  const info = part('div', '', 'search-item__info');
+  info.append(part('strong', product.name), part('span', categories.find((item) => item.id === product.category)?.name ?? ''));
+  link.append(part('div', product.name.slice(0, 1), 'search-item__avatar'), info);
+  return link;
+}
+
+function initSearchModal() {
+  const modal = document.querySelector<HTMLDialogElement>('#search-modal');
+  const trigger = document.querySelector<HTMLInputElement>('#site-search');
+  const input = document.querySelector<HTMLInputElement>('#search-modal-input');
+  const summary = document.querySelector<HTMLElement>('#search-result-summary');
+  const list = document.querySelector<HTMLElement>('#search-result-list');
+  const empty = document.querySelector<HTMLElement>('#search-empty');
+  if (!modal || !trigger || !input || !summary || !list || !empty) return;
+
+  const render = () => {
+    const query = input.value.trim();
+    const found = searchProductsModal(products, query);
+    list.replaceChildren(...found.map(resultLink));
+    summary.textContent = query ? `Search results (${found.length})` : '';
+    empty.hidden = !query || found.length > 0;
+  };
+  const close = () => modal.close();
+
+  trigger.onclick = () => {
+    if (modal.open) return;
+    input.value = trigger.value;
+    render();
+    modal.showModal();
+    input.focus();
+  };
+  input.oninput = render;
+  input.onkeydown = (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    close();
+  };
+  modal.onclick = (event) => {
+    const target = event.target as Element;
+    if (target === modal || target.closest('[data-search-close], .search-item')) close();
+    if (target.closest('[data-search-clear]')) {
+      input.value = '';
+      render();
+      input.focus();
+    }
+  };
+  input.form!.onsubmit = () => { setTimeout(close, 0); };
+}
+document.addEventListener('astro:page-load', initSearchModal);
+</script>
