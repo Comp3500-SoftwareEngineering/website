@@ -33,7 +33,7 @@ The legacy control compares against the cached value instead. It must reproduce 
 
 The browser check exercises actual IndexedDB transactions: multi-build migration, idempotency, rollback when the legacy source cannot be read, rejection of a stale session, retention of its draft, successful commit despite a failed localStorage mirror, a transaction aborted after its put request succeeds, and 100 concurrent three-writer batches with rotating submission order. Each batch must commit exactly one distinct draft.
 
-The account-sync layers (`build-server-storage.ts`, `build-synced-storage.ts`) implement the same compare-and-set contract over `PUT /v1/state` with `If-Match`. `tests/build-server-storage.test.mjs` runs them against a fake API: two clients with one version land one save, a stale tab keeps its draft, two tabs racing the first import produce one server copy, and a failed server save never touches the local mirror. Breaking them on purpose fails the checks: dropping the `If-Match` header fails 6 tests, removing the baseline guard in `compareAndSet` fails 1, and treating `412` as success fails 3.
+The account storage adapter (`build-server-storage.ts`) implements compare-and-set over `PUT /v1/state` with `If-Match`. Its tests verify conflict handling, clearing builds, refusing a different account's token and accepting token refresh for the same account. For the real-browser account-switch check, set `DEV_SECOND_EMAIL` to a distinct address on the dev issuer's allow-list when running `test:sync`.
 
 The session tests also cover failed saves and retry, unreadable storage, queued rapid edits, and refreshes that complete after a newer read or edit.
 
@@ -65,6 +65,5 @@ Sync commit: `5c2c66a`, the last commit that changed covered code (`d245e4d` cha
 - The cached-read mode is a model, not a measurement of a browser's localStorage propagation delay.
 - Browser quota exhaustion and abrupt OS/disk failure are not generated; rejected storage operations are covered with injected session failures.
 - Older application versions still use localStorage and cannot participate in the transaction protocol. Their later edits are not reimported after migration.
-- `signedInOrLocal` switches storage when the sign-in state changes. Two different people in one browser (sign out, sign in as another account) are not modelled, and a local copy can be uploaded to the second account. This is a known defect, not a passing property.
 - The Go API's own `If-Match` handling is covered by `backend/` tests, not here; `bun run test:sync` covers two real browsers against it.
 - Clipboard behavior, unload prompts and navigation during a pending save are not exhaustively verified.

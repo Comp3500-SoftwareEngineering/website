@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 const configured = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
+const syncConfigured = Boolean(import.meta.env.PUBLIC_API_URL);
 ---
 
 <BaseLayout title="Sign in | Comp3500-SoftwareEngineering">
@@ -37,6 +38,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     <div id="auth-account" hidden>
       <p class="auth-desc" id="auth-user"></p>
       <button type="button" class="btn-login" id="auth-sign-out">Sign out</button>
+      {syncConfigured && <button type="button" class="btn-google mt-3" data-clear-builds>Clear all synced builds</button>}
     </div>
     {devConfigured && (
       <div id="dev-login">
@@ -51,6 +53,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         <div id="dev-account" hidden>
           <p class="auth-desc" id="dev-user"></p>
           <button type="button" class="btn-login" id="dev-sign-out">Sign out</button>
+          {syncConfigured && <button type="button" class="btn-google mt-3" data-clear-builds>Clear all synced builds</button>}
         </div>
       </div>
     )}
@@ -178,6 +181,39 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     });
 
     render();
+  });
+</script>
+
+<script>
+  import { apiUrl } from '../lib/auth';
+  import { getSupabase } from '../lib/supabase';
+
+  document.addEventListener('astro:page-load', () => {
+    const status = document.querySelector('#auth-status');
+    if (!status || !apiUrl) return;
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-clear-builds]')) {
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          const token = button.closest('#dev-account')
+            ? (await import('../lib/dev-auth')).devSession()?.accessToken
+            : (await getSupabase().auth.getSession()).data.session?.access_token;
+          if (!token) throw new Error('Sign-in required');
+          if (!window.confirm('Clear all builds saved to this account? This cannot be undone. Copies saved in your browsers may remain.')) return;
+          status.textContent = 'Clearing synced builds…';
+          const response = await fetch(`${apiUrl}/v1/me`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (response.status !== 204) throw new Error('Clear failed');
+          status.textContent = 'All synced builds have been cleared.';
+        } catch {
+          status.textContent = 'Could not clear synced builds. Check that you are signed in and try again.';
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
   });
 </script>
 

@@ -39,8 +39,8 @@ func (m *Memory) Put(_ context.Context, userID string, expected int64, s state.S
 func (m *Memory) Delete(_ context.Context, userID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	d, ok := m.docs[userID]
-	if !ok || d.State == nil {
+	d := m.docs[userID]
+	if d.Version != NoVersion && d.State == nil {
 		return nil
 	}
 	m.docs[userID] = Doc{Version: d.Version + 1}

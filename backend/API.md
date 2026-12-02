@@ -45,7 +45,7 @@ Body: `{"state": <State>}`.
 - `422` when the state is invalid (see limits). `413` when the body is over 64 KiB. `400` for malformed JSON or unknown fields.
 
 ### `DELETE /v1/me`
-Deletes the caller's saved builds. `204`, and a second call does nothing. The user id and the version number stay behind as a tombstone: the version keeps counting up, so a tab that read an earlier version cannot overwrite data saved after the delete. A later `GET /v1/state` returns `state: null` with the next version (for a user who had saved once, `version: 2`), and the next `PUT` must send that version in `If-Match`. A user who never saved still reads `version: 0`.
+Clears the caller's synced builds and returns `204`. The account ID and version stay in MongoDB. A later `GET /v1/state` returns `state: null` with the next version, starting at `1` if the account had never saved. Repeating the delete while the state is clear keeps that version. The next explicit `PUT` must send the current version in `If-Match`. Guest builds are kept separately in the browser.
 
 ## State
 

@@ -130,8 +130,8 @@ test('reload requests are guarded while a rename is unfinished', () => {
 	const callback = source.match(/window.addEventListener\('beforeunload', \(event\) => \{([\s\S]*?)\n\t\}\);/);
 	assert.ok(callback);
 	let prevented = false;
-	new Function('session', 'document', 'event', callback[1])(
-		{ dirty: false }, { querySelector: () => ({ value: 'Unfinished' }) }, { preventDefault: () => { prevented = true; } },
+	new Function('current', 'document', 'event', callback[1])(
+		{ session: { dirty: false } }, { querySelector: () => ({ value: 'Unfinished' }) }, { preventDefault: () => { prevented = true; } },
 	);
 	assert.equal(prevented, true);
 });

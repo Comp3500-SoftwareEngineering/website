@@ -2,9 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BuildSession } from '../src/lib/build-session.ts';
 import { serverBuildStorage, UnauthorizedError } from '../src/lib/build-server-storage.ts';
-import { signedInOrLocal, syncedBuildStorage } from '../src/lib/build-synced-storage.ts';
 import { choosePart, serialize } from '../src/lib/custom-build.ts';
-import { memoryBuildStorage } from './helpers/build-storage.mjs';
 
 function fakeApi({ users = { 'token-a': 'a', 'token-b': 'b' } } = {}) {
 	const docs = new Map();
@@ -23,7 +21,13 @@ function fakeApi({ users = { 'token-a': 'a', 'token-b': 'b' } } = {}) {
 	return { fetch, docs, calls };
 }
 
-const client = (api, token = 'token-a') => serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => token, fetch: api.fetch });
+const testAccount = (token = 'token-a', id = token) => ({ id, token });
+const client = (api, token = 'token-a') => serverBuildStorage({
+	baseUrl: 'http://api.test',
+	accountId: token,
+	getAccount: async () => testAccount(token),
+	fetch: api.fetch,
+});
 const state = (name = 'Build 1') => serialize({ activeId: '1', builds: [{ id: '1', name, parts: {} }] });
 const withCpu = () => serialize(choosePart(JSON.parse(state()), 'processors', 'ryzen-5-7600'));
 
@@ -83,7 +87,7 @@ test('users never see each other\'s saved builds', async () => {
 
 test('a missing or rejected token throws UnauthorizedError instead of reporting a conflict', async () => {
 	const api = fakeApi();
-	const none = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => null, fetch: api.fetch });
+	const none = serverBuildStorage({ baseUrl: 'http://api.test', accountId: 'a', getAccount: async () => null, fetch: api.fetch });
 	await assert.rejects(() => none.read(), UnauthorizedError);
 	assert.equal(api.calls.length, 0);
 	await assert.rejects(() => client(api, 'expired').read(), UnauthorizedError);
@@ -97,7 +101,7 @@ test('server errors throw so the session keeps the draft and says it could not s
 	await storage.read();
 	const original = api.fetch;
 	api.fetch = async (url, init) => (init.method === 'PUT' ? new Response('{}', { status: 422 }) : original(url, init));
-	const flaky = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: (u, i) => api.fetch(u, i) });
+	const flaky = serverBuildStorage({ baseUrl: 'http://api.test', accountId: 'token-a', getAccount: async () => testAccount(), fetch: (u, i) => api.fetch(u, i) });
 	await flaky.read();
 	await assert.rejects(() => flaky.compareAndSet(null, state()));
 });
@@ -119,117 +123,44 @@ test('BuildSession over the server: a stale tab keeps its draft and the other ta
 	assert.equal(reader.state.builds[0].parts.memory, undefined);
 });
 
-test('first sign-in imports the saved builds from this browser once', async () => {
+test('clearing synced builds rejects stale saves and allows a new build after a fresh read', async () => {
 	const api = fakeApi();
-	const local = memoryBuildStorage();
-	local.raw = withCpu();
-	const synced = syncedBuildStorage(local, client(api));
-	assert.equal(await synced.read(), withCpu());
-	assert.deepEqual(api.docs.get('a').state, JSON.parse(withCpu()));
-	assert.equal(api.docs.get('a').version, 1);
-	assert.equal(await synced.read(), JSON.stringify(JSON.parse(withCpu())));
-	assert.equal(api.docs.get('a').version, 1);
+	api.docs.set('a', { version: 1, state: JSON.parse(withCpu()) });
+	const storage = client(api);
+	const seen = await storage.read();
+
+	api.docs.set('a', { version: 2, state: null });
+	assert.equal(await storage.compareAndSet(seen, state('Stale tab')), false);
+	const reopened = client(api);
+	assert.equal(await reopened.read(), null);
+	assert.deepEqual(api.docs.get('a'), { version: 2, state: null });
+	assert.equal(await reopened.compareAndSet(null, state('New build')), true);
+	assert.deepEqual(api.docs.get('a'), { version: 3, state: JSON.parse(state('New build')) });
 });
 
-test('two tabs racing the first import produce one server copy and both end up with it', async () => {
+test('a tab cannot read or save with a different account, even when both versions match', async () => {
 	const api = fakeApi();
-	const localA = memoryBuildStorage();
-	const localB = memoryBuildStorage();
-	localA.raw = withCpu();
-	localB.raw = withCpu();
-	const [a, b] = await Promise.all([syncedBuildStorage(localA, client(api)).read(), syncedBuildStorage(localB, client(api)).read()]);
-	assert.equal(api.docs.get('a').version, 1);
-	assert.deepEqual(JSON.parse(a), JSON.parse(b));
-});
-
-test('with nothing local and nothing on the server the first read is null and nothing is uploaded', async () => {
-	const api = fakeApi();
-	const synced = syncedBuildStorage(memoryBuildStorage(), client(api));
-	assert.equal(await synced.read(), null);
-	assert.equal(api.calls.filter((call) => call.method === 'PUT').length, 0);
-});
-
-test('an account that already has builds wins over this browser\'s older copy and is mirrored locally', async () => {
-	const api = fakeApi();
-	const owner = client(api);
-	await owner.read();
-	await owner.compareAndSet(null, state('From another device'));
-	const local = memoryBuildStorage();
-	local.raw = withCpu();
-	const synced = syncedBuildStorage(local, client(api));
-	const raw = await synced.read();
-	assert.equal(JSON.parse(raw).builds[0].name, 'From another device');
-	assert.equal(local.raw, raw);
-});
-
-test('saves go to the server, are mirrored locally, and a failing server save does not touch the mirror', async () => {
-	const api = fakeApi();
-	const local = memoryBuildStorage();
-	const synced = syncedBuildStorage(local, client(api));
-	const session = new BuildSession(synced);
-	await session.ready;
-	assert.equal(await session.save(choosePart(session.state, 'processors', 'ryzen-5-7600')), true);
-	assert.equal(JSON.parse(local.raw).builds[0].parts.processors.slug, 'ryzen-5-7600');
-	assert.equal(api.docs.get('a').state.builds[0].parts.processors.slug, 'ryzen-5-7600');
-
-	const before = local.raw;
-	api.fetch = async () => new Response('{}', { status: 500 });
-	const broken = new BuildSession(syncedBuildStorage(local, serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: (u, i) => api.fetch(u, i) })));
-	await broken.ready;
-	assert.equal(await broken.save(choosePart(broken.state, 'memory', 'flare-x5-32-gb')), false);
-	assert.equal(local.raw, before);
-	assert.equal(broken.dirty, true);
-});
-
-test('a broken local mirror never fails a save that reached the server', async () => {
-	const api = fakeApi();
-	const local = { async read() { throw new Error('IndexedDB unavailable'); }, async compareAndSet() { throw new Error('IndexedDB unavailable'); } };
-	const synced = syncedBuildStorage(local, client(api));
-	await synced.read().catch(() => {});
-	const server = client(api);
-	const direct = syncedBuildStorage(local, server);
-	await server.read();
-	assert.equal(await direct.compareAndSet(null, state('saved anyway')), true);
-	assert.equal(api.docs.get('a').state.builds[0].name, 'saved anyway');
-});
-
-test('signed-in users use the synced storage and everyone else keeps using this browser', async () => {
-	const api = fakeApi();
-	const local = memoryBuildStorage();
-	local.raw = state('Only here');
-	const synced = syncedBuildStorage(local, client(api));
-	let signedIn = false;
-	const storage = signedInOrLocal(local, synced, async () => signedIn);
-	assert.equal(await storage.read(), state('Only here'));
-	assert.equal(await storage.compareAndSet(state('Only here'), state('Edited offline')), true);
-	assert.equal(local.raw, state('Edited offline'));
-	assert.equal(api.calls.length, 0);
-	signedIn = true;
-	assert.equal(JSON.parse(await storage.read()).builds[0].name, 'Edited offline');
-	assert.equal(api.docs.get('a').version, 1);
-});
-
-test('a rejected session falls back to this browser instead of showing empty builds', async () => {
-	const api = fakeApi({ users: {} });
-	const local = memoryBuildStorage();
-	local.raw = state('Kept locally');
-	const storage = signedInOrLocal(local, syncedBuildStorage(local, client(api, 'expired')), async () => true);
-	assert.equal(await storage.read(), state('Kept locally'));
-	assert.equal(await storage.compareAndSet(state('Kept locally'), state('Still saved locally')), true);
-	assert.equal(local.raw, state('Still saved locally'));
-});
-
-test('other server failures are not hidden by the local fallback', async () => {
-	const local = memoryBuildStorage();
-	const broken = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: async () => new Response('{}', { status: 500 }) });
-	const storage = signedInOrLocal(local, syncedBuildStorage(local, broken), async () => true);
-	await assert.rejects(() => storage.read());
-});
-
-test('without an API configured the local storage is used and the sign-in check is never made', async () => {
-	const local = memoryBuildStorage();
-	let asked = false;
-	const storage = signedInOrLocal(local, undefined, async () => { asked = true; return true; });
+	let account = testAccount('token-a', 'a');
+	const storage = serverBuildStorage({
+		baseUrl: 'http://api.test', accountId: 'a', getAccount: async () => account, fetch: api.fetch,
+	});
 	assert.equal(await storage.read(), null);
-	assert.equal(asked, false);
+
+	account = testAccount('token-b', 'b');
+	await assert.rejects(() => storage.compareAndSet(null, withCpu()), UnauthorizedError);
+	await assert.rejects(() => storage.read(), UnauthorizedError);
+	assert.equal(api.calls.length, 1);
+	assert.equal(await client(api, 'token-b').read(), null);
+});
+
+test('token refresh for the same account still allows a save', async () => {
+	const api = fakeApi({ users: { 'token-a': 'a', 'token-refreshed': 'a' } });
+	let account = testAccount('token-a', 'a');
+	const storage = serverBuildStorage({
+		baseUrl: 'http://api.test', accountId: 'a', getAccount: async () => account, fetch: api.fetch,
+	});
+	await storage.read();
+	account = testAccount('token-refreshed', 'a');
+	assert.equal(await storage.compareAndSet(null, withCpu()), true);
+	assert.deepEqual(api.docs.get('a').state, JSON.parse(withCpu()));
 });

@@ -1,20 +1,22 @@
 import type { BuildStorage } from './build-storage';
+import type { BuildAccount } from './auth';
 
 export class UnauthorizedError extends Error {}
 
 interface Options {
 	baseUrl: string;
-	getToken: () => Promise<string | null>;
+	accountId: string;
+	getAccount: () => Promise<BuildAccount | null>;
 	fetch?: typeof fetch;
 }
 
-export function serverBuildStorage({ baseUrl, getToken, fetch: request = fetch }: Options): BuildStorage {
+export function serverBuildStorage({ baseUrl, accountId, getAccount, fetch: request = fetch }: Options): BuildStorage {
 	let last: { version: number; raw: string | null } | undefined;
 
 	const call = async (method: string, init: { body?: string; ifMatch?: string } = {}) => {
-		const token = await getToken();
-		if (!token) throw new UnauthorizedError('Not signed in');
-		const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+		const account = await getAccount();
+		if (account?.id !== accountId) throw new UnauthorizedError('The build account has changed');
+		const headers: Record<string, string> = { Authorization: `Bearer ${account.token}` };
 		if (init.body !== undefined) headers['Content-Type'] = 'application/json';
 		if (init.ifMatch) headers['If-Match'] = init.ifMatch;
 		const response = await request(`${baseUrl}/v1/state`, { method, headers, body: init.body });
@@ -32,7 +34,7 @@ export function serverBuildStorage({ baseUrl, getToken, fetch: request = fetch }
 			return raw;
 		},
 
-		async compareAndSet(expected, raw) {
+		async compareAndSet(expected: string | null, raw: string) {
 			if (!last || last.raw !== expected) return false;
 			const response = await call('PUT', { body: JSON.stringify({ state: JSON.parse(raw) }), ifMatch: `"${last.version}"` });
 			if (response.status === 412) {

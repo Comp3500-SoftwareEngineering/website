@@ -9,6 +9,7 @@ export interface BuildStorage {
 export function indexedBuildStorage(
 	legacy: () => Pick<Storage, 'getItem' | 'setItem'>,
 	factory: () => IDBFactory = () => indexedDB,
+	key = STORAGE_KEY,
 ): BuildStorage {
 	const transaction = (write?: { expected: string | null; raw: string }) => new Promise<{ raw: string | null; saved: boolean }>((resolve, reject) => {
 		const open = factory().open(STORAGE_KEY, 1);
@@ -18,17 +19,17 @@ export function indexedBuildStorage(
 			const db = open.result;
 			const tx = db.transaction('builds', 'readwrite');
 			const store = tx.objectStore('builds');
-			const request = store.get(STORAGE_KEY);
+			const request = store.get(key);
 			let result = { raw: null as string | null, saved: false };
 			let failure: unknown;
 			request.onsuccess = () => {
 				try {
-					const current: unknown = request.result === undefined ? legacy().getItem(STORAGE_KEY) : request.result;
+					const current: unknown = request.result === undefined ? legacy().getItem(key) : request.result;
 					if (current !== null && typeof current !== 'string') throw new Error('Invalid saved build data');
 					result.raw = current;
-					if (request.result === undefined) store.put(current, STORAGE_KEY);
+					if (request.result === undefined) store.put(current, key);
 					if (write && current === write.expected) {
-						store.put(write.raw, STORAGE_KEY);
+						store.put(write.raw, key);
 						result = { raw: write.raw, saved: true };
 					}
 				} catch (error) {
@@ -46,7 +47,7 @@ export function indexedBuildStorage(
 			const result = await transaction({ expected, raw });
 			if (result.saved) {
 				// A failed notification must not turn a committed save into a reported failure.
-				try { legacy().setItem(STORAGE_KEY, raw); } catch { /* IndexedDB already committed. */ }
+				try { legacy().setItem(key, raw); } catch { /* IndexedDB already committed. */ }
 			}
 			return result.saved;
 		},

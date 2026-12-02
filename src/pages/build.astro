@@ -30,6 +30,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		</div>
 		<p id="build-status" class="mb-0 mt-3 min-h-5 text-sm text-muted" aria-live="polite"></p>
 		<p id="build-save-status" class="mt-2 text-sm" role="status"></p>
+		<button type="button" id="build-restore-local" class="btn-ghost build-text-button" hidden>Restore earlier browser builds</button>
 		<div id="build-match" class="mt-3" aria-live="polite">
 			<p id="build-match-status" class="m-0 min-h-5 text-sm font-600"></p>
 			<ul id="build-match-notes" class="m-0 mt-2 list-none p-0 text-sm"></ul>
@@ -181,6 +182,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		choosePart,
 		decodeShare,
 		deleteBuild,
+		deserialize,
 		encodeShare,
 		findPart,
 		formatHkd,
@@ -199,22 +201,30 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 	import type { BuildState, SlotId } from '../lib/custom-build';
 	import { BuildSession } from '../lib/build-session';
 	import { indexedBuildStorage } from '../lib/build-storage';
-	import { accessToken, apiUrl } from '../lib/auth';
+	import { buildAccount, apiUrl } from '../lib/auth';
 	import { serverBuildStorage } from '../lib/build-server-storage';
-	import { signedInOrLocal, syncedBuildStorage } from '../lib/build-synced-storage';
 
-	const local = indexedBuildStorage(() => window.localStorage);
-	const synced = apiUrl ? syncedBuildStorage(local, serverBuildStorage({ baseUrl: apiUrl, getToken: accessToken })) : undefined;
-	const session = new BuildSession(signedInOrLocal(local, synced, async () => (await accessToken()) !== null));
+	const localKey = apiUrl ? `${STORAGE_KEY}.guest` : STORAGE_KEY;
+	const local = indexedBuildStorage(() => localStorage, undefined, localKey);
+	let current: { accountId: string | null; session: BuildSession } | undefined;
 	let changes: BroadcastChannel | undefined;
-	try { changes = new BroadcastChannel(STORAGE_KEY); } catch { /* Storage events still notify other tabs. */ }
+	try { changes = new BroadcastChannel(localKey); } catch { /* Storage events still notify other tabs. */ }
 	window.addEventListener('beforeunload', (event) => {
-		if (session.dirty || document.querySelector('#build-tabs input')) event.preventDefault();
+		if (current?.session.dirty || document.querySelector('#build-tabs input')) event.preventDefault();
 	});
 
 	const init = async () => {
 		const root = document.querySelector<HTMLElement>('#custom-build');
 		if (!root) return;
+		const account = apiUrl ? await buildAccount() : null;
+		if (!root.isConnected) return;
+		const accountId = account?.id ?? null;
+		const sameAccount = current?.accountId === accountId;
+		if (!current || !sameAccount) {
+			const storage = apiUrl && account ? serverBuildStorage({ baseUrl: apiUrl, accountId: account.id, getAccount: buildAccount }) : local;
+			current = { accountId, session: new BuildSession(storage) };
+		}
+		const { session } = current;
 		const field = <ElementType extends Element>(selector: string) => root.querySelector<ElementType>(selector);
 		let refreshPending = false;
 
@@ -232,7 +242,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			return saved;
 		};
 
-		await session.refresh();
+		await (sameAccount ? session.refresh() : session.ready);
 		if (!root.isConnected) return;
 		let state = session.state;
 		const shared = decodeShare(location.search);
@@ -619,7 +629,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			render();
 		};
 		const onStorage = (event: StorageEvent) => {
-			if (event.key === STORAGE_KEY || event.key === null) void refresh();
+			if (event.key === localKey || event.key === null) void refresh();
 		};
 		window.addEventListener('storage', onStorage);
 		changes?.addEventListener('message', refresh);
@@ -635,6 +645,23 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			window.clearTimeout(statusTimer);
 		}, { once: true });
 
+		const restore = field<HTMLButtonElement>('#build-restore-local')!;
+		if (apiUrl && accountId === null && await local.read().catch(() => undefined) === null) {
+			const earlier = await indexedBuildStorage(() => localStorage).read().catch(() => null);
+			if (!root.isConnected) return;
+			if (earlier !== null) {
+				restore.hidden = false;
+				restore.addEventListener('click', async () => {
+					if (!window.confirm('Restore the earlier builds to this browser as a guest?')) return;
+					restore.hidden = true;
+					const saved = await local.read().catch(() => undefined);
+					if (!root.isConnected || saved !== null || session.dirty) return;
+					state = deserialize(earlier);
+					render();
+					await write(state);
+				});
+			}
+		}
 		render();
 		measureBar();
 	};

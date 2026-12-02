@@ -97,8 +97,11 @@ func contractDeleteKeepsTheVersionCounting(t *testing.T, newStore func(*testing.
 	if err := m.Delete(ctx, "never-existed"); err != nil {
 		t.Fatalf("deleting nothing is not an error: %v", err)
 	}
-	if d := mustGet(t, m, "never-existed"); d.Version != 0 || d.State != nil {
-		t.Fatalf("a user who never saved still starts at version 0: %+v", d)
+	if d := mustGet(t, m, "never-existed"); d.Version != 1 || d.State != nil {
+		t.Fatalf("clearing before the first save must record version 1: %+v", d)
+	}
+	if _, err := m.Put(ctx, "never-existed", 0, doc("late first import")); !errors.Is(err, ErrConflict) {
+		t.Fatalf("a first import that read before the clear must be refused: %v", err)
 	}
 	d := mustGet(t, m, "u")
 	if d.State != nil || d.Version != 2 {
