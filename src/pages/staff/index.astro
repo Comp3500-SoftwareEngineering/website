@@ -1,0 +1,42 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/staff.css';
+---
+
+<BaseLayout title="Staff Portal | Comp3500-SoftwareEngineering" noindex>
+	<div class="shell staff" id="staff-demo">
+		<nav class="breadcrumbs text-sm text-muted" aria-label="Breadcrumb">
+			<ul><li><a href="/">Home</a></li><li aria-current="page">Staff Portal</li></ul>
+		</nav>
+		<div class="staff-header">
+			<div>
+				<h1 class="staff-title">Staff Portal</h1>
+				<p class="staff-muted">Frontend demo. Sample data resets when you leave or reload.</p>
+			</div>
+			<button type="button" class="staff-button" data-role="guest" id="staff-sign-out" hidden>Exit demo</button>
+		</div>
+		<nav class="staff-nav" aria-label="Staff navigation" hidden>
+			<a href="#overview">Overview</a>
+			<a href="#orders">Orders</a>
+			<a href="#inventory">Inventory</a>
+		</nav>
+		<div id="staff-content">
+			<section class="staff-panel staff-access">
+				<h2>Staff sign-in</h2>
+				<p>Choose a demo role to try the portal or preview the access restriction.</p>
+				<div class="staff-actions">
+					<button type="button" class="staff-button staff-primary" data-role="staff">Enter as staff</button>
+					<button type="button" class="staff-button" data-role="customer">Enter as customer</button>
+				</div>
+				<a class="staff-link" href="/login/">Store account sign-in</a>
+			</section>
+		</div>
+		<p class="sr-only" id="staff-announcement" role="status"></p>
+		<noscript><p>Enable JavaScript to try the Staff Portal demo.</p></noscript>
+	</div>
+</BaseLayout>
+
+<script>
+	import { mountStaffPortal } from '../../lib/staff-portal';
+	document.addEventListener('astro:page-load', mountStaffPortal);
+</script>
