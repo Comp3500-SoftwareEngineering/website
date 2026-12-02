@@ -76,6 +76,14 @@ header nav a[aria-current] { color: var(--color-ink); text-decoration: underline
 .category-link:active, header nav a:active { background: var(--color-pressed); color: var(--color-ink); transition-duration: var(--duration-press); }
 .skip-link { position: absolute; inset: -100px auto auto 16px; padding: 12px 16px; background: var(--color-ink); color: var(--color-paper); z-index: 1; }
 .skip-link:focus { top: 8px; }
+.page-progress { position: fixed; top: 0; left: 0; z-index: 100; width: 100%; height: 7px; background: var(--gradient-progress); mask-image: linear-gradient(to bottom, #000 25%, transparent), linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-composite: intersect; transform: translateX(-100%); pointer-events: none; visibility: hidden; }
+.page-progress::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 40%, rgb(255 255 255 / 0.35) 50%, transparent 60%) 0 0 / 200% 100%; }
+.page-progress.is-active { visibility: visible; transition: transform var(--duration-release) var(--ease-release); }
+.page-progress.is-done { opacity: 0; transition: transform var(--duration-state) ease, opacity var(--duration-state) ease var(--duration-state); }
+@media (prefers-reduced-motion: no-preference) {
+	.page-progress::before { animation: page-progress-sheen 1.4s linear infinite; }
+}
+@keyframes page-progress-sheen { to { background-position: -200% 0; } }
 @media (min-width: 1024px) {
 	.category-nav:not(.category-horizontal) { overflow: visible; }
 	.category-nav:not(.category-horizontal) ul { width: auto; flex-direction: column; gap: 6px; }
@@ -104,11 +112,15 @@ header nav a[aria-current] { color: var(--color-ink); text-decoration: underline
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
 
 .build-tabs { display: flex; min-width: 0; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
-.build-tab, .build-text-button, .build-step, .build-chip, .build-match button { border: 0; }
+.build-tab, .build-text-button, .build-step, .build-chip, .build-match button { border: 1px solid var(--color-muted); }
 .build-tab { min-height: 44px; flex: 0 0 auto; border-radius: 6px; padding: 0 12px; background: transparent; color: var(--color-muted); }
 .build-tab[aria-pressed='true'] { background: var(--color-surface-raised); color: var(--color-ink); font-weight: 600; }
 .build-text-button { min-height: 44px; border-radius: 6px; padding: 0 12px; }
 .build-step { min-width: 44px; min-height: 44px; border-radius: 6px; padding: 0; }
+.build-tab:hover, .build-text-button:hover, .build-step:hover { border-color: var(--color-ink);}
+.build-tab[aria-pressed='true'], .build-chip[aria-pressed='true'], .build-match button[aria-pressed='true'] { border-color: var(--color-ink);}
+.build-text-button.btn-danger { border-color: #e11d48; color: #e11d48;}
+.build-text-button.btn-danger:hover { border-color: #be123c; background: #fff1f2;}
 .build-field { height: 48px; border: 0; border-radius: 8px; background: var(--color-surface-raised); padding: 0 12px; color: var(--color-ink); }
 .build-rename { min-width: 9rem; }
 .build-filters summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; list-style: none; font-weight: 600; }
@@ -139,7 +151,6 @@ header nav a[aria-current] { color: var(--color-ink); text-decoration: underline
 .build-summary-total { font-weight: 650; }
 #build-summary-total { grid-column: -2; }
 .build-bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; background: var(--color-surface); padding: 12px 0; }
-/* Short windows scroll the page so filters cannot consume the entire result scrollport. */
 @media (min-width: 1024px) and (min-height: 768px) {
 	.build-picker { position: sticky; top: 24px; max-height: calc(100dvh - var(--build-bar-height, 80px) - 48px); overflow: auto; }
 }

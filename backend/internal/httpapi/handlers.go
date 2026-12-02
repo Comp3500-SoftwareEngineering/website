@@ -24,7 +24,7 @@ type stateResponse struct {
 func (s *Server) getState(w http.ResponseWriter, r *http.Request, user string) {
 	doc, err := s.Store.Get(r.Context(), user)
 	if err != nil {
-		s.internal(w, "get state", err)
+		s.internal(w, r, "get state", err)
 		return
 	}
 	setETag(w, doc.Version)
@@ -63,13 +63,13 @@ func (s *Server) putState(w http.ResponseWriter, r *http.Request, user string) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "state is required")
 		return
 	}
-	if err := state.Validate(*body.State, s.Catalogue); err != nil {
+	if err := state.Validate(*body.State, s.snapshot().catalogue); err != nil {
 		var ve *state.ValidationError
 		if errors.As(err, &ve) {
 			writeError(w, http.StatusUnprocessableEntity, "invalid_request", ve.Error())
 			return
 		}
-		s.internal(w, "validate", err)
+		s.internal(w, r, "validate", err)
 		return
 	}
 	version, err := s.Store.Put(r.Context(), user, expected, *body.State)
@@ -77,7 +77,7 @@ func (s *Server) putState(w http.ResponseWriter, r *http.Request, user string) {
 	case errors.Is(err, store.ErrConflict):
 		s.conflict(w, r, user)
 	case err != nil:
-		s.internal(w, "put state", err)
+		s.internal(w, r, "put state", err)
 	default:
 		setETag(w, version)
 		writeJSON(w, http.StatusOK, map[string]int64{"version": version})
@@ -87,7 +87,7 @@ func (s *Server) putState(w http.ResponseWriter, r *http.Request, user string) {
 func (s *Server) conflict(w http.ResponseWriter, r *http.Request, user string) {
 	doc, err := s.Store.Get(r.Context(), user)
 	if err != nil {
-		s.internal(w, "read current version", err)
+		s.internal(w, r, "read current version", err)
 		return
 	}
 	setETag(w, doc.Version)
@@ -96,14 +96,14 @@ func (s *Server) conflict(w http.ResponseWriter, r *http.Request, user string) {
 
 func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request, user string) {
 	if err := s.Store.Delete(r.Context(), user); err != nil {
-		s.internal(w, "delete", err)
+		s.internal(w, r, "delete", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) internal(w http.ResponseWriter, what string, err error) {
-	s.Logger.Error("request failed", "op", what, "error", err.Error())
+func (s *Server) internal(w http.ResponseWriter, r *http.Request, what string, err error) {
+	s.log(r).Error("request failed", "op", what, "user", userFrom(r.Context()), "error", err.Error())
 	writeError(w, http.StatusInternalServerError, "internal", "Internal error")
 }
 
@@ -115,17 +115,8 @@ func parseStrongETagVersion(h string) (int64, bool) {
 	if len(h) < 3 || h[0] != '"' || h[len(h)-1] != '"' {
 		return 0, false
 	}
-	digits := h[1 : len(h)-1]
-	for _, c := range digits {
-		if c < '0' || c > '9' {
-			return 0, false
-		}
-	}
-	v, err := strconv.ParseInt(digits, 10, 64)
-	if err != nil || v < 0 {
-		return 0, false
-	}
-	return v, true
+	v, err := strconv.ParseUint(h[1:len(h)-1], 10, 63)
+	return int64(v), err == nil
 }
 
 func hasTrailingData(dec *json.Decoder) bool {

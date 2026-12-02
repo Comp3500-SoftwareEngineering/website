@@ -16,6 +16,14 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/api", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    pids_limit: 200
+    mem_limit: 256m
     read_only: true
     cap_drop: [ALL]
     security_opt:
@@ -23,7 +31,7 @@ services:
     restart: unless-stopped
 
   mongo:
-    image: mongo:8
+    image: mongo:8@sha256:747773029b84309981a3624a1af64ffc8c4d792283cc0834f26fe01fc6d28b34
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set it in deploy/.env}
@@ -33,6 +41,8 @@ services:
     volumes:
       - mongo-data:/data/db
       - ./mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+      - ./mongo/seed-catalogue.js:/docker-entrypoint-initdb.d/seed-catalogue.js:ro
+      - ../src/data/catalogue.json:/seed/catalogue.json:ro
     networks: [data]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]

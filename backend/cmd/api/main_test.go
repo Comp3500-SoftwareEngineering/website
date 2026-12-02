@@ -46,7 +46,7 @@ func TestRunEndToEnd(t *testing.T) {
 	}()
 	base := "http://" + <-addr
 
-	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{"iss": issuerSrv.URL, "aud": "authenticated", "sub": "u1", "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix()})
+	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{"iss": issuerSrv.URL, "aud": "authenticated", "sub": "u1", "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix(), "aal": "aal2", "amr": []map[string]string{{"method": "totp"}}})
 	tok.Header["kid"] = "k1"
 	signed, _ := tok.SignedString(key)
 
@@ -86,5 +86,55 @@ func TestRunEndToEnd(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("server did not stop")
+	}
+}
+
+func TestHealthcheck(t *testing.T) {
+	status := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/readyz" {
+			t.Errorf("the container check asks /readyz, got %s", r.URL.Path)
+		}
+		w.WriteHeader(status)
+	}))
+	defer srv.Close()
+	port := srv.URL[strings.LastIndex(srv.URL, ":")+1:]
+	client := &http.Client{Timeout: time.Second}
+	getenv := func(addr string) func(string) string {
+		return func(k string) string {
+			if k == "API_ADDR" {
+				return addr
+			}
+			return ""
+		}
+	}
+
+	tests := []struct {
+		name    string
+		addr    string
+		status  int
+		wantErr string
+	}{
+		{"ready, bound to every interface", "0.0.0.0:" + port, 200, ""},
+		{"ready, bound to loopback", "127.0.0.1:" + port, 200, ""},
+		{"storage down", "0.0.0.0:" + port, 503, "answered 503"},
+		{"nothing listening", "0.0.0.0:1", 200, "healthcheck:"},
+		{"malformed address", "not-an-address", 200, "API_ADDR"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status = tt.status
+			err := healthcheck(getenv(tt.addr), client)
+			switch {
+			case tt.wantErr == "" && err != nil:
+				t.Fatalf("want healthy, got %v", err)
+			case tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)):
+				t.Fatalf("want an error mentioning %q, got %v", tt.wantErr, err)
+			}
+		})
+	}
+	status = 200
+	if err := healthcheck(func(string) string { return "" }, &http.Client{Timeout: 200 * time.Millisecond}); err == nil {
+		t.Log("the default address 127.0.0.1:8080 answered, which is fine on a machine that runs the API")
 	}
 }

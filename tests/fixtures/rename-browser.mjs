@@ -8,7 +8,6 @@ async function save(name, adapter) {
 	if (!await adapter.compareAndSet(raw, serialize(renameBuild(deserialize(raw), name)))) throw new Error('Test writer was stale');
 }
 
-// Controlled notification delivery keeps the editor focused.
 export async function publish(name) {
 	await save(name, storage);
 	const observer = new BroadcastChannel(STORAGE_KEY);

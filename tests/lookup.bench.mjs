@@ -1,4 +1,3 @@
-// Run with bun tests/lookup.bench.mjs. Timing is diagnostic, never a flaky CI assertion.
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { products, productSlug } from '../src/data/products.ts';

@@ -8,11 +8,13 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -39,7 +41,9 @@ type env struct {
 	logs  *bytes.Buffer
 }
 
-func setup(t *testing.T, st store.Store) *env {
+func setup(t *testing.T, st store.Store) *env { return setupWith(t, st, nil) }
+
+func setupWith(t *testing.T, st store.Store, customise func(*Server)) *env {
 	t.Helper()
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	b64 := base64.RawURLEncoding.EncodeToString
@@ -60,13 +64,32 @@ func setup(t *testing.T, st store.Store) *env {
 	mem, _ := st.(*store.Memory)
 	logs := &bytes.Buffer{}
 	s := &Server{Store: st, Verifier: v, Catalogue: cat, Logger: slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})), AllowedOrigins: []string{origin}}
+	if customise != nil {
+		customise(s)
+	}
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
 	return &env{t: t, srv: srv, key: key, store: mem, logs: logs}
 }
 
 func (e *env) token(sub string) string {
-	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{"iss": issuer, "aud": "authenticated", "sub": sub, "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix()})
+	return e.tokenWith(sub, "aal2", []map[string]any{{"method": "otp"}, {"method": "totp"}})
+}
+
+func (e *env) tokenWith(sub, aal string, amr []map[string]any) string {
+	return e.tokenClaims(sub, aal, amr, nil)
+}
+
+func (e *env) adminToken(sub string) string {
+	return e.tokenClaims(sub, "aal2", []map[string]any{{"method": "otp"}, {"method": "totp"}}, map[string]any{"app_metadata": map[string]any{"role": "admin"}})
+}
+
+func (e *env) tokenClaims(sub, aal string, amr []map[string]any, extra map[string]any) string {
+	claims := jwt.MapClaims{"iss": issuer, "aud": "authenticated", "sub": sub, "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix(), "aal": aal, "amr": amr}
+	for k, v := range extra {
+		claims[k] = v
+	}
+	tok := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
 	tok.Header["kid"] = "k1"
 	s, err := tok.SignedString(e.key)
 	if err != nil {
@@ -249,6 +272,8 @@ func TestBodyValidation(t *testing.T) {
 		"quantity out of range":   {part(`{"slug":"ryzen-5-7600","quantity":10}`), 422, "invalid_request"},
 		"unknown slot":            {`{"state":{"activeId":"1","builds":[{"id":"1","name":"B","parts":{"$where":{"slug":"x","quantity":1}}}]}}`, 422, "invalid_request"},
 		"no builds":               {`{"state":{"activeId":"1","builds":[]}}`, 422, "invalid_request"},
+		"parts missing":           {`{"state":{"activeId":"1","builds":[{"id":"1","name":"B"}]}}`, 422, "invalid_request"},
+		"parts null":              {`{"state":{"activeId":"1","builds":[{"id":"1","name":"B","parts":null}]}}`, 422, "invalid_request"},
 	}
 	for name, c := range cases {
 		r := e.put(tok, `"0"`, c.body)
@@ -291,8 +316,30 @@ func TestDelete(t *testing.T) {
 			t.Fatalf("delete #%d: %d", i, r.status)
 		}
 	}
-	if r := e.do("GET", "/v1/state", tok, "", nil); !strings.Contains(r.body, `"version":0`) {
-		t.Fatalf("after delete: %+v", r)
+	r := e.do("GET", "/v1/state", tok, "", nil)
+	if !strings.Contains(r.body, `"state":null`) || !strings.Contains(r.body, `"version":2`) || r.header.Get("ETag") != `"2"` {
+		t.Fatalf("after delete the state is gone and the version keeps counting: %+v", r)
+	}
+}
+
+func TestADeleteCannotLetAStaleTabOverwriteLaterData(t *testing.T) {
+	e := setup(t, store.NewMemory())
+	tok := e.token("u")
+	if r := e.put(tok, `"0"`, goodState); r.status != 200 {
+		t.Fatalf("first save: %+v", r)
+	}
+	e.do("DELETE", "/v1/me", tok, "", nil)
+	if r := e.put(tok, `"2"`, strings.ReplaceAll(goodState, "Build 1", "Saved after the delete")); r.status != 200 {
+		t.Fatalf("recreate from the version a fresh read shows: %+v", r)
+	}
+	for _, stale := range []string{`"0"`, `"1"`} {
+		r := e.put(tok, stale, strings.ReplaceAll(goodState, "Build 1", "Stale tab"))
+		if r.status != 412 || errCode(t, r) != "version_conflict" {
+			t.Fatalf("a tab that read version %s must be refused: %+v", stale, r)
+		}
+	}
+	if r := e.do("GET", "/v1/state", tok, "", nil); !strings.Contains(r.body, "Saved after the delete") {
+		t.Fatalf("the later save must survive: %+v", r)
 	}
 }
 
@@ -314,7 +361,7 @@ func TestCORS(t *testing.T) {
 		}
 	}
 	r = e.do("GET", "/v1/state", e.token("u"), "", map[string]string{"Origin": origin})
-	if r.header.Get("Access-Control-Allow-Origin") != origin || r.header.Get("Access-Control-Expose-Headers") != "ETag" || !strings.Contains(r.header.Get("Vary"), "Origin") {
+	if r.header.Get("Access-Control-Allow-Origin") != origin || r.header.Get("Access-Control-Expose-Headers") != "ETag, X-Request-Id" || !strings.Contains(r.header.Get("Vary"), "Origin") {
 		t.Fatalf("simple response: %+v", r.header)
 	}
 	if r := e.do("GET", "/v1/state", e.token("u"), "", map[string]string{"Origin": "https://evil.example"}); r.header.Get("Access-Control-Allow-Origin") != "" {
@@ -360,6 +407,189 @@ func TestPanicsAndStoreErrorsAreGeneric(t *testing.T) {
 		e := setup(t, st)
 		r := e.do("GET", "/v1/state", e.token("u"), "", nil)
 		if r.status != 500 || errCode(t, r) != "internal" || strings.Contains(r.body, "secret internals") || strings.Contains(r.body, "unexpected EOF") {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+}
+
+func TestProductsArePublicAndOptional(t *testing.T) {
+	cat, _ := catalogue.Load()
+	serve := func(body []byte) *httptest.ResponseRecorder {
+		s := &Server{Store: store.NewMemory(), Catalogue: cat, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), ProductsJSON: body}
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/products", nil))
+		return rec
+	}
+	rec := serve([]byte(`{"products":[]}`))
+	if rec.Code != 200 || rec.Body.String() != `{"products":[]}` || rec.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("%d %q", rec.Code, rec.Body.String())
+	}
+	if rec := serve(nil); rec.Code != 404 {
+		t.Fatalf("with no catalogue loaded the route must not exist, got %d", rec.Code)
+	}
+}
+
+func TestRequestIDIsGeneratedEchoedAndSanitised(t *testing.T) {
+	e := setup(t, store.NewMemory())
+	generated := e.do("GET", "/healthz", "", "", nil).header.Get("X-Request-Id")
+	if !regexp.MustCompile(`^[0-9a-f]{16}$`).MatchString(generated) {
+		t.Fatalf("a request without an id gets a generated one, got %q", generated)
+	}
+	if again := e.do("GET", "/healthz", "", "", nil).header.Get("X-Request-Id"); again == generated {
+		t.Fatal("generated ids must differ between requests")
+	}
+	if r := e.do("GET", "/healthz", "", "", map[string]string{"X-Request-Id": "trace-42.a_b"}); r.header.Get("X-Request-Id") != "trace-42.a_b" {
+		t.Fatalf("a well-formed id is kept: %v", r.header)
+	}
+	for name, hostile := range map[string]string{"space": "a b", "quote": `a"b`, "too long": strings.Repeat("a", 65), "equals": "a=b level=ERROR"} {
+		got := e.do("GET", "/healthz", "", "", map[string]string{"X-Request-Id": hostile}).header.Get("X-Request-Id")
+		if got == hostile || !regexp.MustCompile(`^[0-9a-f]{16}$`).MatchString(got) {
+			t.Errorf("%s: a client-chosen id that could forge log fields must be replaced, got %q", name, got)
+		}
+	}
+	if r := e.do("OPTIONS", "/v1/state", "", "", map[string]string{"Origin": origin, "Access-Control-Request-Method": "GET"}); r.header.Get("X-Request-Id") == "" {
+		t.Error("preflight answers carry an id too")
+	}
+}
+
+func TestEveryLogLineOfARequestCarriesItsID(t *testing.T) {
+	e := setup(t, failingStore{store.NewMemory()})
+	r := e.do("GET", "/v1/state", e.token("user-x"), "", map[string]string{"X-Request-Id": "req-abc"})
+	if r.status != 500 {
+		t.Fatalf("%+v", r)
+	}
+	lines := strings.Split(strings.TrimSpace(e.logs.String()), "\n")
+	var failed, request string
+	for _, line := range lines {
+		if strings.Contains(line, `msg="request failed"`) {
+			failed = line
+		}
+		if strings.Contains(line, "msg=request ") {
+			request = line
+		}
+	}
+	for name, line := range map[string]string{"error line": failed, "request line": request} {
+		if !strings.Contains(line, "request_id=req-abc") {
+			t.Errorf("%s must carry the request id: %q", name, line)
+		}
+	}
+	if !strings.Contains(failed, "user=user-x") || !strings.Contains(failed, "level=ERROR") {
+		t.Errorf("the failure line names the user and logs at error level: %q", failed)
+	}
+	if strings.Contains(request, "user-x") || !strings.Contains(request, "level=WARN") || !strings.Contains(request, "status=500") {
+		t.Errorf("the request line has no user id and logs a 500 at warn level: %q", request)
+	}
+}
+
+func TestReadyzReportsTheStore(t *testing.T) {
+	e := setup(t, store.NewMemory())
+	if r := e.do("GET", "/readyz", "", "", nil); r.status != 200 || !strings.Contains(r.body, "ready") {
+		t.Fatalf("a reachable store is ready: %+v", r)
+	}
+	if r := e.do("POST", "/readyz", "", "", nil); r.status != 405 {
+		t.Fatalf("readyz is GET only: %+v", r)
+	}
+	down := setup(t, unreachableStore{store.NewMemory()})
+	r := down.do("GET", "/readyz", "", "", nil)
+	if r.status != 503 || errCode(t, r) != "not_ready" || strings.Contains(r.body, "connection refused") {
+		t.Fatalf("an unreachable store is not ready and the cause stays in the log: %+v", r)
+	}
+	if !strings.Contains(down.logs.String(), "connection refused") {
+		t.Fatalf("the cause is logged: %s", down.logs.String())
+	}
+	if r := down.do("GET", "/healthz", "", "", nil); r.status != 200 {
+		t.Fatalf("liveness does not depend on the store: %+v", r)
+	}
+}
+
+type unreachableStore struct{ store.Store }
+
+func (unreachableStore) Ping(context.Context) error { return errors.New("connection refused") }
+
+func TestPanicHandlingKeepsTheDiagnosticsAndTheResponse(t *testing.T) {
+	logs := &bytes.Buffer{}
+	s := &Server{Logger: slog.New(slog.NewTextHandler(logs, nil))}
+	run := func(h http.HandlerFunc) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		s.requestID(s.logRequests(s.recoverer(h))).ServeHTTP(rec, httptest.NewRequest("GET", "/x", nil))
+		return rec
+	}
+
+	rec := run(func(http.ResponseWriter, *http.Request) { panic("kaboom 42") })
+	if rec.Code != 500 || !strings.Contains(rec.Body.String(), `"internal"`) || strings.Contains(rec.Body.String(), "kaboom") {
+		t.Fatalf("the client gets a generic 500: %d %s", rec.Code, rec.Body)
+	}
+	for _, want := range []string{"kaboom 42", "stack=", "goroutine ", "TestPanicHandlingKeepsTheDiagnosticsAndTheResponse", "status=500", "request_id="} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("the log must contain %q: %s", want, logs)
+		}
+	}
+
+	logs.Reset()
+	rec = run(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+		panic("late")
+	})
+	if rec.Code != http.StatusAccepted || rec.Body.String() != `{"ok":true}` {
+		t.Fatalf("a panic after the response started must not append an error body or change the status: %d %q", rec.Code, rec.Body)
+	}
+	if !strings.Contains(logs.String(), "late") {
+		t.Errorf("the late panic is still logged: %s", logs)
+	}
+
+	defer func() {
+		if rec := recover(); rec != http.ErrAbortHandler {
+			t.Fatalf("http.ErrAbortHandler must reach net/http, got %v", rec)
+		}
+	}()
+	run(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
+	t.Fatal("ErrAbortHandler was swallowed")
+}
+
+func TestStatusWriterLetsResponseControllerReachTheRealWriter(t *testing.T) {
+	rec := httptest.NewRecorder()
+	if err := http.NewResponseController(&statusWriter{ResponseWriter: rec}).Flush(); err != nil || !rec.Flushed {
+		t.Fatalf("flush must reach the underlying writer: %v flushed=%v", err, rec.Flushed)
+	}
+}
+
+func TestEmailLoginNeedsASecondFactorButGoogleDoesNot(t *testing.T) {
+	e := setup(t, store.NewMemory())
+	emailOnly := e.tokenWith("u", "aal1", []map[string]any{{"method": "otp"}})
+	google := e.tokenWith("g", "aal1", []map[string]any{{"method": "oauth"}})
+	verified := e.token("u")
+
+	for _, tt := range []struct{ method, path, body string }{
+		{"GET", "/v1/me", ""},
+		{"GET", "/v1/state", ""},
+		{"PUT", "/v1/state", goodState},
+		{"DELETE", "/v1/me", ""},
+	} {
+		hdr := map[string]string{"If-Match": `"0"`, "Content-Type": "application/json"}
+		r := e.do(tt.method, tt.path, emailOnly, tt.body, hdr)
+		if r.status != 403 || errCode(t, r) != "mfa_required" || r.header.Get("WWW-Authenticate") != "" {
+			t.Errorf("%s %s with an email login and no second factor: %+v", tt.method, tt.path, r)
+		}
+	}
+	if r := e.do("GET", "/v1/state", google, "", nil); r.status != 200 {
+		t.Errorf("a Google sign-in needs no second factor: %+v", r)
+	}
+	if r := e.do("GET", "/v1/state", verified, "", nil); r.status != 200 {
+		t.Errorf("an email login with a verified authenticator is accepted: %+v", r)
+	}
+	if r := e.put(emailOnly, `"0"`, goodState); r.status == 200 {
+		t.Fatal("a refused request must not save anything")
+	}
+	if r := e.do("GET", "/v1/state", verified, "", nil); !strings.Contains(r.body, `"state":null`) {
+		t.Fatalf("nothing was saved by the refused write: %+v", r)
+	}
+}
+
+func TestSecondFactorRefusalIsNotShownToInvalidTokens(t *testing.T) {
+	e := setup(t, store.NewMemory())
+	for name, tok := range map[string]string{"garbage": "not-a-jwt", "no token": ""} {
+		if r := e.do("GET", "/v1/state", tok, "", nil); r.status != 401 || errCode(t, r) != "unauthorized" {
 			t.Errorf("%s: %+v", name, r)
 		}
 	}

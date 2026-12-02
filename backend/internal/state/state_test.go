@@ -2,6 +2,7 @@ package state
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -33,9 +34,16 @@ func TestValidAccepted(t *testing.T) {
 	if err := Validate(empty, c); err != nil {
 		t.Fatalf("an empty build is valid: %v", err)
 	}
-	var nilParts State = State{ActiveID: "1", Builds: []Build{{ID: "1", Name: "Build 1"}}}
-	if err := Validate(nilParts, c); err != nil {
-		t.Fatalf("null parts is valid: %v", err)
+	for name, value := range map[string]string{
+		"emoji joined with a zero-width joiner": "👨\u200d👩\u200d👧 rig",
+		"combining accent":                      "Cafe\u0301",
+		"variation selector":                    "❤\ufe0f build",
+	} {
+		s := good()
+		s.Builds[0].Name = value
+		if err := Validate(s, c); err != nil {
+			t.Errorf("%s must stay valid because the web client lets people type it: %v", name, err)
+		}
 	}
 }
 
@@ -50,36 +58,45 @@ func TestRejected(t *testing.T) {
 		s.ActiveID = s.Builds[0].ID
 		return s
 	}
-	cases := map[string]State{
-		"no builds":              {ActiveID: "1"},
-		"21 builds":              manyBuilds(MaxBuilds + 1),
-		"active id missing":      mutate(func(s *State) { s.ActiveID = "2" }),
-		"empty id":               mutate(func(s *State) { s.Builds[0].ID = "" }),
-		"id with quote":          mutate(func(s *State) { s.Builds[0].ID = `1"]` }),
-		"id too long":            mutate(func(s *State) { s.Builds[0].ID = strings.Repeat("a", MaxIDLength+1) }),
-		"duplicate id":           mutate(func(s *State) { s.Builds = append(s.Builds, s.Builds[0]) }),
-		"blank name":             mutate(func(s *State) { s.Builds[0].Name = "  \t" }),
-		"empty name":             mutate(func(s *State) { s.Builds[0].Name = "" }),
-		"name too long":          mutate(func(s *State) { s.Builds[0].Name = strings.Repeat("a", MaxNameRunes+1) }),
-		"name with control char": mutate(func(s *State) { s.Builds[0].Name = "a\x00b" }),
-		"name invalid utf8":      mutate(func(s *State) { s.Builds[0].Name = "a\xffb" }),
-		"unknown slot":           mutate(func(s *State) { s.Builds[0].Parts["$ne"] = Part{Slug: "ryzen-5-7600", Quantity: 1} }),
-		"proto slot":             mutate(func(s *State) { s.Builds[0].Parts["__proto__"] = Part{Slug: "ryzen-5-7600", Quantity: 1} }),
-		"unknown slug":           mutate(func(s *State) { s.Builds[0].Parts["processors"] = Part{Slug: "nope", Quantity: 1} }),
-		"slug of other slot":     mutate(func(s *State) { s.Builds[0].Parts["graphics"] = Part{Slug: "ryzen-5-7600", Quantity: 1} }),
-		"quantity 0":             mutate(func(s *State) { s.Builds[0].Parts["processors"] = Part{Slug: "ryzen-5-7600", Quantity: 0} }),
-		"quantity 10":            mutate(func(s *State) { s.Builds[0].Parts["processors"] = Part{Slug: "ryzen-5-7600", Quantity: 10} }),
-		"quantity negative":      mutate(func(s *State) { s.Builds[0].Parts["processors"] = Part{Slug: "ryzen-5-7600", Quantity: -1} }),
+	setName := func(name string) State { return mutate(func(s *State) { s.Builds[0].Name = name }) }
+	setPart := func(slot string, p Part) State { return mutate(func(s *State) { s.Builds[0].Parts[slot] = p }) }
+	tests := []struct {
+		name  string
+		state State
+		field string
+	}{
+		{"no builds", State{ActiveID: "1"}, "builds"},
+		{"21 builds", manyBuilds(MaxBuilds + 1), "builds"},
+		{"active id missing", mutate(func(s *State) { s.ActiveID = "2" }), "activeId"},
+		{"empty id", mutate(func(s *State) { s.Builds[0].ID = "" }), "builds[0].id"},
+		{"id with quote", mutate(func(s *State) { s.Builds[0].ID = `1"]` }), "builds[0].id"},
+		{"id too long", mutate(func(s *State) { s.Builds[0].ID = strings.Repeat("a", MaxIDLength+1) }), "builds[0].id"},
+		{"duplicate id", mutate(func(s *State) { s.Builds = append(s.Builds, s.Builds[0]) }), "builds[1].id"},
+		{"blank name", setName("  \t"), "builds[0].name"},
+		{"empty name", setName(""), "builds[0].name"},
+		{"name too long", setName(strings.Repeat("a", MaxNameRunes+1)), "builds[0].name"},
+		{"name with control char", setName("a\x00b"), "builds[0].name"},
+		{"name invalid utf8", setName("a\xffb"), "builds[0].name"},
+		{"name with right-to-left override", setName("\u202egpj.exe"), "builds[0].name"},
+		{"name with bidi isolate", setName("a\u2066b"), "builds[0].name"},
+		{"name with line separator", setName("a\u2028b"), "builds[0].name"},
+		{"name made only of zero-width characters", setName("\u200b\u200b"), "builds[0].name"},
+		{"missing parts", mutate(func(s *State) { s.Builds[0].Parts = nil }), "builds[0].parts"},
+		{"unknown slot", setPart("$ne", Part{Slug: "ryzen-5-7600", Quantity: 1}), "builds[0].parts.?"},
+		{"proto slot", setPart("__proto__", Part{Slug: "ryzen-5-7600", Quantity: 1}), "builds[0].parts.__proto__"},
+		{"unknown slug", setPart("processors", Part{Slug: "nope", Quantity: 1}), "builds[0].parts.processors.slug"},
+		{"slug of other slot", setPart("graphics", Part{Slug: "ryzen-5-7600", Quantity: 1}), "builds[0].parts.graphics.slug"},
+		{"quantity 0", setPart("processors", Part{Slug: "ryzen-5-7600", Quantity: 0}), "builds[0].parts.processors.quantity"},
+		{"quantity 10", setPart("processors", Part{Slug: "ryzen-5-7600", Quantity: 10}), "builds[0].parts.processors.quantity"},
+		{"quantity negative", setPart("processors", Part{Slug: "ryzen-5-7600", Quantity: -1}), "builds[0].parts.processors.quantity"},
 	}
-	for name, s := range cases {
-		err := Validate(s, c)
-		if err == nil {
-			t.Errorf("%s: expected an error", name)
-			continue
-		}
-		if _, ok := err.(*ValidationError); !ok {
-			t.Errorf("%s: want *ValidationError, got %T", name, err)
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var ve *ValidationError
+			if err := Validate(tt.state, c); !errors.As(err, &ve) || ve.Field != tt.field {
+				t.Fatalf("want a ValidationError on %q, got %v", tt.field, err)
+			}
+		})
 	}
 }
 

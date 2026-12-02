@@ -8,12 +8,9 @@ const env = loadEnv('production', '.', 'PUBLIC_');
 const originOf = (value) => { try { return new URL(value ?? '').origin; } catch { return undefined; } };
 const connectSources = [originOf(env.PUBLIC_SUPABASE_URL) ?? 'https://*.supabase.co', originOf(env.PUBLIC_API_URL), originOf(env.PUBLIC_DEV_ISSUER_URL)].filter(Boolean);
 
-// https://astro.build/config
 export default defineConfig({
 	integrations: [UnoCSS()],
-	// The dev toolbar overlays the page and makes the browser tests' clicks fail on `astro dev`.
 	devToolbar: { enabled: false },
-	// Astro hashes the inline scripts and styles it emits, so no 'unsafe-inline' is needed.
 	security: {
 		csp: {
 			directives: [

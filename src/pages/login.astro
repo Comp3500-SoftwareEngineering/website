@@ -55,6 +55,23 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         </div>
       </div>
     )}
+    <div id="mfa-panel" hidden>
+      <h2 class="mfa-title">Two-factor authentication</h2>
+      <p class="auth-desc" id="mfa-intro"></p>
+      <div id="mfa-setup" hidden>
+        <img id="mfa-qr" alt="QR code for your authenticator app" width="168" height="168" hidden />
+        <p class="auth-desc">Key for manual entry: <code id="mfa-secret"></code></p>
+        <a id="mfa-uri" href="#" hidden>Open in an authenticator app</a>
+      </div>
+      <form class="login-form" id="mfa-form">
+        <div class="form-field">
+          <label for="mfa-code">6-digit code</label>
+          <input id="mfa-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+        </div>
+        <button type="submit" class="btn-login">Verify and continue</button>
+      </form>
+      <button type="button" class="btn-link" id="mfa-cancel">Cancel and sign out</button>
+    </div>
     <p id="auth-status" role="status">{configured ? 'Loading sign-in…' : devConfigured ? '' : 'Sign-in is unavailable on this site.'}</p>
   </div>
 </div>
@@ -62,6 +79,10 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 
 <script>
   import { getSupabase } from '../lib/supabase';
+  import { methodNames, needsSecondFactor } from '../lib/mfa';
+  import { runSecondFactor } from '../lib/mfa-panel';
+  import { supabaseSecondFactor } from '../lib/supabase-mfa';
+  import type { Session } from '@supabase/supabase-js';
 
   const url = import.meta.env.PUBLIC_SUPABASE_URL;
   const key = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -93,18 +114,75 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     }
 
     const auth = client.auth;
-    const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
-      options.hidden = Boolean(session);
-      account.hidden = !session;
-      const address = session?.user.email;
+    const panel = field('#mfa-panel');
+    let challenge: AbortController | undefined;
+    const showAccount = (session: Session) => {
+      options.hidden = true;
+      account.hidden = false;
+      const address = session.user.email;
       field('#auth-user').textContent = address ? `Signed in as ${address}.` : 'You are signed in.';
-      if (session) status.textContent = '';
+    };
+    const unfinished = 'Sign-in is not finished. Finish it in the other tab, or reload this page.';
+    const endChallenge = () => {
+      challenge?.abort();
+      challenge = undefined;
+    };
+    const askForCode = async (ended: AbortSignal) => {
+      options.hidden = account.hidden = true;
+      status.textContent = '';
+      try {
+        const factor = await supabaseSecondFactor(auth.mfa);
+        if (ended.aborted) return;
+        const verified = await runSecondFactor(panel, factor, (message) => { status.textContent = message; }, async () => { await auth.signOut({ scope: 'local' }); }, ended);
+        if (verified) {
+          const { data: refreshed } = await auth.getSession();
+          if (refreshed.session) showAccount(refreshed.session);
+        }
+      } catch {
+        if (ended.aborted) return;
+        status.textContent = 'Could not set up two-factor sign-in. Reload to try again, or sign out.';
+        account.hidden = false;
+        field('#auth-user').textContent = 'Sign-in is not finished.';
+      }
+    };
+    const settle = async (session: Session | null, ownsSignIn: boolean) => {
+      if (!session) {
+        if (challenge) status.textContent = '';
+        endChallenge();
+        options.hidden = false;
+        account.hidden = true;
+        return;
+      }
+      const { data } = await auth.mfa.getAuthenticatorAssuranceLevel();
+      const methods = methodNames(data?.currentAuthenticationMethods);
+      if (!needsSecondFactor(data?.currentLevel, methods)) {
+        showAccount(session);
+        status.textContent = '';
+        return;
+      }
+      if (challenge) return;
+      if (!ownsSignIn) {
+        status.textContent = unfinished;
+        return;
+      }
+      const current = challenge = new AbortController();
+      await navigator.locks.request('comp3500.second-factor', { ifAvailable: true }, async (lock) => {
+        if (lock) await askForCode(current.signal);
+        else status.textContent = unfinished;
+      });
+      if (challenge === current) challenge = undefined;
+    };
+    const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
+      setTimeout(() => { void settle(session, isCallback || event === 'INITIAL_SESSION'); }, 0);
       if (event === 'INITIAL_SESSION') {
         status.textContent = isCallback && !session ? 'Could not complete sign-in. Please try again.' : '';
         if (isCallback) history.replaceState(history.state, '', '/login/');
       }
     });
-    document.addEventListener('astro:before-swap', () => subscription.unsubscribe(), { once: true });
+    document.addEventListener('astro:before-swap', () => {
+      subscription.unsubscribe();
+      endChallenge();
+    }, { once: true });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -146,7 +224,9 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
   document.addEventListener('astro:page-load', async () => {
     const box = document.querySelector<HTMLElement>('#dev-login');
     if (!devUrl || !box) return;
-    const { devLogin, devLogout, devSession } = await import('../lib/dev-auth');
+    const { devLogin, devLogout, devSecondFactor, devSession } = await import('../lib/dev-auth');
+    const { runSecondFactor } = await import('../lib/mfa-panel');
+    const panel = document.querySelector<HTMLElement>('#mfa-panel')!;
     const form = box.querySelector<HTMLFormElement>('#dev-form')!;
     const email = box.querySelector<HTMLInputElement>('#dev-email')!;
     const account = box.querySelector<HTMLElement>('#dev-account')!;
@@ -164,8 +244,11 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       event.preventDefault();
       status.textContent = 'Signing in…';
       try {
-        await devLogin(devUrl, email.value);
+        const first = await devLogin(devUrl, email.value);
         status.textContent = '';
+        form.hidden = true;
+        const factor = await devSecondFactor(devUrl, first);
+        await runSecondFactor(panel, factor, (message) => { status.textContent = message; }, () => {});
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : 'Local sign-in failed.';
       }
@@ -187,10 +270,10 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 .login-card { width: 100%; max-width: 420px; background: var(--color-surface, #fff); padding: 32px; border-radius: 12px; border: 1px solid var(--color-border, #e5e7eb);}
 h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; color: var(--color-ink, #111827);}
 .auth-desc { margin: 0 0 24px; font-size: 14px; line-height: 1.5; color: var(--color-muted, #6b7280);}
-.login-form { display: grid; gap: 16px;}
-.form-field { display: grid; gap: 6px;}
+.login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;}
+.form-field { display: grid; gap: 6px; min-width: 0;}
 label { font-size: 14px; color: var(--color-muted, #6b7280);}
-input { height: 44px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--color-muted); background: var(--color-paper, #fff); color: var(--color-ink, #111827); font-size: 14px; transition: border-color 0.15s;}
+input { width: 100%; min-width: 0; height: 44px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--color-muted); background: var(--color-paper, #fff); color: var(--color-ink, #111827); font-size: 14px; transition: border-color 0.15s;}
 input:focus { border-color: var(--color-ink, #111827);}
 .btn-login { min-height: 44px; padding-inline: 12px; border: none; border-radius: 6px; background: var(--color-ink, #111827); color: var(--color-paper, #fff); font-weight: 600; font-size: 14px; cursor: pointer; transition: opacity 0.15s;}
 .btn-login:hover:not(:disabled) { opacity: 0.9;}
@@ -203,6 +286,13 @@ input:focus { border-color: var(--color-ink, #111827);}
 .btn-google:hover { background: var(--color-surface, #f9fafb);}
 .google-icon { width: 18px; height: 18px;}
 #auth-user { overflow-wrap: anywhere; }
+.mfa-title { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--color-ink, #111827);}
+#mfa-setup { display: grid; gap: 8px; justify-items: start; margin-bottom: 16px;}
+#mfa-uri { color: var(--color-ink, #111827); text-decoration: underline;}
+#mfa-qr { border: 1px solid var(--color-border, #e5e7eb); border-radius: 6px;}
+#mfa-secret { overflow-wrap: anywhere; font-family: var(--font-mono, monospace);}
+#mfa-code { letter-spacing: 0.3em; text-align: center; font-size: 18px;}
+.btn-link { margin-top: 16px; padding: 0; border: none; background: none; color: var(--color-muted, #6b7280); font-size: 14px; text-decoration: underline; cursor: pointer;}
 #auth-status { margin: 16px 0 0; font-size: 14px; }
 #auth-status:empty { margin: 0; }
 </style>

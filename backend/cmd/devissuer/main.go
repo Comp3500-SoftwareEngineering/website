@@ -2,48 +2,62 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/config"
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/devissuer"
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/serve"
 )
 
+type configError struct{ error }
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-	if os.Getenv("DEV_ISSUER_ENABLED") != "1" {
-		logger.Error("refusing to start: this is a local development tool, set DEV_ISSUER_ENABLED=1 to run it")
-		os.Exit(2)
+	ctx, stop := serve.SignalContext()
+	defer stop()
+	err := run(ctx, os.Getenv, logger, nil)
+	if err == nil {
+		return
 	}
-	origins, err := config.ParseOrigins(os.Getenv("ALLOWED_ORIGINS"))
-	if err != nil {
+	var bad configError
+	if errors.As(err, &bad) {
 		logger.Error("invalid configuration", "error", err.Error())
 		os.Exit(2)
 	}
-	var emails []string
-	for _, e := range strings.Split(os.Getenv("DEV_ALLOWED_EMAILS"), ",") {
-		if strings.TrimSpace(e) != "" {
-			emails = append(emails, e)
-		}
+	logger.Error("server stopped", "error", err.Error())
+	os.Exit(1)
+}
+
+func run(ctx context.Context, getenv func(string) string, logger *slog.Logger, ready func(addr string)) error {
+	if getenv("DEV_ISSUER_ENABLED") != "1" {
+		return configError{errors.New("refusing to start: this is a local development tool, set DEV_ISSUER_ENABLED=1 to run it")}
 	}
-	issuer, err := devissuer.New(devissuer.Config{IssuerURL: os.Getenv("DEV_ISSUER_URL"), Emails: emails, AllowedOrigins: origins})
+	origins, err := config.ParseOrigins(getenv("ALLOWED_ORIGINS"))
 	if err != nil {
-		logger.Error("invalid configuration", "error", err.Error())
-		os.Exit(2)
+		return configError{err}
 	}
-	addr := os.Getenv("DEV_ISSUER_ADDR")
+	emails := parseEmails(getenv("DEV_ALLOWED_EMAILS"))
+	issuer, err := devissuer.New(devissuer.Config{IssuerURL: getenv("DEV_ISSUER_URL"), Emails: emails, AdminEmails: parseEmails(getenv("DEV_ADMIN_EMAILS")), AllowedOrigins: origins})
+	if err != nil {
+		return configError{err}
+	}
+	addr := getenv("DEV_ISSUER_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:9999"
 	}
 	logger.Warn("DEV ONLY: tokens are issued for the listed emails without proving ownership of them", "emails", len(emails))
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-	if err := serve.Run(ctx, addr, issuer.Handler(), logger, nil); err != nil {
-		logger.Error("server stopped", "error", err.Error())
-		os.Exit(1)
+	return serve.Run(ctx, addr, issuer.Handler(), logger, ready)
+}
+
+func parseEmails(list string) []string {
+	var emails []string
+	for e := range strings.SplitSeq(list, ",") {
+		if e = strings.TrimSpace(e); e != "" {
+			emails = append(emails, e)
+		}
 	}
+	return emails
 }
