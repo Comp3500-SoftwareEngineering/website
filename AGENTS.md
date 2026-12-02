@@ -21,6 +21,7 @@ TEST_URL=http://localhost:4321 bun run test:navigation   # scripted journeys, vi
 TEST_URL=http://localhost:4321 bun run test:progress     # top loading bar during client navigation
 TEST_URL=http://localhost:4321 bun run test:supabase     # the Supabase code screen against a fake Supabase; start the site with PUBLIC_SUPABASE_URL=http://127.0.0.1:19993 PUBLIC_SUPABASE_PUBLISHABLE_KEY=test-key
 TEST_URL=http://localhost:4321 bun run test:search       # the header search window: dialog, same results as the catalogue, Enter, Escape, phone width
+TEST_URL=http://localhost:4321 bun run test:staff        # the /staff/ demo: history inside and across pages; run it against a built site, which does not link to the demo
 TEST_URL=http://localhost:4321 bun run test:builder      # viewport clicks, empty-picker recovery, reload and summary
 TEST_URL=http://localhost:4321 bun run test:storage      # real IndexedDB migration and concurrent save properties
 TEST_URL=http://localhost:4321 bun run test:rename       # editor focus, deferred notifications and stale drafts

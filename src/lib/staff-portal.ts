@@ -1,7 +1,7 @@
 import { categories } from '../data/products';
 import { formatHkd } from './custom-build';
 import {
-	createStaffDemo, filterOrders, movementTypes, orderLabels, orderSorts, orderTotal,
+	createStaffDemo, filterInventory, filterOrders, movementTypes, orderLabels, orderSorts, orderTotal,
 	previewStockChange, staffMovements, type DemoOrder, type StaffDemo, type StockAction,
 } from './staff-demo';
 
@@ -20,7 +20,8 @@ const stockActions = {
 	decrease: { label: 'Decrease count', verb: 'Remove' },
 } satisfies Record<StockAction, { label: string; verb: string }>;
 
-function photo(product: StaffDemo['inventory'][number]['product']) {
+export function photo(product: { image?: string; name?: string }) {
+	if (!product.image) return '<span class="staff-photo" aria-hidden="true"></span>';
 	return `<img class="staff-photo" src="${escape(product.image)}" alt="" width="52" height="52" loading="lazy">`;
 }
 
@@ -177,9 +178,7 @@ function orderDetails(demo: StaffDemo, order: DemoOrder) {
 function inventoryList(demo: StaffDemo, filters: URLSearchParams) {
 	const query = filters.get('q') ?? '';
 	const category = filters.get('category') ?? '';
-	const items = demo.inventory.filter(({ product }) =>
-		(!category || product.category === category)
-		&& `${product.name} ${product.code}`.toLowerCase().includes(query.trim().toLowerCase()));
+	const items = filterInventory(demo, filters);
 	const includedCategories = categories.filter((entry) => demo.inventory.some(({ product }) => product.category === entry.id));
 	return `<div class="staff-section-heading"><h2 tabindex="-1">Inventory</h2><span class="staff-muted">${items.length} ${items.length === 1 ? 'part' : 'parts'}</span></div>
 		<section class="staff-panel">

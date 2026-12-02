@@ -1,5 +1,6 @@
 import catalogue from '../data/catalogue.json';
-import { matchesSearch } from './catalogue';
+import type { Product } from '../data/products';
+import { matchesSearch, productSearchText } from './catalogue';
 import { parsePrice } from './custom-build';
 
 export const orderLabels = {
@@ -53,8 +54,10 @@ const startingStock = new Map([
 	['rm850e', 5],
 ]);
 
+type DemoProduct = Product & { slug: string };
+
 interface DemoStock {
-	product: (typeof catalogue.products)[number];
+	product: DemoProduct;
 	onHand: number;
 	reserved: number;
 	movements: StockMovement[];
@@ -106,6 +109,12 @@ export function filterOrders(orders: DemoOrder[], filters: URLSearchParams) {
 	});
 }
 
+export function filterInventory(demo: StaffDemo, filters: URLSearchParams) {
+	const { q = '', category = '' } = Object.fromEntries(filters);
+	return demo.inventory.filter(({ product }) =>
+		(!category || product.category === category) && matchesSearch(productSearchText(product), q));
+}
+
 export function staffMovements(demo: StaffDemo, filters: URLSearchParams) {
 	const { q = '', type = '' } = Object.fromEntries(filters);
 	return demo.inventory.flatMap(({ product, movements }) => movements.map((movement) => ({ product, movement })))
@@ -123,7 +132,7 @@ const customers = {
 } as const;
 
 export function createStaffDemo() {
-	const inventory = catalogue.products.map<DemoStock>((product) => ({
+	const inventory = (catalogue.products as unknown as DemoProduct[]).map<DemoStock>((product) => ({
 		product,
 		onHand: startingStock.get(product.slug) ?? 0,
 		reserved: 0,

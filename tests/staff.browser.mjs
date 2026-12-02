@@ -53,6 +53,25 @@ try {
 	tab('orders');
 	wait(heading('Orders'));
 
+	tab('inventory');
+	wait(heading('Inventory'));
+	browser('fill', ".staff-filters input[name='q']", 'rtx4070');
+	browser('click', '.staff-filters button');
+	wait("document.querySelectorAll('.staff-stock tbody tr').length === 1");
+
+	browser('click', '#site-search');
+	wait("document.querySelector('dialog#search-modal')?.open === true");
+	browser('fill', '#search-modal-input', 'ryzen');
+	browser('press', 'Enter');
+	wait("location.pathname === '/products/' && !document.querySelector('#staff-demo')");
+	browser('back');
+	wait("location.pathname === '/staff/' && !!document.querySelector('#staff-demo') && !document.querySelector('#result-count')");
+	check(`
+		if (document.querySelectorAll('.page-progress').length !== 1) throw Error('Loading bar missing or duplicated on the staff page');
+		if (document.documentElement.scrollWidth > innerWidth) throw Error('Staff page overflows');
+		if (window.probe !== document) throw Error('Full-page reload');
+	`);
+
 	console.log('Staff portal passed: history works inside the portal and across pages, and the built site does not link to it.');
 } finally {
 	browser('close');
