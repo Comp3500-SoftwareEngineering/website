@@ -121,6 +121,21 @@ returning email, raw_app_meta_data->>'role' as role;
 
 登入完成後會自動到 `/staff/`。email 帳號要先輸入 6 位數。
 
+### 檢查登入有沒有帶到角色
+
+登入後按 **F12** → **Console**，貼下面這段按 Enter（瀏覽器可能要先輸入 `allow pasting`）。它只在你的瀏覽器裡讀，**不要把整個 token 貼給別人**。
+
+```js
+const t = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k))))?.access_token;
+const c = t && JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+console.log(c ? { role: c.app_metadata.role, aal: c.aal, how: c.amr.map(x => x.method) } : '沒有登入');
+```
+
+- `role: 'staff'`，`how` 有 `oauth`（Google）：可以進 `/staff/`。
+- `role: 'staff'`，`aal: 'aal2'`（email 加驗證碼）：可以進。
+- `role: 'staff'`，`aal: 'aal1'`，沒有 `oauth`：驗證碼還沒完成。
+- `role: undefined`：舊的登入。**Sign out 再登入**。
+
 Staff Portal 是示範：資料是假的，重新整理就還原，限制只在畫面上。
 
 ## 卡住了
