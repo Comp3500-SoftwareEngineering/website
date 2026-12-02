@@ -1,5 +1,9 @@
 import { categories } from '../data/products';
-import { createStaffDemo, orderLabels, previewStockChange, type DemoOrder, type StaffDemo, type StockAction } from './staff-demo';
+import { formatHkd } from './custom-build';
+import {
+	createStaffDemo, filterOrders, movementTypes, orderLabels, orderSorts, orderTotal,
+	previewStockChange, staffMovements, type DemoOrder, type StaffDemo, type StockAction,
+} from './staff-demo';
 
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 	.replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
@@ -22,7 +26,16 @@ function photo(product: StaffDemo['inventory'][number]['product']) {
 
 function overview(demo: StaffDemo) {
 	const stages = ['pending', 'reserved', 'picked'] as const;
-	return `<h2 tabindex="-1">Overview</h2>
+	const shipped = demo.orders.filter((order) => order.state.status === 'shipped').length;
+	const cancelled = demo.orders.filter((order) => order.state.status === 'cancelled').length;
+	return `<div class="staff-section-heading">
+		<h2 tabindex="-1">Overview</h2>
+		<p class="staff-muted staff-summary">
+			<a class="staff-link" href="#orders">${demo.orders.length} total orders</a> ·
+			<a class="staff-link" href="#orders?status=shipped">${shipped} shipped</a> ·
+			<a class="staff-link" href="#orders?status=cancelled">${cancelled} cancelled</a>
+		</p>
+	</div>
 		<div class="staff-metrics">${stages.map((stage) => `
 			<a class="staff-panel staff-metric" href="#orders?status=${stage}">
 				<span>${orderLabels[stage]}</span>
@@ -34,13 +47,14 @@ function overview(demo: StaffDemo) {
 		</section>`;
 }
 
-function orderTable(orders: DemoOrder[]) {
-	if (orders.length === 0) return '<p class="staff-empty">No orders match your filters.</p>';
+export function orderTable(orders: DemoOrder[]) {
+	if (orders.length === 0) return '<p class="staff-empty" role="status">No orders match your filters. Clear the filters to see all orders.</p>';
 	return `<table class="staff-table staff-orders">
-		<thead><tr><th scope="col">Order</th><th scope="col">Created (HKT)</th><th scope="col">Units</th><th scope="col">Status</th></tr></thead>
+		<thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col" class="staff-secondary-column">Created (HKT)</th><th scope="col" class="staff-secondary-column">Units</th><th scope="col">Status</th></tr></thead>
 		<tbody>${orders.map((order) => `
 			<tr>
 				<th scope="row"><a class="staff-link staff-id" href="#orders/${escape(order.id)}">#${escape(order.id)}</a></th>
+				<td>${escape(order.customer.name)}</td>
 				<td class="staff-secondary-column"><time datetime="${escape(order.created)}">${dateText(order.created)}</time></td>
 				<td class="staff-secondary-column">${order.lines.reduce((sum, line) => sum + line.quantity, 0)}</td>
 				<td>${badge(order)}</td>
@@ -55,72 +69,108 @@ function filterOption(value: string, label: string, selected: string) {
 function orderList(demo: StaffDemo, filters: URLSearchParams) {
 	const query = filters.get('q') ?? '';
 	const status = filters.get('status') ?? '';
-	const orders = demo.orders.filter((order) =>
-		(!status || order.state.status === status)
-		&& order.id.toLowerCase().includes(query.trim().replace(/^#/, '').toLowerCase()));
+	const from = filters.get('from') ?? '';
+	const to = filters.get('to') ?? '';
+	const sort = filters.get('sort') ?? 'newest';
+	const orders = filterOrders(demo.orders, filters);
 	return `<div class="staff-section-heading"><h2 tabindex="-1">Orders</h2><span class="staff-muted">${orders.length} ${orders.length === 1 ? 'order' : 'orders'}</span></div>
 		<section class="staff-panel">
 			<form class="staff-filters" data-action="filter-orders">
-				<label>Order number<input name="q" type="search" placeholder="e.g. SO-1048" value="${escape(query)}" maxlength="40"></label>
+				<label>Order or customer<input name="q" type="search" placeholder="e.g. SO-1048 or Adrian Wong" value="${escape(query)}" maxlength="80"></label>
 				<label>Status<select name="status">${filterOption('', 'All statuses', status)}
 					${Object.entries(orderLabels).map(([key, label]) => filterOption(key, label, status)).join('')}</select></label>
+				<label>Placed from<input name="from" type="date" value="${escape(from)}"></label>
+				<label>Placed through<input name="to" type="date" value="${escape(to)}"></label>
+				<label>Sort by<select name="sort">${orderSorts.map(([value, label]) => filterOption(value, label, sort)).join('')}</select></label>
 				<button class="staff-button staff-primary">Apply filters</button>
-				${query || status ? '<a class="staff-link" href="#orders">Clear filters</a>' : ''}
+				${filters.size ? '<a class="staff-link" href="#orders">Clear filters</a>' : ''}
 			</form>
-			${orderTable(orders)}
+			${from && to && from > to
+				? '<p class="staff-warning" role="status">The start date must be on or before the end date.</p>'
+				: orderTable(orders)}
 		</section>`;
 }
 
 function orderDetails(demo: StaffDemo, order: DemoOrder) {
 	const state = order.state;
 	const canPick = state.status === 'reserved' || state.status === 'picked';
+	const closed = state.status === 'shipped' || state.status === 'cancelled';
+	const { name, email, phone, deliveryAddress } = order.customer;
 	return `<a class="staff-link staff-back" href="#orders">All orders</a>
 		<div class="staff-section-heading"><h2 tabindex="-1">Order #${escape(order.id)}</h2>${badge(order)}</div>
 		<p class="staff-muted staff-order-date">Created ${dateText(order.created)} HKT</p>
 		<div class="staff-detail">
-			<section class="staff-panel">
-				<div class="staff-section-heading"><h3>Parts</h3>
-					${canPick ? `<span class="staff-muted">${order.lines.filter((line) => line.picked === line.quantity).length} of ${order.lines.length} lines picked</span>` : ''}
-				</div>
-				<ul class="staff-parts">${order.lines.map((line, index) => {
-					const item = demo.stock(line.slug);
-					const missing = state.status === 'pending' ? demo.shortage(line) : 0;
-					const product = item?.product;
-					return `<li class="staff-part">
-						${product ? photo(product) : ''}
-						<div><strong>${escape(product?.name ?? line.slug)}</strong>
-							<div class="staff-muted">${line.quantity} required${canPick ? ` · ${line.picked} of ${line.quantity} picked` : ''}</div>
-							${missing ? `<div class="staff-warning">Short by ${missing} ${missing === 1 ? 'unit' : 'units'}</div>` : ''}
-						</div>
-						${canPick ? `<form class="staff-pick" data-action="pick" data-index="${index}">
-							<label>Picked<input type="number" name="quantity" min="0" max="${line.quantity}" value="${line.picked}" required aria-label="Picked quantity for ${escape(product?.name ?? line.slug)}"></label>
-							<button class="staff-button" aria-label="Save picked quantity for ${escape(product?.name ?? line.slug)}">Save</button>
-						</form>` : ''}
-					</li>`;
-				}).join('')}</ul>
-			</section>
-			<section class="staff-panel staff-fulfilment">
-				<h3>Fulfilment</h3>
-				${state.status === 'pending' ? `<p>Reserve stock for all the parts on this order.</p>
-					<button type="button" class="staff-button staff-primary" data-action="reserve">Reserve stock</button>` : ''}
-				${state.status === 'reserved' ? '<p>Record the picked quantity for each part to unlock shipping.</p>' : ''}
-				${state.status === 'picked' ? `<form class="staff-form" data-action="ship">
-					<label>Carrier<input name="carrier" required maxlength="60" placeholder="e.g. SF Express"></label>
-					<label>Tracking number<input name="tracking" required maxlength="80" placeholder="Enter tracking number"></label>
-					<button class="staff-button staff-primary">Mark as shipped</button>
-				</form>` : ''}
-				${state.status === 'shipped' ? `<dl class="staff-shipment">
-					<dt>Carrier</dt><dd>${escape(state.carrier)}</dd>
-					<dt>Tracking number</dt><dd class="staff-id">${escape(state.tracking)}</dd>
-					<dt>Shipped (HKT)</dt><dd>${dateText(state.date)}</dd>
-				</dl>` : ''}
-				${state.status === 'cancelled' ? '<p>This order is closed.</p>' : ''}
-				<p id="staff-error" class="staff-warning" role="alert"></p>
-				${state.status !== 'shipped' && state.status !== 'cancelled' ? `<details class="staff-cancel">
-					<summary>Cancel order</summary><p>Any reserved stock will become available again.</p>
-					<button type="button" class="staff-button" data-action="cancel">Confirm cancellation</button>
-				</details>` : ''}
-			</section>
+			<div class="staff-stack">
+				<section class="staff-panel">
+					<h3>Customer and delivery</h3>
+					<dl class="staff-facts">
+						<div><dt>Customer</dt><dd>${escape(name)}</dd></div>
+						<div><dt>Email</dt><dd>${escape(email)}</dd></div>
+						<div><dt>Phone</dt><dd>${escape(phone)}</dd></div>
+						<div><dt>Delivery address</dt><dd>${escape(deliveryAddress)}</dd></div>
+					</dl>
+				</section>
+				<section class="staff-panel">
+					<div class="staff-section-heading"><h3>Parts</h3>
+						${canPick ? `<span class="staff-muted">${order.lines.filter((line) => line.picked === line.quantity).length} of ${order.lines.length} lines picked</span>` : ''}
+					</div>
+					<ul class="staff-parts">${order.lines.map((line, index) => {
+						const item = demo.stock(line.slug);
+						const missing = state.status === 'pending' ? demo.shortage(line) : 0;
+						const product = item?.product;
+						return `<li class="staff-part">
+							${product ? photo(product) : ''}
+							<div><strong>${escape(product?.name ?? line.slug)}</strong>
+								<div class="staff-muted">${line.quantity} required · ${formatHkd(line.unitPrice)} each${canPick ? ` · ${line.picked} of ${line.quantity} picked` : ''}</div>
+								${missing ? `<div class="staff-warning">Short by ${missing} ${missing === 1 ? 'unit' : 'units'}</div>` : ''}
+							</div>
+							${canPick ? `<form class="staff-pick" data-action="pick" data-index="${index}">
+								<label>Picked<input type="number" name="quantity" min="0" max="${line.quantity}" value="${line.picked}" required aria-label="Picked quantity for ${escape(product?.name ?? line.slug)}"></label>
+								<button class="staff-button" aria-label="Save picked quantity for ${escape(product?.name ?? line.slug)}">Save</button>
+							</form>` : ''}
+						</li>`;
+					}).join('')}</ul>
+					<p class="staff-order-total">Order total <strong>${formatHkd(orderTotal(order))}</strong></p>
+				</section>
+				<section class="staff-panel">
+					<h3>Internal notes</h3>
+					${order.notes.length ? `<ul class="staff-movements">${order.notes.slice().reverse().map((note) =>
+						`<li><div><div class="staff-muted">Demo staff · ${dateText(note.date)} HKT</div>${escape(note.text)}</div></li>`).join('')}</ul>`
+						: '<p class="staff-empty">No internal notes yet.</p>'}
+					${closed ? '' : `<form class="staff-form" data-action="add-note">
+						<label>Add internal note<textarea name="note" rows="3" maxlength="500" required></textarea></label>
+						<button class="staff-button">Save note</button>
+						<p class="staff-warning" role="alert"></p>
+					</form>`}
+				</section>
+			</div>
+			<div class="staff-stack">
+				<section class="staff-panel staff-fulfilment">
+					<h3>Fulfilment</h3>
+					${state.status === 'pending' ? `<p>Reserve stock for all the parts on this order.</p>
+						<button type="button" class="staff-button staff-primary" data-action="reserve">Reserve stock</button>` : ''}
+					${state.status === 'reserved' ? '<p>Record the picked quantity for each part to unlock shipping.</p>' : ''}
+					${state.status === 'picked' ? `<form class="staff-form" data-action="ship">
+						<label>Carrier<input name="carrier" required maxlength="60" placeholder="e.g. SF Express"></label>
+						<label>Tracking number<input name="tracking" required maxlength="80" placeholder="Enter tracking number"></label>
+						<button class="staff-button staff-primary">Mark as shipped</button>
+					</form>` : ''}
+					${state.status === 'shipped' ? `<dl class="staff-shipment">
+						<dt>Carrier</dt><dd>${escape(state.carrier)}</dd>
+						<dt>Tracking number</dt><dd class="staff-id">${escape(state.tracking)}</dd>
+						<dt>Shipped (HKT)</dt><dd>${dateText(state.date)}</dd>
+					</dl>` : ''}
+					${closed ? '<p class="staff-muted">This order is closed and read-only.</p>' : ''}
+					<p id="staff-error" class="staff-warning" role="alert"></p>
+					${closed ? '' : '<button type="button" class="staff-button" data-action="cancel">Cancel order</button>'}
+				</section>
+				<section class="staff-panel">
+					<h3>Status history</h3>
+					<ol class="staff-movements">${order.history.slice().reverse().map(({ status, date }) => `
+						<li><strong>${orderLabels[status]}</strong><time class="staff-muted" datetime="${escape(date)}">${dateText(date)} HKT</time></li>
+					`).join('')}</ol>
+				</section>
+			</div>
 		</div>`;
 }
 
@@ -186,6 +236,35 @@ function inventoryDetails(item: StaffDemo['inventory'][number]) {
 		</div>`;
 }
 
+function movementList(demo: StaffDemo, filters: URLSearchParams) {
+	const query = filters.get('q') ?? '';
+	const type = filters.get('type') ?? '';
+	const rows = staffMovements(demo, filters);
+	return `<div class="staff-section-heading"><h2 tabindex="-1">Stock movements</h2>
+		<span class="staff-muted">${rows.length} ${rows.length === 1 ? 'movement' : 'movements'}</span></div>
+		<section class="staff-panel">
+			<form class="staff-filters" data-action="filter-movements">
+				<label>Part, order or staff<input type="search" name="q" value="${escape(query)}" maxlength="80"></label>
+				<label>Movement type<select name="type">${filterOption('', 'All types', type)}
+					${movementTypes.map((value) => filterOption(value, value, type)).join('')}</select></label>
+				<button class="staff-button staff-primary">Apply filters</button>
+				${query || type ? '<a class="staff-link" href="#movements">Clear filters</a>' : ''}
+			</form>
+			${rows.length ? `<div class="staff-table-scroll" role="region" aria-label="Stock movements" tabindex="0">
+				<table class="staff-table staff-movement-table">
+					<thead><tr><th scope="col">Part</th><th scope="col">Movement</th><th scope="col">On hand</th><th scope="col">Reserved</th><th scope="col">Order</th></tr></thead>
+					<tbody>${rows.map(({ product, movement }) => `<tr>
+						<th scope="row"><a class="staff-link" href="#inventory/${escape(product.slug)}">${escape(product.name)}</a>
+							<div class="staff-muted staff-id">${escape(product.code)}</div></th>
+						<td>${escape(movement.label)}<div class="staff-muted">${dateText(movement.date)} HKT · ${escape(movement.actor)}</div></td>
+						<td class="staff-delta">${movementQuantity(movement.onHand)}</td><td class="staff-delta">${movementQuantity(movement.reserved)}</td>
+						<td>${movement.orderId ? `<a class="staff-link staff-id" href="#orders/${escape(movement.orderId)}">#${escape(movement.orderId)}</a>` : '—'}</td>
+					</tr>`).join('')}</tbody>
+				</table>
+			</div>` : '<p class="staff-empty" role="status">No stock movements match your filters.</p>'}
+		</section>`;
+}
+
 function stockFormValues(form: HTMLFormElement): { action: StockAction; quantity: number; detail: string } | undefined {
 	const fields = new FormData(form);
 	const action = fields.get('kind');
@@ -232,7 +311,7 @@ function currentRoute() {
 	const [path, query] = location.hash.slice(1).split('?');
 	const [section, id] = path.split('/');
 	return {
-		section: section === 'orders' || section === 'inventory' ? section : 'overview',
+		section: section === 'orders' || section === 'inventory' || section === 'movements' ? section : 'overview',
 		id,
 		filters: new URLSearchParams(query),
 	};
@@ -244,13 +323,37 @@ export function mountStaffPortal() {
 	const nav = root?.querySelector<HTMLElement>('.staff-nav');
 	const exit = root?.querySelector<HTMLElement>('#staff-sign-out');
 	const announcement = root?.querySelector('#staff-announcement');
-	if (!root || !content || !nav || !exit || !announcement) return;
+	const dialog = root?.querySelector<HTMLDialogElement>('#staff-confirm');
+	const confirmTitle = dialog?.querySelector('#staff-confirm-title');
+	const confirmCopy = dialog?.querySelector('#staff-confirm-copy');
+	const confirmSubmit = dialog?.querySelector('#staff-confirm-submit');
+	if (!root || !content || !nav || !exit || !announcement || !dialog || !confirmTitle || !confirmCopy || !confirmSubmit) return;
 
 	const entry = content.innerHTML;
 	let demo = createStaffDemo();
 	let role: 'staff' | 'customer' | 'guest' = 'guest';
 	const listeners = new AbortController();
-	document.addEventListener('astro:before-swap', () => listeners.abort(), { once: true });
+	let confirmation: { hash: string; apply: () => void } | undefined;
+	document.addEventListener('astro:before-swap', () => {
+		if (dialog.open) dialog.close();
+		listeners.abort();
+	}, { once: true });
+
+	const ask = (title: string, copy: string, label: string, apply: () => void) => {
+		if (confirmation || dialog.open) return;
+		confirmTitle.textContent = title;
+		confirmCopy.textContent = copy;
+		confirmSubmit.textContent = label;
+		dialog.returnValue = '';
+		confirmation = { hash: location.hash, apply };
+		dialog.showModal();
+	};
+
+	dialog.addEventListener('close', () => {
+		const action = confirmation;
+		confirmation = undefined;
+		if (dialog.returnValue === 'apply' && role === 'staff' && action?.hash === location.hash) action.apply();
+	}, { signal: listeners.signal });
 
 	const render = (focus = true) => {
 		nav.hidden = role !== 'staff';
@@ -271,6 +374,7 @@ export function mountStaffPortal() {
 			}
 			if (!id && section === 'orders') content.innerHTML = orderList(demo, filters);
 			else if (!id && section === 'inventory') content.innerHTML = inventoryList(demo, filters);
+			else if (section === 'movements') content.innerHTML = movementList(demo, filters);
 			else if (id && section === 'orders') {
 				const order = demo.orders.find((item) => item.id === id);
 				content.innerHTML = order ? orderDetails(demo, order) : '<h2 tabindex="-1">Order not found</h2><a class="staff-link" href="#orders">All orders</a>';
@@ -282,9 +386,10 @@ export function mountStaffPortal() {
 		if (focus) content.querySelector<HTMLElement>('h2[tabindex], [data-role="staff"]')?.focus();
 	};
 
-	const finish = (message: string, success: boolean, focusSelector?: string) => {
+	const finish = (message: string, success: boolean, focusSelector?: string, errorSelector = '#staff-error') => {
 		if (!success) {
-			const error = content.querySelector('#staff-error');
+			announcement.textContent = '';
+			const error = content.querySelector(errorSelector);
 			if (error) error.textContent = message;
 			return;
 		}
@@ -302,7 +407,11 @@ export function mountStaffPortal() {
 		event.preventDefault();
 		content.querySelector<HTMLElement>('h2[tabindex], [data-role="staff"], [data-role="guest"]')?.focus();
 	}, { signal: listeners.signal });
-	window.addEventListener('hashchange', () => render(), { signal: listeners.signal });
+	window.addEventListener('hashchange', () => {
+		if (dialog.open) dialog.close();
+		announcement.textContent = '';
+		render();
+	}, { signal: listeners.signal });
 	root.addEventListener('click', (event) => {
 		if (!(event.target instanceof Element)) return;
 		const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
@@ -329,10 +438,20 @@ export function mountStaffPortal() {
 		const order = activeOrder();
 		if (!order) return;
 		if (button?.dataset.action === 'reserve') {
-			const reserved = demo.reserve(order);
-			finish(reserved ? 'Stock reserved.' : 'Unable to reserve this order. Check the quantities in the parts list.', reserved);
-		} else if (button?.dataset.action === 'cancel' && demo.cancel(order)) {
-			finish('Order cancelled.', true);
+			const shortage = 'Unable to reserve this order. Check the quantities in the parts list.';
+			if (order.lines.some((line) => demo.shortage(line) > 0)) {
+				finish(shortage, false);
+				return;
+			}
+			ask(`Reserve stock for ${order.id}?`, 'Hold the required units for this demo order.', 'Reserve stock', () => {
+				const reserved = demo.reserve(order);
+				finish(reserved ? 'Stock reserved.' : shortage, reserved);
+			});
+		} else if (button?.dataset.action === 'cancel') {
+			ask(`Cancel ${order.id}?`, 'This closes the demo order and releases any reserved stock.', 'Cancel order', () => {
+				const cancelled = demo.cancel(order);
+				finish(cancelled ? 'Order cancelled.' : 'This order can no longer be cancelled.', cancelled);
+			});
 		}
 	}, { signal: listeners.signal });
 
@@ -353,10 +472,11 @@ export function mountStaffPortal() {
 		const action = form.dataset.action;
 		const fields = new FormData(form);
 		const value = (name: string) => String(fields.get(name) ?? '').trim();
-		if (action === 'filter-orders' || action === 'filter-inventory') {
+		if (action === 'filter-orders' || action === 'filter-inventory' || action === 'filter-movements') {
 			const filters = new URLSearchParams();
 			for (const key of fields.keys()) {
-				if (value(key)) filters.set(key, value(key));
+				const term = value(key);
+				if (term && !(key === 'sort' && term === 'newest')) filters.set(key, term);
 			}
 			const target = '#' + action.slice('filter-'.length) + (filters.size ? '?' + filters : '');
 			if (location.hash !== target) location.hash = target;
@@ -367,8 +487,18 @@ export function mountStaffPortal() {
 			const { section, id } = currentRoute();
 			const values = stockFormValues(form);
 			if (section !== 'inventory' || !id || !values) return;
-			const changed = demo.updateStock(id, values.action, values.quantity, values.detail);
-			finish(changed ? 'Stock updated.' : 'Check the quantity and reason before saving.', changed);
+			const item = demo.stock(id);
+			if (!item) return;
+			const change = previewStockChange(item, values.action, values.quantity);
+			if ('error' in change || (values.action !== 'receive' && !values.detail)) {
+				finish('Check the quantity and reason before saving.', false);
+				return;
+			}
+			const { label, verb } = stockActions[values.action];
+			ask(`${label}?`, `${verb} ${values.quantity} for ${item.product.name}. The demo on-hand count will be ${change.onHand}.`, 'Update stock', () => {
+				const changed = demo.updateStock(id, values.action, values.quantity, values.detail);
+				finish(changed ? 'Stock updated.' : 'Check the quantity and reason before saving.', changed);
+			});
 			return;
 		}
 		const order = activeOrder();
@@ -379,9 +509,17 @@ export function mountStaffPortal() {
 			const picked = Boolean(line && value('quantity') && demo.pick(order, line, Number(value('quantity'))));
 			const selector = order.state.status === 'picked' ? '[name="carrier"]' : `[data-index="${index}"] input`;
 			finish(picked ? 'Picked quantity saved.' : 'Enter a whole number up to the quantity required.', picked, selector);
+		} else if (action === 'add-note') {
+			const saved = demo.addNote(order, value('note'));
+			finish(saved ? 'Internal note saved.' : 'Enter a note of up to 500 characters on an open order.',
+				saved, '[name="note"]', '[data-action="add-note"] [role="alert"]');
 		} else if (action === 'ship') {
-			const shipped = demo.ship(order, value('carrier'), value('tracking'));
-			finish(shipped ? 'Order marked as shipped.' : 'Enter a carrier and tracking number after picking every part.', shipped);
+			const carrier = value('carrier');
+			const tracking = value('tracking');
+			ask(`Ship ${order.id}?`, 'This closes the demo order and deducts its picked stock.', 'Mark as shipped', () => {
+				const shipped = demo.ship(order, carrier, tracking);
+				finish(shipped ? 'Order marked as shipped.' : 'Enter a carrier and tracking number after picking every part.', shipped);
+			});
 		}
 	}, { signal: listeners.signal });
 }

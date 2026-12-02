@@ -9,7 +9,8 @@ import '../../styles/staff.css';
 			<ul><li><a href="/">Home</a></li><li aria-current="page">Staff Portal</li></ul>
 		</nav>
 		<div class="staff-header">
-			<div>
+			<div class="staff-brand">
+				<img src="/images/4rc-logo.svg" width="90" height="30" alt="4RC" />
 				<h1 class="staff-title">Staff Portal</h1>
 				<p class="staff-muted">Frontend demo. Sample data resets when you leave or reload.</p>
 			</div>
@@ -19,7 +20,9 @@ import '../../styles/staff.css';
 			<a href="#overview">Overview</a>
 			<a href="#orders">Orders</a>
 			<a href="#inventory">Inventory</a>
+			<a href="#movements">Movements</a>
 		</nav>
+		<p class="staff-feedback" id="staff-announcement" role="status"></p>
 		<div id="staff-content">
 			<section class="staff-panel staff-access">
 				<h2>Staff sign-in</h2>
@@ -31,7 +34,16 @@ import '../../styles/staff.css';
 				<a class="staff-link" href="/login/">Store account sign-in</a>
 			</section>
 		</div>
-		<p class="sr-only" id="staff-announcement" role="status"></p>
+		<dialog class="staff-dialog" id="staff-confirm" aria-labelledby="staff-confirm-title" aria-describedby="staff-confirm-copy">
+			<form method="dialog">
+				<h2 id="staff-confirm-title">Confirm action</h2>
+				<p id="staff-confirm-copy"></p>
+				<div class="staff-actions">
+					<button class="staff-button" value="dismiss" autofocus>Go back</button>
+					<button class="staff-button staff-primary" id="staff-confirm-submit" value="apply">Confirm</button>
+				</div>
+			</form>
+		</dialog>
 		<noscript><p>Enable JavaScript to try the Staff Portal demo.</p></noscript>
 	</div>
 </BaseLayout>
