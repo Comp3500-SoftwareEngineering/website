@@ -24,7 +24,10 @@ try {
 		browser('set', 'viewport', String(width), '1000');
 		check(`
 			if (document.documentElement.scrollWidth > innerWidth) throw Error('Page overflow');
-			const logo = document.querySelector('header a[aria-label="Comp3500 home"]').getBoundingClientRect();
+			const mark = document.querySelector('header a[aria-label="4RC home"] img');
+			if (!mark || !mark.complete || mark.naturalWidth === 0) throw Error('The header logo did not load');
+			if (mark.getBoundingClientRect().height < 20) throw Error('The header logo is too small to read');
+			const logo = mark.closest('a').getBoundingClientRect();
 			const nav = document.querySelector('header nav').getBoundingClientRect();
 			if (logo.right > nav.left && logo.bottom > nav.top && nav.right > logo.left && nav.bottom > logo.top) throw Error('Header logo overlaps navigation');
 			const columns = getComputedStyle(document.querySelector('.catalogue-grid')).gridTemplateColumns.split(' ').length;

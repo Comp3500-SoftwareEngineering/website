@@ -5,9 +5,8 @@
 .staff h2 { margin: 0; font-size: 1.5rem; font-weight: 650; letter-spacing: -.025em; }
 .staff h3 { margin: 0; font-size: 1.0625rem; font-weight: 650; }
 .staff-header p { margin: 4px 0 0; }
-.staff-brand { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; }
-.staff-brand img { display: block; max-width: 90px; height: auto; }
-.staff-header .staff-brand p { grid-column: 1 / -1; margin: 0; }
+.staff-brand { display: grid; gap: 4px; }
+.staff-header .staff-brand p { margin: 0; }
 .staff-summary, .staff-feedback { margin: 0; }
 .staff-feedback:not(:empty) { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: var(--color-surface); }
 .staff-stack { display: grid; gap: 12px; min-width: 0; }
