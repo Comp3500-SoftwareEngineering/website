@@ -30,16 +30,28 @@ try {
 		const element = ${bar};
 		const style = getComputedStyle(element);
 		const box = element.getBoundingClientRect();
-		if (style.position !== 'fixed' || box.top !== 0 || box.height < 2 || box.height > 4) throw Error('Bar is not a thin line at the top');
+		if (style.position !== 'fixed' || box.top !== 0 || box.height < 6 || box.height > 8) throw Error('Bar is not a 6 to 8 px line at the top: ' + box.height);
 		if (style.pointerEvents !== 'none') throw Error('Bar blocks clicks');
 		if (element.getAttribute('aria-hidden') !== 'true') throw Error('Decorative bar is announced');
 		if (document.documentElement.scrollWidth > innerWidth) throw Error('Bar causes overflow');
-		if (box.width > innerWidth / 2) throw Error("Bar first appears almost full: " + box.width);
+		if (box.right > innerWidth / 2) throw Error('Bar first appears almost full: ' + box.right);
+		if (style.boxShadow !== 'none' || style.borderTopWidth !== '0px' || style.borderBottomWidth !== '0px') throw Error('Bar has a border or a shadow');
+		if (getComputedStyle(element, '::after').content !== 'none') throw Error('Bar has an extra box at its tip');
+		if ((style.maskImage.match(/gradient/g) ?? []).length !== 2) throw Error('Edges are hard: expected a fade downwards and at the tip, got ' + style.maskImage);
+		if (!style.backgroundImage.includes('gradient')) throw Error('Bar is a flat colour');
+		for (const [, r, g, b] of style.backgroundImage.matchAll(/rgba?[(]([0-9]+), ([0-9]+), ([0-9]+)/g)) {
+			if (Math.max(r, g, b) - Math.min(r, g, b) > 8) throw Error('Bar is not grey to black: ' + [r, g, b].join(' '));
+		}
+		if (getComputedStyle(element, '::before').animationName === 'none') throw Error('No moving sheen');
+		if (getComputedStyle(element, '::before').backgroundSize !== '200% 100%') throw Error('Sheen repeats along the bar and cuts it into segments');
 		window.probe.element = element;
-		window.probe.firstWidth = box.width;
+		window.probe.firstWidth = box.right;
 	`);
-	wait(`${bar}.getBoundingClientRect().width > window.probe.firstWidth + 10`);
-	check(`if (${bar}.getBoundingClientRect().width >= innerWidth) throw Error('Full before the page arrived');`);
+	wait(`${bar}.getBoundingClientRect().right > window.probe.firstWidth + 10`);
+	check(`if (${bar}.getBoundingClientRect().right >= innerWidth) throw Error('Full before the page arrived');`);
+	browser('set', 'media', 'light', 'reduced-motion');
+	check(`if (getComputedStyle(${bar}, '::before').animationName !== 'none') throw Error('Sheen ignores reduced motion');`);
+	browser('set', 'media', 'light');
 
 	check('window.probe.hold = false; window.probe.release.splice(0).forEach((go) => go());');
 	wait("location.pathname === '/build/'");
@@ -58,7 +70,7 @@ try {
 			window.probe.hold = true;
 			setTimeout(() => {
 				document.addEventListener('astro:before-preparation', () => requestAnimationFrame(() => {
-					window.probe.restart = document.querySelector('.page-progress').getBoundingClientRect().width;
+					window.probe.restart = document.querySelector('.page-progress').getBoundingClientRect().right;
 				}), { once: true });
 				document.querySelector('header nav a[href="/build/"]').click();
 			}, 220);
@@ -67,7 +79,7 @@ try {
 	`);
 	wait('window.probe.restart !== undefined');
 	check(`
-		if (window.probe.full !== 'scaleX(1)') throw Error('Done did not fill the bar: ' + window.probe.full);
+		if (window.probe.full !== 'translateX(0%)') throw Error('Done did not fill the bar: ' + window.probe.full);
 		if (window.probe.restart > innerWidth / 2) throw Error('A new load starts from a full bar: ' + window.probe.restart);
 		window.probe.hold = false;
 		window.probe.release.splice(0).forEach((go) => go());

@@ -52,7 +52,7 @@ const {
 	const progress = createProgress((value) => {
 		bar.classList.toggle('is-active', value !== null);
 		bar.classList.toggle('is-done', value === 1);
-		bar.style.transform = `scaleX(${value ?? 0})`;
+		bar.style.transform = `translateX(${((value ?? 0) - 1) * 100}%)`;
 		if (value === null) void bar.offsetWidth;
 	}, { set: (run, ms) => window.setTimeout(run, ms), clear: (id) => window.clearTimeout(id) });
 
