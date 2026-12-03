@@ -25,7 +25,7 @@ input[type='search'] { border: 0; }
 .brand-heading { position: relative; padding-left: 20px; }
 .brand-heading::before { content: ''; position: absolute; left: 0; top: 0.18em; bottom: 0.18em; width: 4px; border-radius: 2px; background: var(--color-brand); }
 .brand-heading::after { content: ''; position: absolute; left: 10px; top: 0.32em; bottom: 0.32em; width: 3px; border-radius: 2px; background: var(--color-brand-accent); }
-.product-action svg, .btn-action svg { color: var(--color-brand); }
+.product-action svg { color: var(--color-brand); }
 .product-link:is(:hover, :focus-visible) .product-action svg { color: var(--color-paper); }
 h1, h2, h3 { font-style: normal; min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .product-link { display: grid; height: 100%; color: var(--color-ink); border-radius: 8px; transition: background-color var(--duration-state) ease; }
