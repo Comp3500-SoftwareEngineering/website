@@ -58,7 +58,7 @@ Do not weaken the property, remove a snapshot mode or reduce the input space to 
 
 `build-session.ts` runs as-is. The interleaving harness injects an atomic storage contract; `tests/storage.browser.mjs` checks that `build-storage.ts` implements it using IndexedDB. The UI's write/refresh steps are mirrored by the harness, while `test:builder` covers user interactions and reload.
 
-Sync commit: `e6c9170`. Changes since `5c2c66a` that reach this check: `serverBuildStorage` turns `403 mfa_required` into `MfaRequiredError`, a kind of `UnauthorizedError`. On a read, `signedInOrLocal` then falls back to this browser's storage; on a save it throws, so `BuildSession` keeps the draft. `build-storage.ts`, `build.astro`, the test files and the browser fixtures changed only in comments, a button class and two extracted helpers. Historical sync `5f4dc85` recorded the original localStorage comparison and its cached-read counterexample.
+Sync commit: `e6c9170`. Changes since `5c2c66a` that reach this check: `serverBuildStorage` turns `403 mfa_required` into `MfaRequiredError`, a kind of `UnauthorizedError`. On a read, `signedInOrLocal` then falls back to this browser's storage; on a save it throws, so `BuildSession` keeps the draft. `tests/build-server-storage.test.mjs` gained three tests for that path. `build-storage.ts`, `build.astro`, the other test files and the browser fixtures changed only in comments, a button class and two extracted helpers. Historical sync `5f4dc85` recorded the original localStorage comparison and its cached-read counterexample.
 
 ## Limits
 
