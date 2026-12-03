@@ -2,7 +2,11 @@ name: Preview address
 
 on:
   pull_request:
-    types: [opened, reopened]
+    types: [opened, reopened, synchronize]
+
+concurrency:
+  group: preview-comment-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   comment:
@@ -14,6 +18,7 @@ jobs:
       - name: Comment the preview address on our domain
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -25,4 +30,9 @@ jobs:
             echo 'No preview address for this branch name.'
             exit 0
           fi
-          gh pr comment "$PR_NUMBER" --body "Preview: https://$name-dev-store.4realcomputer.com (ready after the Cloudflare build finishes)"
+          body=$(printf '%s\n' \
+            "Preview: https://$name-dev-store.4realcomputer.com" \
+            "" \
+            "Latest commit: ${HEAD_SHA:0:7} (shown once its Cloudflare build finishes, usually within two minutes)." \
+            "This address always follows the branch. The links with 8 characters in Cloudflare's comment are one fixed build each.")
+          gh pr comment "$PR_NUMBER" --edit-last --create-if-none --body "$body"
