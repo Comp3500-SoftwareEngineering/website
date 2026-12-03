@@ -28,16 +28,20 @@ If it prints anything else, or fails, stop and tell the user that only UmmItKin 
    ./unit-checking.sh
    ```
 4. Set `"version"` in `package.json` to the version without the `v`.
-5. Write the notes to `docs/releases/vX.Y.Z.md` from the commits since the last tag (`git describe --tags --abbrev=0`, or the whole history for the first release). One bullet per user-visible change, under at most three `##` headings. No title, no commit hashes, no tooling chores.
+5. Write the notes to `docs/releases/vX.Y.Z.md` from the commits since the last tag (`git describe --tags --abbrev=0`, or the whole history for the first release). One bullet per user-visible change, under at most three `##` headings. No title, no tooling chores. End each bullet with the short hashes of its commits and who wrote them; leave that off a bullet that is not about a change, such as a limitation.
    ```md
    ## Features
-   - …
+   - … (abc1234 by @login, def5678 by @other)
 
    ## Fixes
-   - …
+   - … (abc1234, def5678 by @login)
 
    ## Contributors
    @login @login
+   ```
+   Take each hash and its author from the range, not from memory, and check that every user-visible commit is in a bullet:
+   ```sh
+   gh api --paginate repos/{owner}/{repo}/compare/PREV_TAG...main --jq '.commits[] | "\(.sha[0:7]) @\(.author.login) \(.commit.message | split("\n")[0])"'
    ```
    List the GitHub login of everyone with a commit in the range. GitHub shows their avatars on the release only when the notes @mention them:
    ```sh
