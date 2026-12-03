@@ -11,9 +11,9 @@ import '../../styles/staff.css';
 		<div class="staff-header">
 			<div class="staff-brand">
 				<h1 class="staff-title">Staff Portal</h1>
-				<p class="staff-muted">Frontend demo. Sample data resets when you leave or reload.</p>
+				<p class="staff-muted">A few sample orders and parts. Changes are saved.</p>
 			</div>
-			<button type="button" class="staff-button" id="staff-reset" hidden>Reset demo</button>
+			<button type="button" class="staff-button" id="staff-reset" hidden>Reset sample data</button>
 		</div>
 		<nav class="staff-nav" aria-label="Staff navigation" hidden>
 			<a href="#overview">Overview</a>
@@ -39,19 +39,35 @@ import '../../styles/staff.css';
 				</div>
 			</form>
 		</dialog>
-		<noscript><p>Enable JavaScript to try the Staff Portal demo.</p></noscript>
+		<noscript><p>Enable JavaScript to use the Staff Portal.</p></noscript>
 	</div>
 </BaseLayout>
 
 <script>
 	import { navigate } from 'astro:transitions/client';
-	import { accessToken } from '../../lib/auth';
+	import { accessToken, apiUrl } from '../../lib/auth';
 	import { hasStaffAccess } from '../../lib/staff-access';
 	import { mountStaffPortal } from '../../lib/staff-portal';
+	import { staffStore } from '../../lib/staff-store';
+
 	document.addEventListener('astro:page-load', async () => {
 		const page = document.querySelector('#staff-demo');
-		if (!page) return;
-		const allowed = hasStaffAccess(await accessToken().catch(() => null));
-		if (allowed && page.isConnected) mountStaffPortal(navigate);
+		if (!page || !hasStaffAccess(await accessToken().catch(() => null))) return;
+		const notice = (title: string, text: string) => {
+			const content = page.querySelector('#staff-content');
+			if (!content) return;
+			content.querySelector('h2')!.textContent = title;
+			content.querySelector('p')!.textContent = text;
+			content.querySelector('a')!.hidden = true;
+		};
+		if (!apiUrl) return notice('Staff data is unavailable', 'This site is not connected to the staff data service.');
+		notice('Loading staff data', 'One moment.');
+		const store = staffStore({ baseUrl: apiUrl, getToken: accessToken });
+		try {
+			const data = await store.load();
+			if (page.isConnected) mountStaffPortal(navigate, store, data);
+		} catch (error) {
+			notice('Staff data could not be loaded', error instanceof Error ? error.message : 'Please try again.');
+		}
 	});
 </script>

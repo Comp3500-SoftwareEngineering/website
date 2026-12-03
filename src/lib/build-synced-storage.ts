@@ -1,9 +1,11 @@
-import type { BuildStorage } from './build-storage';
-import { UnauthorizedError } from './build-server-storage';
+import type { BuildStorage, LocalBuildStorage } from './build-storage';
+import { UnauthorizedError, type ServerBuildStorage } from './build-server-storage';
 
-export function syncedBuildStorage(local: BuildStorage, server: BuildStorage): BuildStorage {
-	const mirrorBestEffort = async (raw: string) => {
+export function syncedBuildStorage(local: LocalBuildStorage, server: ServerBuildStorage): BuildStorage {
+	const ownsLocal = async (account: string | undefined) => account !== undefined && local.claim(account);
+	const mirrorBestEffort = async (raw: string, account: string | undefined) => {
 		try {
+			if (!(await ownsLocal(account))) return;
 			const current = await local.read();
 			if (current !== raw) await local.compareAndSet(current, raw);
 		} catch {
@@ -14,19 +16,21 @@ export function syncedBuildStorage(local: BuildStorage, server: BuildStorage): B
 	return {
 		async read() {
 			const remote = await server.read();
+			const account = server.account();
 			if (remote !== null) {
-				await mirrorBestEffort(remote);
+				await mirrorBestEffort(remote, account);
 				return remote;
 			}
 			const own = await local.read();
-			if (own === null) return null;
+			if (own === null || !(await ownsLocal(account)) || server.account() !== account) return null;
 			if (await server.compareAndSet(null, own)) return own;
 			return server.read();
 		},
 
 		async compareAndSet(expected, raw) {
+			const account = server.account();
 			if (!(await server.compareAndSet(expected, raw))) return false;
-			await mirrorBestEffort(raw);
+			await mirrorBestEffort(raw, account);
 			return true;
 		},
 	};

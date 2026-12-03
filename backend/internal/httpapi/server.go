@@ -34,6 +34,7 @@ type Server struct {
 	AllowedOrigins []string
 	ProductsJSON   []byte
 	Products       store.ProductStore
+	Staff          store.StaffStore
 
 	live    atomic.Pointer[snapshot]
 	adminMu sync.Mutex
@@ -98,6 +99,11 @@ func (s *Server) Handler() http.Handler {
 	handle("DELETE /v1/me", s.authenticated(s.deleteMe))
 	handle("GET /v1/state", s.authenticated(s.getState))
 	handle("PUT /v1/state", s.authenticated(s.putState))
+	if s.Staff != nil {
+		handle("GET /v1/staff/data", s.staffOnly(s.getStaff))
+		handle("PUT /v1/staff/data", s.staffOnly(s.putStaff))
+		handle("DELETE /v1/staff/data", s.staffOnly(s.resetStaff))
+	}
 	if s.Products != nil {
 		handle("PUT /v1/admin/products/{slug}", s.adminOnly(s.putProduct))
 		handle("DELETE /v1/admin/products/{slug}", s.adminOnly(s.deleteProduct))

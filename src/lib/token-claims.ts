@@ -1,4 +1,5 @@
 interface TokenClaims {
+	sub?: string;
 	aal?: string;
 	amr?: (string | { method: string })[];
 	app_metadata?: { role?: unknown };
