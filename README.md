@@ -75,7 +75,7 @@ Others: `builder`, `search`, `progress`, `storage`, `rename`, `sync`, `mfa`, `su
 
 ## Deploy
 
-Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/` and has no public deployment yet.
+Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. A preview is also at `https://<branch-name>-dev-store.4realcomputer.com`, forwarded by [`preview-router/`](preview-router/README.md), which is deployed by hand. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/` and has no public deployment yet.
 
 ## More
 
