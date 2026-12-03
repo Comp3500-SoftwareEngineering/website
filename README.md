@@ -56,7 +56,7 @@ MongoDB holds the catalogue, saved builds and staff data. An empty database fill
 
 ## Check before you commit
 
-There is no CI for tests. One script runs the type check, tests, build, Go checks and both Docker builds:
+One script runs the type check, tests, build, Go checks and both Docker builds. GitHub Actions runs it on every pull request and push to `main`; run it before you commit too:
 
 ```sh
 ./unit-checking.sh
