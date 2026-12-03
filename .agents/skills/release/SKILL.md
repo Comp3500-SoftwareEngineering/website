@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a versioned release of the COMP/3500 storefront. Bumps package.json, writes minimal release notes, and creates an annotated git tag. Use when the user asks to release, tag, or ship a version such as v0.1.0. Only the GitHub user UmmItKin may release.
+description: Cut a versioned release of the 4RC storefront. Bumps package.json, writes minimal release notes, and creates an annotated git tag. Use when the user asks to release, tag, or ship a version such as v0.1.0. Only the GitHub user UmmItKin may release.
 disable-model-invocation: true
 ---
 
@@ -17,14 +17,15 @@ If it prints anything else, or fails, stop and tell the user that only UmmItKin 
 ## Steps
 
 1. Take the version from the user, for example `v0.1.0`. Use semver with a leading `v`.
-2. Require a clean `main` that contains `origin/main`:
+2. Require a clean tree exactly at `origin/main`. A detached `HEAD` is fine (the normal state with `jj`); the local `main` branch may be old, so do not rely on it:
    ```sh
-   git status --porcelain          # must be empty
-   git fetch && git merge-base --is-ancestor origin/main HEAD
+   git status --porcelain                                      # must be empty
+   git fetch --tags
+   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]   # must succeed
    ```
-3. Run the checks. Stop on any failure:
+3. Run the checks (type check, tests, build, Go and both Docker images; needs Go and a running Docker). Stop on any failure:
    ```sh
-   bun run check && bun test && bun run build
+   ./unit-checking.sh
    ```
 4. Set `"version"` in `package.json` to the version without the `v`.
 5. Write the notes to `docs/releases/vX.Y.Z.md` from the commits since the last tag (`git describe --tags --abbrev=0`, or the whole history for the first release). One bullet per user-visible change, under at most three `##` headings. No title, no commit hashes, no tooling chores.
@@ -52,9 +53,9 @@ If it prints anything else, or fails, stop and tell the user that only UmmItKin 
 
 ## Publishing
 
-Do not push and do not create a GitHub release. UmmItKin pushes and publishes:
+Do not push and do not create a GitHub release. UmmItKin pushes and publishes. Pushing to `main` deploys the live site; the backend is not deployed by it.
 
 ```sh
-git push origin main vX.Y.Z
+git push origin HEAD:main vX.Y.Z
 gh release create vX.Y.Z --title vX.Y.Z --notes-file docs/releases/vX.Y.Z.md
 ```
