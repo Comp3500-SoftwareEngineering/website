@@ -253,8 +253,10 @@ function movementList(demo: StaffDemo, filters: URLSearchParams) {
 				<table class="staff-table staff-movement-table">
 					<thead><tr><th scope="col">Part</th><th scope="col">Movement</th><th scope="col">On hand</th><th scope="col">Reserved</th><th scope="col">Order</th></tr></thead>
 					<tbody>${rows.map(({ product, movement }) => `<tr>
-						<th scope="row"><a class="staff-link" href="#inventory/${escape(product.slug)}">${escape(product.name)}</a>
-							<div class="staff-muted staff-id">${escape(product.code)}</div></th>
+						<th scope="row"><a class="staff-product" href="#inventory/${escape(product.slug)}">
+							${photo(product)}<span><span class="staff-link">${escape(product.name)}</span>
+								<span class="staff-muted staff-id">${escape(product.code)}</span></span>
+						</a></th>
 						<td>${escape(movement.label)}<div class="staff-muted">${dateText(movement.date)} HKT · ${escape(movement.actor)}</div></td>
 						<td class="staff-delta">${movementQuantity(movement.onHand)}</td><td class="staff-delta">${movementQuantity(movement.reserved)}</td>
 						<td>${movement.orderId ? `<a class="staff-link staff-id" href="#orders/${escape(movement.orderId)}">#${escape(movement.orderId)}</a>` : '—'}</td>
