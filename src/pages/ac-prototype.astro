@@ -3,6 +3,7 @@ import { Image } from 'astro:assets';
 import BackToTop from '../components/BackToTop.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import { categories, products, productSlug } from '../data/products';
+import { storefrontHome } from '../lib/storefront-home';
 import northImage from '../../public/images/products/north.webp';
 import '../styles/global.css';
 import '../styles/ac-prototype.css';
@@ -49,7 +50,7 @@ const featured = products.filter((product) => product.image && featuredImages.ha
 		<a href="#content" class="skip-link">Skip to content</a>
 		<header class="ac-header">
 			<div class="ac-shell ac-header-row">
-				<a href="/" class="ac-brand" aria-label="4RC home">
+				<a href={storefrontHome} class="ac-brand" aria-label="4RC home">
 					<img src="/images/4rc-logo.svg" width="102" height="34" alt="" />
 				</a>
 				<nav class="ac-desktop-nav" aria-label="Main navigation">

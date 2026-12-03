@@ -20,10 +20,17 @@ test('the tab icon is the 4RC mark on a square canvas', () => {
 	expect(width).toBe(height);
 });
 
-test('the prototype logo links to the storefront homepage', () => {
+test('storefront home links use the A+C homepage route', () => {
+	expect(read('src/lib/storefront-home.ts')).toContain("storefrontHome = '/ac-prototype/'");
 	const logo = read('src/pages/ac-prototype.astro').match(/<a\b[^>]*\bclass="ac-brand"[^>]*>/)?.[0];
-	expect(logo).toContain('href="/"');
+	expect(logo).toContain('href={storefrontHome}');
 	expect(logo).toContain('aria-label="4RC home"');
+	expect(read('src/components/SiteHeader.astro').match(/<a\b[^>]*\baria-label="4RC home"[^>]*>/)?.[0]).toContain('href={storefrontHome}');
+	expect(read('src/components/SiteHeader.astro')).toMatch(/<a href=\{storefrontHome\}[^>]*>Home<\/a>/);
+	expect(read('src/components/SiteFooter.astro')).toContain("[storefrontHome, 'Home']");
+	for (const page of ['products/index', 'staff/index']) {
+		expect(read(`src/pages/${page}.astro`)).toContain('<a href={storefrontHome}>Home</a>');
+	}
 });
 
 test('the staff page does not repeat the logo the header already shows', () => {

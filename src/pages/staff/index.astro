@@ -1,12 +1,13 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { storefrontHome } from '../../lib/storefront-home';
 import '../../styles/staff.css';
 ---
 
 <BaseLayout title="Staff Portal | Comp3500-SoftwareEngineering" noindex>
 	<div class="shell staff" id="staff-demo">
 		<nav class="breadcrumbs text-sm text-muted" aria-label="Breadcrumb">
-			<ul><li><a href="/">Home</a></li><li aria-current="page">Staff Portal</li></ul>
+			<ul><li><a href={storefrontHome}>Home</a></li><li aria-current="page">Staff Portal</li></ul>
 		</nav>
 		<div class="staff-header">
 			<div class="staff-brand">
