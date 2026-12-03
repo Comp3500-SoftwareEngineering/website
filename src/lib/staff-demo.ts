@@ -1,7 +1,5 @@
-import catalogue from '../data/catalogue.json';
-import type { Product } from '../data/products';
+import { products, productSlug, type Product } from '../data/products';
 import { matchesSearch, productSearchText } from './catalogue';
-import { parsePrice } from './custom-build';
 
 export const orderLabels = {
 	pending: 'To reserve',
@@ -45,16 +43,21 @@ export interface StockMovement {
 	orderId?: string;
 }
 
-const startingStock = new Map([
-	['amd-ryzen-7-7800x3d', 6],
-	['asus-tuf-gaming-geforce-rtx-4070-super', 1],
-	['b650-steel-wifi', 4],
-	['flare-x5-32-gb', 8],
-	['samsung-990-pro-2-tb', 12],
-	['rm850e', 5],
-]);
+const MAX_MOVEMENTS = 500;
 
 type DemoProduct = Product & { slug: string };
+
+export interface StockRecord {
+	slug: string;
+	onHand: number;
+	reserved: number;
+	movements: StockMovement[];
+}
+
+export interface StaffData {
+	orders: DemoOrder[];
+	stock: StockRecord[];
+}
 
 interface DemoStock {
 	product: DemoProduct;
@@ -123,55 +126,21 @@ export function staffMovements(demo: StaffDemo, filters: URLSearchParams) {
 		.sort((a, b) => Date.parse(b.movement.date) - Date.parse(a.movement.date));
 }
 
-const customers = {
-	1048: ['Adrian Wong', 'Kowloon Bay', '2026-12-01'],
-	1047: ['Natalie Leung', 'Sha Tin', '2026-12-01'],
-	1046: ['Marcus Ho', 'Kennedy Town', '2026-11-30'],
-	1045: ['Elaine Lau', 'Tsuen Wan', '2026-11-30'],
-	1044: ['Oscar Cheng', 'Tseung Kwan O', '2026-11-29'],
-} as const;
-
-export function createStaffDemo() {
-	const inventory = (catalogue.products as unknown as DemoProduct[]).map<DemoStock>((product) => ({
-		product,
-		onHand: startingStock.get(product.slug) ?? 0,
-		reserved: 0,
-		movements: [],
-	}));
+export function createStaffDemo(data: StaffData) {
+	const { orders, stock: records } = structuredClone(data);
+	const parts = new Map(products.map((product) => [productSlug(product), product]));
+	const unlisted = records.filter((record) => !parts.has(record.slug));
+	const inventory = records.flatMap<DemoStock>(({ slug, onHand, reserved, movements }) => {
+		const product = parts.get(slug);
+		return product ? [{ product: { ...product, slug }, onHand, reserved, movements }] : [];
+	});
 
 	const stock = (slug: string) => inventory.find((item) => item.product.slug === slug);
 
-	function order(id: keyof typeof customers, items: [string, number][]): DemoOrder {
-		const [name, district, day] = customers[id];
-		const created = `${day}T${String(id - 1038).padStart(2, '0')}:00:00+08:00`;
-		return {
-			id: `SO-${id}`,
-			created,
-			lines: items.map(([slug, quantity]) => {
-				const item = stock(slug);
-				if (!item) throw new Error('Unknown demo product');
-				return { slug, quantity, picked: 0, unitPrice: parsePrice(item.product.price) };
-			}),
-			customer: {
-				name, email: `${name.toLowerCase().replace(' ', '.')}@example.com`, phone: `+852 0000 ${id}`,
-				deliveryAddress: `Unit ${1049 - id}, Example Trade Centre, ${district}, Hong Kong`,
-			},
-			notes: id === 1048 ? [{ text: 'Include the component boxes with the order.', date: '2026-12-01T10:15:00+08:00' }] : [],
-			history: [{ status: 'pending', date: created }],
-			state: { status: 'pending' },
-		};
-	}
-
-	const gpu = 'asus-tuf-gaming-geforce-rtx-4070-super';
-	const ram = 'flare-x5-32-gb';
-	const ssd = 'samsung-990-pro-2-tb';
-	const orders = [
-		order(1048, [[ram, 2], [ssd, 1]]),
-		order(1047, [[gpu, 2]]),
-		order(1046, [['amd-ryzen-7-7800x3d', 1], ['b650-steel-wifi', 1]]),
-		order(1045, [[ssd, 1]]),
-		order(1044, [['rm850e', 1]]),
-	];
+	const snapshot = (): StaffData => ({
+		orders,
+		stock: [...inventory.map(({ product, onHand, reserved, movements }) => ({ slug: product.slug, onHand, reserved, movements })), ...unlisted],
+	});
 
 	function setOrderState(order: DemoOrder, state: OrderState, date: string) {
 		if (order.state.status !== state.status) order.history.push({ status: state.status, date });
@@ -189,6 +158,7 @@ export function createStaffDemo() {
 		item.onHand += movement.onHand;
 		item.reserved += movement.reserved;
 		item.movements.unshift({ ...movement, actor: 'Demo staff' });
+		item.movements.length = Math.min(item.movements.length, MAX_MOVEMENTS);
 	}
 
 	function moveOrder(order: DemoOrder, label: MovementType, onHand: number, reserved: number, date: string) {
@@ -253,14 +223,7 @@ export function createStaffDemo() {
 		return true;
 	}
 
-	for (const seededOrder of orders.slice(2)) {
-		reserve(seededOrder, '2026-12-01T11:00:00+08:00');
-		if (seededOrder.id === 'SO-1046') continue;
-		for (const line of seededOrder.lines) pick(seededOrder, line, line.quantity, '2026-12-01T11:30:00+08:00');
-		if (seededOrder.id === 'SO-1044') ship(seededOrder, 'SF Express', 'SF-DEMO-1044', '2026-12-01T12:30:00+08:00');
-	}
-
-	return { orders, inventory, stock, shortage, reserve, pick, ship, cancel, updateStock, addNote };
+	return { orders, inventory, stock, shortage, reserve, pick, ship, cancel, updateStock, addNote, snapshot };
 }
 
 export type StaffDemo = ReturnType<typeof createStaffDemo>;

@@ -337,3 +337,32 @@ func TestAlgorithmAllowListIsIndependentOfKeyType(t *testing.T) {
 		}
 	}
 }
+
+func TestStaffIsStaffOrAdminFromAppMetadataOnly(t *testing.T) {
+	cases := []struct {
+		name  string
+		extra jwt.MapClaims
+		want  bool
+	}{
+		{"staff", jwt.MapClaims{"app_metadata": map[string]any{"role": "staff"}}, true},
+		{"admin", jwt.MapClaims{"app_metadata": map[string]any{"role": "admin"}}, true},
+		{"customer", jwt.MapClaims{"app_metadata": map[string]any{"role": "customer"}}, false},
+		{"capital", jwt.MapClaims{"app_metadata": map[string]any{"role": "Staff"}}, false},
+		{"self-set", jwt.MapClaims{"user_metadata": map[string]any{"role": "staff"}}, false},
+		{"none", jwt.MapClaims{}, false},
+	}
+	for _, tc := range cases {
+		if got := isStaff(tokenClaims{AppMetadata: marshalled(t, tc.extra["app_metadata"])}); got != tc.want {
+			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+}
+
+func marshalled(t *testing.T, v any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
