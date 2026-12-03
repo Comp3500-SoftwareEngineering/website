@@ -10,7 +10,6 @@
 	--ac-paper: #f8f8f2;
 	--ac-ink: #182923;
 	--ac-muted: #46574e;
-	--ac-line: #d4ddd5;
 	--ac-forest: #17352a;
 	--ac-focus: #005a32;
 	--ac-display: 'Chakra Petch', var(--font-body);
@@ -33,7 +32,6 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 }
 
 .ac-header {
-	border-bottom: 1px solid var(--ac-line);
 	background: #fff;
 	padding-top: env(safe-area-inset-top, 0px);
 }
@@ -64,8 +62,8 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 	gap: 0.5rem;
 	min-height: 3rem;
 	padding-inline: 0.75rem;
-	border: 1px solid var(--ac-line);
 	border-radius: 0.5rem;
+	background: #f3f4f0;
 	cursor: pointer;
 	list-style: none;
 	font-weight: 600;
@@ -77,14 +75,13 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 	position: absolute;
 	inset-block-start: 0.625rem;
 	inset-inline-end: 0;
-	background: #edf2eb;
+	background: #e4ebe2;
 }
 
 .ac-disclosure nav {
 	grid-column: 1 / -1;
 	display: grid;
 	margin-top: 0.25rem;
-	border-block: 1px solid var(--ac-line);
 }
 
 .ac-disclosure nav a,
@@ -102,7 +99,7 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 	grid-column: 1 / -1;
 	display: flex;
 	min-width: 0;
-	border: 1px solid #9cae9f;
+	border: 1px solid #787878;
 	border-radius: 0.5rem;
 	background: #f7f9f6;
 }
@@ -177,7 +174,6 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 
 .ac-primary {
 	padding-inline: 1rem;
-	border: 1px solid var(--ac-forest);
 	border-radius: 0.5rem;
 	background: var(--ac-forest);
 	color: #fff;
@@ -191,7 +187,6 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 	grid-template-rows: minmax(0, 1fr) auto;
 	min-width: 0;
 	overflow: clip;
-	border: 1px solid #cbd9cb;
 	border-radius: 0.875rem;
 	background: #e4ede2;
 }
@@ -213,7 +208,6 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 	justify-content: space-between;
 	gap: 0.75rem;
 	padding: 0.75rem 1rem;
-	border-top: 1px solid #cbd9cb;
 	background: #edf2e9;
 }
 
@@ -234,22 +228,20 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 	width: 1.75rem;
 	height: 1.75rem;
 	place-items: center;
-	border: 1px solid #a8b8a9;
-	border-radius: 50%;
 	color: var(--ac-forest);
 	font-size: 1rem;
 	line-height: 1;
 }
 
-:is(.ac-spotlight, .ac-tile, .ac-product):hover .ac-arrow {
-	border-color: var(--ac-forest);
-	background: var(--ac-forest);
-	color: #fff;
+.ac-spotlight:hover strong,
+.ac-tile:hover h3,
+.ac-product:hover h3 {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
 }
 
 .ac-section {
 	padding-block: clamp(1.25rem, 3vw, 2.25rem) clamp(2.5rem, 6vw, 5rem);
-	border-top: 1px solid var(--ac-line);
 	container-type: inline-size;
 }
 
@@ -288,7 +280,6 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 	height: 100%;
 	overflow: clip;
 	padding: 0.75rem;
-	border: 1px solid #d0dbd0;
 	border-radius: 0.625rem;
 }
 
@@ -324,7 +315,6 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 	flex-direction: column;
 	height: 100%;
 	overflow: clip;
-	border: 1px solid var(--ac-line);
 	border-radius: 0.625rem;
 	background: #fff;
 }
@@ -364,7 +354,6 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 	margin-top: 0;
 	padding-inline-end: calc(4rem + env(safe-area-inset-right, 0px));
 	padding-bottom: calc(1.75rem + env(safe-area-inset-bottom, 0px));
-	border-top: 1px solid var(--ac-line);
 }
 
 @container (max-width: 20rem) {
