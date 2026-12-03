@@ -1,6 +1,6 @@
 # Backend API (v1)
 
-A small Go service that stores each signed-in user's saved builds. The static site stays the owner of the catalogue (`src/data/products.ts`); the backend only validates against it.
+A small Go service that stores each signed-in user's saved builds. MongoDB owns the catalogue: the service loads it at startup, validates saved builds against it and serves it at `GET /v1/products`; the static site is built from a committed snapshot of it (`src/data/catalogue.json`). Administrators can change products through the API (see Admin endpoints); the snapshot is then refreshed by hand.
 
 ## Principles
 
@@ -15,9 +15,12 @@ Every endpoint except `GET /healthz`, `GET /readyz` and `GET /v1/products` needs
 
 - signed with `ES256` or `RS256` (no `none`, no `HS*`), key chosen by `kid`;
 - `iss` equals the configured issuer; `aud` equals `authenticated`; `exp` is present and in the future (30 s clock skew);
-- `role` is `authenticated`, `sub` is a non-empty string, and `is_anonymous` is not true.
+- `role` is `authenticated`, `sub` is a non-empty string, and `is_anonymous` is not true;
+- the sign-in completed a second factor: `aal` is `aal2` or `aal3`. The one exception is a sign-in whose `amr` methods are all `oauth` (Google), which may stay at `aal1`. Anything else, including a missing or unknown `amr`, needs `aal2`. `amr` may be a list of `{method, timestamp}` objects or of plain strings. A token that fails any earlier check is `401`; only a token that is otherwise valid gets the `403` below, so an invalid token never learns anything about its second factor.
 
-Authorization uses `sub` only. `user_metadata` is never read (users can edit it).
+Authorization uses `sub` only, except for the admin endpoints. `user_metadata` is never read (users can edit it).
+
+A user is an administrator only when `app_metadata.role` is the exact string `admin` and the token is `aal2` or `aal3`. Any other shape of `app_metadata` means not an administrator. The `oauth` exception above does not apply: a Google sign-in that stayed at `aal1` is not an administrator, so every administrator must enrol TOTP. The default is deny.
 
 ## Endpoints
 
@@ -28,7 +31,7 @@ No auth. `200 {"status":"ok"}`. Liveness only: it does not look at MongoDB.
 No auth. `200 {"status":"ready"}` when the storage answers a ping within 2 seconds, otherwise `503 {"error":"not_ready",...}` (the cause goes to the log, not the response). The container health check (`/api -healthcheck`) uses it.
 
 ### `GET /v1/products`
-No auth. The catalogue as stored in MongoDB: `{"categories":[{"id","name"}],"products":[{"slug",...}]}`. It is loaded once at startup, so restart the API after changing a product. `Cache-Control: public, max-age=60`. Absent (`404`) with `STORE=memory`.
+No auth. The catalogue as stored in MongoDB: `{"categories":[{"id","name"}],"products":[{"slug",...}]}`. It is loaded at startup and again after every successful admin write, so a product edited through the admin API shows up at once. A change made directly in MongoDB needs an API restart. `Cache-Control: public, max-age=60`. Absent (`404`) with `STORE=memory`.
 
 ### `GET /v1/me`
 `200 {"id":"<sub>"}`.
@@ -46,6 +49,41 @@ Body: `{"state": <State>}`.
 
 ### `DELETE /v1/me`
 Clears the caller's synced builds and returns `204`. The account ID and version stay in MongoDB. A later `GET /v1/state` returns `state: null` with the next version, starting at `1` if the account had never saved. Repeating the delete while the state is clear keeps that version. The next explicit `PUT` must send the current version in `If-Match`. Guest builds are kept separately in the browser.
+
+### Admin endpoints
+
+Both need `Authorization: Bearer <token>` of an administrator (see Authentication) and exist only with `STORE=mongo`; with `STORE=memory` they answer `404 not_found`.
+
+#### `PUT /v1/admin/products/{slug}`
+Creates or replaces one product. Headers: `Content-Type: application/json`. Body: one product object. `{slug}` must be the product name lower-cased, with every run of characters other than `a-z` and `0-9` replaced by one `-` and leading and trailing `-` removed (the rule of `productSlug` in `src/data/products.ts`). A `slug` field in the body is optional and must equal the path.
+- `201 {"slug":"...","created":true}` for a new product.
+- `200 {"slug":"...","created":false}` when it replaced one. A replace drops fields that are no longer sent and keeps the product's place in the list.
+- `422 invalid_request` for a rule violation (the message names the field). `413` when the body is over 64 KiB. `415 unsupported_media_type` when the content type is not JSON. `400 invalid_request` for malformed JSON or unknown fields.
+
+#### `DELETE /v1/admin/products/{slug}`
+`204`, and a second call also answers `204`. `400 invalid_request` for a malformed slug. `409 conflict` when it would delete the last product, because the API refuses to start with an empty catalogue.
+
+After every successful write the API reloads the catalogue from MongoDB, so `GET /v1/products` and the validation of saved builds change at once, with no restart. The static site does not change: run `bun run sync:catalogue`, review the diff and commit it. Deleting a product that users already have in a saved build does not change their stored builds, but the next save of such a build is refused with `422` until the part is removed.
+
+Every successful write logs `product saved` or `product deleted` with `slug`, `admin` (the user id from the token) and `request_id`.
+
+Product limits, enforced by `internal/product`:
+
+| Field | Limit |
+| --- | --- |
+| `category` | a catalogue category id (`processors`, `graphics`, `motherboards`, `memory`, `storage`, `power`, `cases`, `cooling`) |
+| `kind` | must belong to the category: `cpu`, `gpu`, `board`, `ram`, `storage`, `psu`, `case`, `cooler` in that order |
+| `name` | 1 to 80 printable ASCII characters |
+| `code` | 1 to 40 characters |
+| `price` | like `HK$ 1,399`: whole dollars, 1 to 999,999, comma groups of three |
+| `spec` | 1 to 200 characters |
+| `specifications` | 1 to 30 rows, each a `[label, value]` pair of 1 to 100 characters |
+| `image` | optional; a `.webp`, `.png` or `.jpg` path under `/images/products/` |
+| `imageAlt` | up to 120 characters |
+| `searchBrands` | up to 10 entries of 1 to 40 characters |
+| `latest`, `featured` | optional |
+| `match` | optional: `socket`, `wattage` (0 to 5000), `memoryGeneration`, `formFactor`, `supportedFormFactors` (up to 6), `m2Slots` (0 to 10), `storageInterface` (`M.2` or `SATA`) |
+| text fields | no control characters and no direction-changing characters |
 
 ## State
 
@@ -76,7 +114,7 @@ Limits, enforced by `internal/state` (the server rejects, it does not silently r
 
 ## Errors
 
-All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `invalid_request` (400, 422), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
+All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `forbidden` (403), `invalid_request` (400, 422), `conflict` (409), `unsupported_media_type` (415), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
 
 ## CORS
 
@@ -95,11 +133,13 @@ Allowed origins come from `ALLOWED_ORIGINS` (exact `scheme://host[:port]`, no wi
 | `MONGO_URI` | required with `STORE=mongo` | `mongodb://` or `mongodb+srv://`; must carry credentials unless every host is localhost |
 | `MONGO_DB` | `comp3500` | database name, 1 to 38 characters of `A-Z a-z 0-9 _ -` |
 
-## Supabase project checklist (do this before P1 integration)
+## Supabase project checklist (do this before using real accounts)
 
 Use a separate project for development.
 
 1. Auth, JWT Signing Keys: create an asymmetric key (ES256 or RS256) and rotate to it. Open `<project>/auth/v1/.well-known/jwks.json`: it must list a key. An empty list means the project still signs with the legacy shared secret and this service cannot verify its tokens.
 2. Auth, Sign In / Providers: disable anonymous sign-ins. Keep email (magic link) and Google.
 3. Auth, URL Configuration: add `http://localhost:4321/login/` for development. Production: the exact `https://store.4realcomputer.com/login/`, no wildcard.
-4. Do not give this service the `service_role` key. It only needs the public JWKS.
+4. Auth, Multi-Factor: enable TOTP enrolment and verification. Email sign-ins must finish a TOTP step before this service accepts them; Google sign-ins do not. Enable no other OAuth provider, because every `oauth` sign-in skips the second factor.
+5. To make someone an administrator, set `app_metadata.role` to `admin` on their user (dashboard, or SQL on `auth.users.raw_app_meta_data`), never `user_metadata`. They must also have a verified TOTP factor, even if they sign in with Google.
+6. Do not give this service the `service_role` key. It only needs the public JWKS.

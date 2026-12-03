@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BuildSession } from '../src/lib/build-session.ts';
-import { serverBuildStorage, UnauthorizedError } from '../src/lib/build-server-storage.ts';
+import { MfaRequiredError, serverBuildStorage, UnauthorizedError } from '../src/lib/build-server-storage.ts';
 import { choosePart, serialize } from '../src/lib/custom-build.ts';
 
 function fakeApi({ users = { 'token-a': 'a', 'token-b': 'b' } } = {}) {
@@ -163,4 +163,18 @@ test('token refresh for the same account still allows a save', async () => {
 	account = testAccount('token-refreshed', 'a');
 	assert.equal(await storage.compareAndSet(null, withCpu()), true);
 	assert.deepEqual(api.docs.get('a').state, JSON.parse(withCpu()));
+});
+
+const refuse = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+test('a sign-in that still owes a second factor is told apart from a rejected session', async () => {
+	const storage = client({ fetch: refuse(403, { error: 'mfa_required' }) });
+	await assert.rejects(() => storage.read(), (error) => error instanceof MfaRequiredError && error instanceof UnauthorizedError && /two-factor/i.test(error.message));
+});
+
+test('other forbidden answers are real errors, not a sign-in problem', async () => {
+	for (const body of [{ error: 'forbidden' }, {}, { error: 'mfa_required_not' }]) {
+		const storage = client({ fetch: refuse(403, body) });
+		await assert.rejects(() => storage.read(), (error) => !(error instanceof UnauthorizedError) && /403/.test(error.message));
+	}
 });

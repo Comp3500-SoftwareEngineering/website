@@ -1,3 +1,6 @@
+import { methodNames, needsSecondFactor } from './mfa';
+import { tokenClaims } from './token-claims';
+
 export const apiUrl: string | undefined = import.meta.env.PUBLIC_API_URL || undefined;
 export const devIssuerUrl: string | undefined = import.meta.env.PUBLIC_DEV_ISSUER_URL || undefined;
 const supabaseConfigured = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY);
@@ -14,5 +17,12 @@ export async function buildAccount(): Promise<BuildAccount | null> {
 	const { getSupabase } = await import('./supabase');
 	const { data } = await getSupabase().auth.getSession();
 	const session = data.session;
-	return session ? { id: `supabase:${session.user.id}`, token: session.access_token } : null;
+	if (!session) return null;
+	const claims = tokenClaims(session.access_token);
+	if (!claims || needsSecondFactor(claims.aal, methodNames(claims.amr))) return null;
+	return { id: `supabase:${session.user.id}`, token: session.access_token };
+}
+
+export async function accessToken(): Promise<string | null> {
+	return (await buildAccount())?.token ?? null;
 }

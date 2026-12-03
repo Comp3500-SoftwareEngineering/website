@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { browserSession } from './helpers/browser.mjs';
+import { totp } from './helpers/totp.mjs';
 
 const site = process.env.TEST_URL ?? 'http://localhost:4321';
 const api = process.env.API_URL ?? 'http://localhost:8080';
@@ -12,10 +13,11 @@ const deviceA = browserSession(`storefront-sync-a-${process.pid}`);
 const deviceB = browserSession(`storefront-sync-b-${process.pid}`);
 const read = (device, expression) => JSON.parse(device('eval', expression).trim());
 
-async function token(address = email) {
-	const response = await fetch(`${issuer}/dev/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: address }) });
-	assert.equal(response.status, 200, `the dev issuer must list ${address}`);
-	return (await response.json()).access_token;
+async function forgetAuthenticator(address = email) {
+	const login = await fetch(`${issuer}/dev/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: address }) });
+	assert.equal(login.status, 200, `the dev issuer must list ${address}`);
+	const reset = await fetch(`${issuer}/dev/mfa`, { method: 'DELETE', headers: { Authorization: `Bearer ${(await login.json()).access_token}` } });
+	assert.equal(reset.status, 204);
 }
 
 async function serverState(bearer) {
@@ -31,11 +33,19 @@ function signIn(device, address) {
 	device('click', '#dev-form button[type="submit"]');
 }
 
+function completeSecondFactor(device, knownSecret, steps = 0) {
+	device('wait', '--fn', 'document.querySelector("#mfa-panel:not([hidden])")');
+	const secret = knownSecret ?? read(device, 'document.querySelector("#mfa-secret").textContent');
+	device('fill', '#mfa-code', totp(secret, { steps }));
+	device('click', '#mfa-form button[type="submit"]');
+	return secret;
+}
+
 const builderReady = (device) => device('wait', '--fn', 'document.querySelector("#custom-build:not([inert])")');
 const total = (device) => read(device, 'document.querySelector("#build-total").textContent');
 
-const bearer = await token();
-await fetch(`${api}/v1/me`, { method: 'DELETE', headers: { Authorization: `Bearer ${bearer}` } });
+await forgetAuthenticator();
+let bearer;
 
 try {
 	signIn(deviceA, stranger);
@@ -44,7 +54,13 @@ try {
 
 	deviceA('fill', '#dev-email', email);
 	deviceA('click', '#dev-form button[type="submit"]');
+	deviceA('wait', '--fn', 'document.querySelector("#mfa-setup:not([hidden])")');
+	assert.equal(read(deviceA, 'localStorage.getItem("comp3500.dev-session")'), null, 'before the code the device is not signed in');
+	const secret = completeSecondFactor(deviceA);
 	deviceA('wait', '--fn', 'document.querySelector("#dev-user").textContent.includes("Signed in locally")');
+	console.log('Device A sets up an authenticator and signs in with its code.');
+	bearer = read(deviceA, 'JSON.parse(localStorage.getItem("comp3500.dev-session")).accessToken');
+	await fetch(`${api}/v1/me`, { method: 'DELETE', headers: { Authorization: `Bearer ${bearer}` } });
 	deviceA('open', `${site}/build/`);
 	builderReady(deviceA);
 	deviceA('eval', 'document.querySelector("[data-results=processors] [data-part=ryzen-5-7600]").click()');
@@ -60,6 +76,9 @@ try {
 	console.log(`Device A saved to the account (version ${saved.version}).`);
 
 	signIn(deviceB, email.toUpperCase());
+	deviceB('wait', '--fn', 'document.querySelector("#mfa-panel:not([hidden])")');
+	assert.equal(read(deviceB, 'document.querySelector("#mfa-setup").hidden'), true, 'a returning user is not asked to enrol again');
+	completeSecondFactor(deviceB, secret, 1);
 	deviceB('wait', '--fn', 'document.querySelector("#dev-user").textContent.includes("Signed in locally")');
 	deviceB('open', `${site}/build/`);
 	builderReady(deviceB);
@@ -71,17 +90,20 @@ try {
 	deviceB('open', `${site}/login/`);
 	deviceB('wait', '--fn', 'document.querySelector("#dev-sign-out")');
 	deviceB('click', '#dev-sign-out');
+	deviceB('wait', '--fn', '!localStorage.getItem("comp3500.dev-session")');
 	deviceB('open', `${site}/build/`);
 	builderReady(deviceB);
 	assert.equal(read(deviceB, 'document.querySelector("#build-selected").textContent'), '0 of 8 selected', 'signed-out visitors cannot see the account build');
 	console.log('After signing out, the account build is no longer shown.');
 
 	if (secondEmail) {
-		const secondBearer = await token(secondEmail);
+		await forgetAuthenticator(secondEmail);
+		signIn(deviceB, secondEmail);
+		completeSecondFactor(deviceB);
+		deviceB('wait', '--fn', 'document.querySelector("#dev-user").textContent.includes("Signed in locally")');
+		const secondBearer = read(deviceB, 'JSON.parse(localStorage.getItem("comp3500.dev-session")).accessToken');
 		const before = await serverState(secondBearer);
 		assert.equal(before.version, 0, 'use a fresh second test account to check the first visit');
-		signIn(deviceB, secondEmail);
-		deviceB('wait', '--fn', 'document.querySelector("#dev-user").textContent.includes("Signed in locally")');
 		deviceB('open', `${site}/build/`);
 		builderReady(deviceB);
 		assert.equal(read(deviceB, 'document.querySelector("#build-selected").textContent'), '0 of 8 selected');
@@ -90,8 +112,9 @@ try {
 	}
 	console.log('Sync passed.');
 } finally {
-	await fetch(`${api}/v1/me`, { method: 'DELETE', headers: { Authorization: `Bearer ${bearer}` } });
+	await forgetAuthenticator();
+	if (bearer) await fetch(`${api}/v1/me`, { method: 'DELETE', headers: { Authorization: `Bearer ${bearer}` } });
 	for (const device of [deviceA, deviceB]) {
-		try { device('close'); } catch { continue; }
+		try { device('close'); } catch { }
 	}
 }

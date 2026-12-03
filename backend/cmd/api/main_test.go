@@ -46,7 +46,7 @@ func TestRunEndToEnd(t *testing.T) {
 	}()
 	base := "http://" + <-addr
 
-	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{"iss": issuerSrv.URL, "aud": "authenticated", "sub": "u1", "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix()})
+	tok := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{"iss": issuerSrv.URL, "aud": "authenticated", "sub": "u1", "role": "authenticated", "exp": time.Now().Add(time.Hour).Unix(), "aal": "aal2", "amr": []map[string]string{{"method": "totp"}}})
 	tok.Header["kid"] = "k1"
 	signed, _ := tok.SignedString(key)
 

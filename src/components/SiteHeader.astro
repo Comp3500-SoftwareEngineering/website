@@ -1,10 +1,11 @@
 ---
+import Searchwindow from './Searchwindow.astro';
 const path = Astro.url.pathname;
 ---
 <header class="bg-secondary">
 	<div class="shell grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-3 md:min-h-[84px] md:grid-cols-[184px_minmax(0,1fr)_auto] md:items-center md:gap-8">
 		<div class="flex items-center justify-between">
-			<a href="/" class="inline-flex min-h-11 flex-col justify-center" aria-label="Comp3500 home"><span class="text-xl font-800 tracking-tight sm:text-2xl">COMP<span class="text-accent">/</span>3500</span><span class="mt-1 hidden text-xs tracking-wide text-muted sm:block">PC components</span></a>
+			<a href="/" class="inline-flex min-h-11 flex-col justify-center" aria-label="4RC home"><img src="/images/4rc-logo.svg" width="90" height="30" alt="" class="block" /><span class="mt-1 hidden text-xs tracking-wide text-muted sm:block">PC components</span></a>
 		</div>
 		<form action="/products/" role="search" class="relative col-span-2 row-start-2 w-full md:col-span-1 md:row-start-auto">
 			<input id="search-category" name="category" type="hidden" disabled />
@@ -28,3 +29,5 @@ const path = Astro.url.pathname;
 		form { grid-column: 1; grid-row: 3; }
 	}
 </style>
+
+<Searchwindow />

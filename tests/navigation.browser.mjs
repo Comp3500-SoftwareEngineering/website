@@ -1,7 +1,6 @@
 import { browserSession } from './helpers/browser.mjs';
 import { categories, products, productSlug } from '../src/data/products.ts';
 
-// Requires agent-browser and a running dev or preview server.
 const session = process.env.BROWSER_SESSION ?? `storefront-navigation-${process.pid}`;
 const baseUrl = process.env.TEST_URL ?? 'http://localhost:4321';
 const browser = browserSession(session);
@@ -25,7 +24,10 @@ try {
 		browser('set', 'viewport', String(width), '1000');
 		check(`
 			if (document.documentElement.scrollWidth > innerWidth) throw Error('Page overflow');
-			const logo = document.querySelector('header a[aria-label="Comp3500 home"]').getBoundingClientRect();
+			const mark = document.querySelector('header a[aria-label="4RC home"] img');
+			if (!mark || !mark.complete || mark.naturalWidth === 0) throw Error('The header logo did not load');
+			if (mark.getBoundingClientRect().height < 20) throw Error('The header logo is too small to read');
+			const logo = mark.closest('a').getBoundingClientRect();
 			const nav = document.querySelector('header nav').getBoundingClientRect();
 			if (logo.right > nav.left && logo.bottom > nav.top && nav.right > logo.left && nav.bottom > logo.top) throw Error('Header logo overlaps navigation');
 			const columns = getComputedStyle(document.querySelector('.catalogue-grid')).gridTemplateColumns.split(' ').length;
@@ -37,7 +39,7 @@ try {
 	browser('click', 'a.btn-action');
 	wait("location.pathname === '/products/' && document.querySelector('#result-count')?.textContent === 'Products: 32'");
 	for (const product of products) {
-		// Keep automated history updates below Chromium's navigation flood limit.
+		// Chrome limits history updates (see ui.bombadil.sh), so space the clicks out.
 		browser('wait', '500');
 		browser('click', 'header nav a[href="/products/"]');
 		wait("!location.search && document.querySelector('#result-count')?.textContent === 'Products: 32'");

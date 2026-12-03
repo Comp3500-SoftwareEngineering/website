@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"math/big"
@@ -82,25 +83,43 @@ func verifier(t *testing.T, issuerURL, jwksURL string) *auth.Verifier {
 	return v
 }
 
-func TestListedEmailGetsATokenTheAPIAccepts(t *testing.T) {
+func signIn(t *testing.T, url, email string) string {
+	t.Helper()
+	token := login(t, url, email)
+	secret, r := enroll(t, url, token)
+	if r.status != 200 {
+		t.Fatalf("enroll %s: %+v", email, r)
+	}
+	r = call(t, url, "/dev/mfa/verify", token, `{"code":"`+hotp(secret, totpCounter(time.Now()), totpDigits)+`"}`)
+	if r.status != 200 {
+		t.Fatalf("verify %s: %+v", email, r)
+	}
+	return r.json["access_token"].(string)
+}
+
+func TestListedEmailGetsATokenTheAPIAcceptsOnlyAfterTheSecondFactor(t *testing.T) {
 	_, srv := start(t, "me@example.com")
 	v := verifier(t, srv.URL, srv.URL+"/.well-known/jwks.json")
-	claims, err := v.Verify(login(t, srv.URL, "me@example.com"))
+	if _, err := v.Verify(login(t, srv.URL, "me@example.com")); !errors.Is(err, auth.ErrMFARequired) {
+		t.Fatalf("a first-factor token is not enough: %v", err)
+	}
+	claims, err := v.Verify(signIn(t, srv.URL, "me@example.com"))
 	if err != nil || !strings.HasPrefix(claims.Sub, "dev-") {
 		t.Fatalf("%+v %v", claims, err)
 	}
-	same, err := v.Verify(login(t, srv.URL, "  ME@Example.COM "))
-	if err != nil || same.Sub != claims.Sub {
-		t.Fatalf("the same person must get the same subject: %+v %v", same, err)
+	first := claimsOf(t, login(t, srv.URL, "me@example.com"))["sub"]
+	normalised := claimsOf(t, login(t, srv.URL, "  "+strings.ToUpper("me@example.com")+" "))["sub"]
+	if first != normalised || first != claims.Sub {
+		t.Fatalf("the same person must get the same subject: %v %v %v", first, normalised, claims.Sub)
 	}
 }
 
 func TestSubjectsDifferPerEmail(t *testing.T) {
 	_, srv := start(t, "a@example.com", "b@example.com")
 	v := verifier(t, srv.URL, srv.URL+"/.well-known/jwks.json")
-	a, _ := v.Verify(login(t, srv.URL, "a@example.com"))
-	b, _ := v.Verify(login(t, srv.URL, "b@example.com"))
-	if a.Sub == "" || a.Sub == b.Sub {
+	a, errA := v.Verify(signIn(t, srv.URL, "a@example.com"))
+	b, errB := v.Verify(signIn(t, srv.URL, "b@example.com"))
+	if errA != nil || errB != nil || a.Sub == "" || a.Sub == b.Sub {
 		t.Fatalf("%q %q", a.Sub, b.Sub)
 	}
 }
@@ -109,7 +128,7 @@ func TestOnlyListedEmailsGetATokenOrEnumerationHints(t *testing.T) {
 	_, srv := start(t, "me@example.com")
 	for name, email := range map[string]string{
 		"other person":      "you@example.com",
-		"suffix lookalike":  "me@example.com.evil.example",
+		"suffix lookalike":  "me@example.com" + ".evil.example",
 		"prefix lookalike":  "xme@example.com",
 		"plus addressing":   "me+1@example.com",
 		"other domain":      "me@example.org",
@@ -266,7 +285,22 @@ func TestEndToEndWithTheRealAPI(t *testing.T) {
 	}).Handler())
 	defer api.Close()
 
-	token := login(t, dev.URL, "me@example.com")
+	put := func(token string) int {
+		req, _ := http.NewRequest("PUT", api.URL+"/v1/state", strings.NewReader(`{"state":{"activeId":"1","builds":[{"id":"1","name":"B","parts":{}}]}}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("If-Match", `"0"`)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if got := put(login(t, dev.URL, "me@example.com")); got != 403 {
+		t.Fatalf("a first-factor token must be refused with 403, got %d", got)
+	}
+	token := signIn(t, dev.URL, "me@example.com")
 	req, _ := http.NewRequest("PUT", api.URL+"/v1/state", strings.NewReader(`{"state":{"activeId":"1","builds":[{"id":"1","name":"B","parts":{}}]}}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("If-Match", `"0"`)
@@ -287,5 +321,119 @@ func TestEndToEndWithTheRealAPI(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != 401 {
 		t.Fatalf("no token: %d", res.StatusCode)
+	}
+}
+
+func startWithAdmins(t *testing.T, emails, admins []string) (*Issuer, *httptest.Server) {
+	t.Helper()
+	var h http.Handler
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.ServeHTTP(w, r) }))
+	t.Cleanup(srv.Close)
+	i, err := New(Config{IssuerURL: srv.URL, Emails: emails, AdminEmails: admins, AllowedOrigins: []string{origin}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h = i.Handler()
+	return i, srv
+}
+
+func appMetadata(t *testing.T, token string) map[string]any {
+	t.Helper()
+	m, _ := claimsOf(t, token)["app_metadata"].(map[string]any)
+	if m == nil {
+		t.Fatal("every token carries app_metadata")
+	}
+	return m
+}
+
+func aal2Token(t *testing.T, i *Issuer, srv, loginEmail string) string {
+	t.Helper()
+	now := time.Unix(1_700_000_000, 0)
+	i.now = func() time.Time { return now }
+	token, _ := firstFactor(t, srv, loginEmail)
+	secret, _ := enroll(t, srv, token)
+	r := call(t, srv, "/dev/mfa/verify", token, `{"code":"`+hotp(secret, totpCounter(now), 6)+`"}`)
+	if r.status != 200 {
+		t.Fatalf("verify: %+v", r)
+	}
+	return r.json["access_token"].(string)
+}
+
+func TestOrdinaryEmailHasNoRole(t *testing.T) {
+	i, srv := startWithAdmins(t, []string{"me@example.com", "boss@example.com"}, []string{"boss@example.com"})
+	first, _ := firstFactor(t, srv.URL, "me@example.com")
+	second := aal2Token(t, i, srv.URL, "me@example.com")
+	for _, tok := range []string{first, second} {
+		m := appMetadata(t, tok)
+		if _, has := m["role"]; has || m["provider"] != "email" {
+			t.Fatalf("ordinary app_metadata: %v", m)
+		}
+	}
+}
+
+func TestAdminEmailHasTheRoleOnBothTokens(t *testing.T) {
+	i, srv := startWithAdmins(t, []string{"me@example.com", "boss@example.com"}, []string{"boss@example.com"})
+	first, _ := firstFactor(t, srv.URL, "boss@example.com")
+	second := aal2Token(t, i, srv.URL, "boss@example.com")
+	for _, tok := range []string{first, second} {
+		m := appMetadata(t, tok)
+		if m["role"] != "admin" || m["provider"] != "email" {
+			t.Fatalf("admin app_metadata: %v", m)
+		}
+	}
+	if claimsOf(t, first)["aal"] != "aal1" || claimsOf(t, second)["aal"] != "aal2" {
+		t.Fatal("the issuer does not skip the second factor for admins")
+	}
+}
+
+func TestAdminMatchUsesTheNormalizedEmail(t *testing.T) {
+	i, srv := startWithAdmins(t, []string{"boss@example.com", "bos@example.com"}, []string{"  " + strings.ToUpper("boss@example.com") + " "})
+	first, _ := firstFactor(t, srv.URL, "  "+strings.ToUpper("boss@example.com")+" ")
+	if appMetadata(t, first)["role"] != "admin" {
+		t.Fatal("a differently written admin email still gets the role")
+	}
+	if appMetadata(t, aal2Token(t, i, srv.URL, " "+strings.ToUpper("boss@example.com")))["role"] != "admin" {
+		t.Fatal("the aal2 token too")
+	}
+	lookalike, _ := firstFactor(t, srv.URL, "bos@example.com")
+	if _, has := appMetadata(t, lookalike)["role"]; has {
+		t.Fatal("a lookalike is not an admin")
+	}
+}
+
+func TestRoleIsNeverInUserMetadata(t *testing.T) {
+	i, srv := startWithAdmins(t, []string{"boss@example.com"}, []string{"boss@example.com"})
+	first, _ := firstFactor(t, srv.URL, "boss@example.com")
+	for _, tok := range []string{first, aal2Token(t, i, srv.URL, "boss@example.com")} {
+		if _, has := claimsOf(t, tok)["user_metadata"]; has {
+			t.Fatal("user_metadata must not be set")
+		}
+	}
+}
+
+func TestNewChecksAdminEmails(t *testing.T) {
+	base := Config{IssuerURL: "http://x", Emails: []string{"me@example.com"}}
+	for name, admins := range map[string][]string{
+		"not allowed":    {"other@example.com"},
+		"one of two bad": {"me@example.com", "other@example.com"},
+		"unusable":       {"oops"},
+	} {
+		c := base
+		c.AdminEmails = admins
+		_, err := New(c)
+		if err == nil {
+			t.Errorf("%s: expected an error", name)
+		} else if strings.Contains(err.Error(), "other@example.com") {
+			t.Errorf("%s: the error echoes the email: %v", name, err)
+		}
+	}
+	for name, admins := range map[string][]string{
+		"empty": nil, "duplicates": {"me@example.com", " ME@example.com"},
+	} {
+		c := base
+		c.AdminEmails = admins
+		if _, err := New(c); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

@@ -20,11 +20,11 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			<div id="build-actions" class="flex flex-wrap gap-1">
 				<button id="build-rename" type="button" class="btn-ghost build-text-button">Rename</button>
 				<button id="build-share" type="button" class="btn-ghost build-text-button">Share</button>
-				<button id="build-delete" type="button" class="btn-ghost build-text-button">Delete</button>
+				<button id="build-delete" type="button" class="btn-ghost build-text-button btn-danger">Delete</button>
 			</div>
 			<div id="build-confirm" class="flex flex-wrap items-center gap-2" hidden>
 				<p id="build-confirm-text" class="m-0 text-sm"></p>
-				<button id="build-confirm-delete" type="button" class="btn-ghost build-text-button">Delete</button>
+				<button id="build-confirm-delete" type="button" class="btn-ghost build-text-button btn-danger">Delete</button>
 				<button id="build-confirm-cancel" type="button" class="btn-ghost build-text-button">Cancel</button>
 			</div>
 		</div>
@@ -207,8 +207,10 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 	const localKey = apiUrl ? `${STORAGE_KEY}.guest` : STORAGE_KEY;
 	const local = indexedBuildStorage(() => localStorage, undefined, localKey);
 	let current: { accountId: string | null; session: BuildSession } | undefined;
-	let changes: BroadcastChannel | undefined;
-	try { changes = new BroadcastChannel(localKey); } catch { /* Storage events still notify other tabs. */ }
+	const tryOpenChannel = () => {
+		try { return new BroadcastChannel(localKey); } catch { return undefined; }
+	};
+	const changes = tryOpenChannel();
 	window.addEventListener('beforeunload', (event) => {
 		if (current?.session.dirty || document.querySelector('#build-tabs input')) event.preventDefault();
 	});
@@ -665,7 +667,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		render();
 		measureBar();
 	};
-	// Unlock the page even if setup throws, so a script error cannot leave it unclickable.
 	document.addEventListener('astro:page-load', () => {
 		void init().finally(() => { document.querySelector<HTMLElement>('#custom-build')?.removeAttribute('inert'); });
 	});

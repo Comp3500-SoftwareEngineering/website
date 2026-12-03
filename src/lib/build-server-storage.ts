@@ -2,12 +2,22 @@ import type { BuildStorage } from './build-storage';
 import type { BuildAccount } from './auth';
 
 export class UnauthorizedError extends Error {}
+export class MfaRequiredError extends UnauthorizedError {}
 
 interface Options {
 	baseUrl: string;
 	accountId: string;
 	getAccount: () => Promise<BuildAccount | null>;
 	fetch?: typeof fetch;
+}
+
+async function errorCode(response: Response): Promise<unknown> {
+	try {
+		const body: unknown = await response.clone().json();
+		return body && typeof body === 'object' && 'error' in body ? body.error : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 export function serverBuildStorage({ baseUrl, accountId, getAccount, fetch: request = fetch }: Options): BuildStorage {
@@ -21,6 +31,7 @@ export function serverBuildStorage({ baseUrl, accountId, getAccount, fetch: requ
 		if (init.ifMatch) headers['If-Match'] = init.ifMatch;
 		const response = await request(`${baseUrl}/v1/state`, { method, headers, body: init.body });
 		if (response.status === 401) throw new UnauthorizedError('Session rejected');
+		if (response.status === 403 && (await errorCode(response)) === 'mfa_required') throw new MfaRequiredError('Finish two-factor setup on the sign-in page to sync your builds');
 		return response;
 	};
 

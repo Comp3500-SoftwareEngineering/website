@@ -1,15 +1,10 @@
-# build output
 dist/
-# local design prototypes
 .prototype/
-# generated types
 .astro/
 .codegraph/
 
-# dependencies
 node_modules/
 
-# logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -18,19 +13,15 @@ pnpm-debug.log*
 
 /deploy/docker-compose.override.yml
 
-# environment variables
 .env
 .env.production
 .env.local
 .env.*.local
 
-# macOS-specific files
 .DS_Store
 
-# jetbrains setting folder
 .idea/
 
-# agent tooling
 .hallmark/
 .agents/*
 !.agents/skills/
@@ -39,7 +30,6 @@ pnpm-debug.log*
 !.agents/skills/verify-build-session/
 !.agents/skills/verify-share-link/
 !.agents/skills/release/
-# Installed third-party skills stay local; project verify skills are committed in .agents/skills and linked from .claude/skills.
 .claude/*
 !.claude/skills/
 .claude/skills/*
@@ -48,7 +38,6 @@ pnpm-debug.log*
 !.claude/skills/verify-share-link
 !.claude/skills/release
 
-# Local feature planning notes
 /docs/build-compatibility/*.md
 /docs/build-match/*.md
 /docs/custom-build/*.md

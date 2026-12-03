@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs the Bombadil UI test (tests/ui.bombadil.ts) in a headless Chromium started here.
 # Bombadil acts about 25 times a second, which trips Chrome's limit of roughly 200 history updates
 # per 10 s. Chrome then ignores Astro's pushState and the URL stops following the page.
 # No person clicks that fast, so this browser turns the limit off with --disable-ipc-flooding-protection.
