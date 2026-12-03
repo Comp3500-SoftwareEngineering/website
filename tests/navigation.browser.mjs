@@ -42,6 +42,14 @@ try {
 	`);
 	browser('click', 'a.btn-action');
 	wait("location.pathname === '/products/' && document.querySelector('#result-count')?.textContent === 'Products: 32'");
+	browser('eval', 'scrollTo(0, 900)');
+	wait('scrollY > 800');
+	check(`
+		const row = document.querySelector('.category-horizontal').parentElement;
+		const box = row.getBoundingClientRect();
+		if (!row.contains(document.elementFromPoint(box.left + box.width / 2, 2))) throw Error('Products show above the stuck category row');
+	`);
+	browser('eval', 'scrollTo(0, 0)');
 	for (const product of products) {
 		// Chrome limits history updates (see ui.bombadil.sh), so space the clicks out.
 		browser('wait', '500');
