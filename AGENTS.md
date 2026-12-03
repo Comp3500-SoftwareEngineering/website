@@ -10,6 +10,8 @@ bun run build                         # static site into dist/
 bun test                              # all *.test.mjs in tests/ (~10 s, the share-link sweep dominates)
 bun test tests/custom-build.test.mjs  # one file
 bun test -t "quantity is a whole"     # one test by name
+./unit-checking.sh                    # check, test, build, go vet/test and both Docker images; needs Go and a running Docker
+git config core.hooksPath .githooks   # once per clone: run unit-checking.sh before every commit (`git commit --no-verify` skips it)
 ```
 
 There is no GitHub Actions CI, so run `check`, `test` and `build` yourself before pushing. Cloudflare Workers Builds deploys `main` and builds a preview for every other branch; `wrangler.jsonc` (with its empty `previews` block) configures it, and the preview build fails without that block. The browser tests are not run automatically.

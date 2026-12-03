@@ -5,74 +5,80 @@
 [![Bun](https://img.shields.io/badge/Bun-F9F1E1?style=flat-square&logo=bun&logoColor=black)](https://bun.sh)
 [![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
 
-A PC hardware storefront: a static Astro site, plus an optional Go API that saves signed-in users' builds.
+4RC, a PC hardware storefront: a static Astro site with a Go API and MongoDB behind its signed-in features. Live at <https://store.4realcomputer.com> (site only, sign-in is not set up there).
 
-- `/products/` lists every part, with search and category filters kept in the URL.
+## Pages
+
+- `/products/` lists every part, with search and category filters kept in the URL. The header search opens a search window.
 - `/products/<slug>/` shows one part.
-- `/build/` picks one part per category, sets quantities, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link.
-
-The catalogue lives in MongoDB. `src/data/catalogue.json` is its committed snapshot, which the site is built from, and `docker compose up` loads it into an empty database.
+- `/build/` picks parts, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link.
+- `/login/` signs in with Google or an email link. Email accounts also enter a 6-digit authenticator code.
+- `/staff/` is the staff portal: sample orders and stock saved in MongoDB, for `staff` and `admin` accounts.
 
 ## Quick start
+
+Site only, needs [Bun](https://bun.sh):
 
 ```sh
 bun install
 bun run astro dev --background   # status | stop | logs
 ```
 
-Check before you push (there is no CI):
+Everything (site, API, MongoDB), also needs Docker:
 
 ```sh
-bun run check   # types
-bun test        # unit and exhaustive tests, about 10 s
-bun run build   # static site into dist/
+./restart.sh          # Linux
+./restart-macos.sh    # macOS
+./restart.sh stop     # data is kept
 ```
 
-## Sign-in and sync (optional)
+On Windows use `.\restart-windows.ps1`. The first run writes `deploy/.env` with random database passwords. Then choose how to sign in:
 
-Without these settings the site works on its own and `/login/` says sign-in is unavailable.
+- **Real accounts (Supabase).** Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `deploy/.env`. Step-by-step guide in Traditional Chinese: [`setup.md`](setup.md).
+- **Local test sign-in.** Copy `deploy/docker-compose.override.example.yml` to `deploy/docker-compose.override.yml` and set `DEV_ALLOWED_EMAILS`. No Supabase or email needed. See [`deploy/README.md`](deploy/README.md).
 
-**Real accounts.** Step-by-step guide in Traditional Chinese: [`setup.md`](setup.md). In short, create a Supabase project, enable email links and Google, enable TOTP multi-factor authentication, and allow each `/login/` redirect URL. Email accounts must set up an authenticator app (secret key, 6-digit code that changes every 30 seconds) and the API refuses them until they have; Google accounts are exempt, except administrators, who always need it. Set at build time:
+The site is at <http://localhost:4321>. `deploy/.env` and the override file are gitignored.
+
+## Roles
+
+Roles come from `app_metadata.role`, which users cannot change themselves.
+
+- `staff` can use the staff portal. [`setup.md`](setup.md) shows how to set it.
+- `admin` can also add, replace and delete products through `/v1/admin/products/<slug>` (needs the authenticator code, Google sign-ins included). There is no admin page.
+- With the local test sign-in, list an email in `DEV_ADMIN_EMAILS` to make it `admin`.
+
+## Data
+
+MongoDB holds the catalogue, saved builds and staff data. An empty database fills itself:
+
+- Catalogue: from `src/data/catalogue.json`, its committed snapshot, which the site is also built from.
+- Staff orders and stock: from `backend/internal/staff/seed.json`.
+
+## Check before you commit
+
+There is no CI for tests. One script runs the type check, tests, build, Go checks and both Docker builds:
 
 ```sh
-PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-PUBLIC_API_URL=https://your-api.example.com
+./unit-checking.sh
+git config core.hooksPath .githooks   # once per clone: run it before every git commit
 ```
 
-**Local development.** Docker Compose runs the API, MongoDB and a local issuer that signs in only the emails you list:
+It needs Go and a running Docker. `git commit --no-verify` skips it. Git hooks do not run for `jj`. Install `docker-buildx` to avoid Docker's legacy builder warning.
+
+## Browser tests
 
 ```sh
-cd deploy
-cp .env.example .env                                                 # put random passwords in it
-cp docker-compose.override.example.yml docker-compose.override.yml   # set DEV_ALLOWED_EMAILS
-docker compose up --build
-cd .. && PUBLIC_API_URL=http://localhost:8080 PUBLIC_DEV_ISSUER_URL=http://localhost:9999 bun run astro dev --background
+TEST_URL=http://localhost:4321 bun run test:navigation
 ```
 
-Administrators (`app_metadata.role` set to `admin`, with TOTP, Google sign-ins included) can add, replace and delete products through `/v1/admin/products/<slug>`; there is no admin page yet. See [`backend/API.md`](backend/API.md).
-
-To sign in with a real Supabase project instead, put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `deploy/.env` and run the same script ([`setup.md`](setup.md)). Both `.env` and the override file are gitignored. Once they exist, `./restart.sh` (Linux), `./restart-macos.sh` or `.\restart-windows.ps1` rebuilds and restarts all of it, site included; add `stop` to stop it. Details: [`deploy/README.md`](deploy/README.md) and [`backend/API.md`](backend/API.md).
-
-## Tests
-
-```sh
-cd backend && go vet ./... && go test -race ./...
-TEST_URL=http://localhost:4321 bun run test:navigation   # also: builder, storage, rename, sync, mfa, ui
-```
-
-Browser tests need a running server and [`agent-browser`](https://github.com/vercel-labs/agent-browser). `test:storage` and `test:rename` need `astro dev`, not the built site. `test:sync` needs the backend. `test:ui` needs Chromium and Linux or macOS. See [`AGENTS.md`](AGENTS.md) for each one.
+Others: `builder`, `search`, `progress`, `storage`, `rename`, `sync`, `mfa`, `supabase`, `staff`, `ui`. They need a running server and [`agent-browser`](https://github.com/vercel-labs/agent-browser), and some need the API or a special build. [`AGENTS.md`](AGENTS.md) says what each one needs.
 
 ## Deploy
 
-Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). The backend runs with `docker compose -f docker-compose.yml up -d`.
+Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/` and has no public deployment yet.
 
-## Working with coding agents
+## More
 
-[`AGENTS.md`](AGENTS.md) has the commands, architecture and verification rules; `CLAUDE.md` links to it. Verification skills live in `.agents/skills/verify-*/`. Restore the third-party skills once after cloning:
-
-```sh
-npx skills experimental_install -y
-```
-
-On Windows, enable symlinks before cloning (`git config --global core.symlinks true` and Developer Mode).
+- [`backend/API.md`](backend/API.md): API, limits and the Supabase checklist.
+- [`AGENTS.md`](AGENTS.md): commands, architecture and verification rules for people and coding agents; `CLAUDE.md` links to it.
+- Verification skills are in `.agents/skills/verify-*/`. Restore third-party skills once with `npx skills experimental_install -y`. On Windows, enable symlinks before cloning (`git config --global core.symlinks true` and Developer Mode).
