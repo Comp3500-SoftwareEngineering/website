@@ -158,8 +158,8 @@ Sign up: https://resend.com/
 1. Add domain: `4realcomputer.com`
 2. Resend will provide DNS records (TXT / CNAME / MX)
 3. Go to Cloudflare → DNS → Records
+   - Remove any test MX records first
    - Add all Resend DNS records
-   - Keep the existing records. Resend's MX goes on the `send` subdomain, not on `4realcomputer.com` itself
 4. Return to Resend and verify the domain
 5. Copy the Resend API Key (this will be the SMTP password)
 
@@ -176,8 +176,8 @@ Project Settings → Auth → SMTP Settings
 
 ## 4. Update Auth URLs
 Authentication → URL Configuration
-- Site URL: `https://store.4realcomputer.com`
-- Redirect URLs: add `https://store.4realcomputer.com/login/` (keep `http://localhost:4321/login/` for local testing)
+- Site URL: `https://4realcomputer.com`
+- Redirect URLs: add `https://4realcomputer.com/login/`
 
 ## 5. Notes
 - This only affects Supabase Auth built-in emails (verification, password reset, invitation).
