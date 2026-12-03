@@ -122,7 +122,7 @@ const stays = async () => {
 Object.assign(cases, {
 	async 'staff land on the portal after entering the code'() {
 		await finishCode('staff');
-		await wait("location.pathname === '/staff/' && document.querySelector('#staff-content h2')?.textContent === 'Overview'");
+		await wait("location.pathname === '/staff/' && document.querySelector('#staff-content h2')?.textContent === 'Staff data is unavailable'");
 	},
 	async 'a customer stays on the sign-in page after entering the code'() {
 		await finishCode(undefined);
@@ -130,7 +130,7 @@ Object.assign(cases, {
 	},
 	async 'staff land on the portal after returning from Google'() {
 		await returnFromGoogle('staff');
-		await wait("location.pathname === '/staff/' && document.querySelector('#staff-content h2')?.textContent === 'Overview'");
+		await wait("location.pathname === '/staff/' && document.querySelector('#staff-content h2')?.textContent === 'Staff data is unavailable'");
 	},
 	async 'a customer returning from Google stays'() {
 		await returnFromGoogle(undefined);

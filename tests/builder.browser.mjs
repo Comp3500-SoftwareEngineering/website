@@ -18,6 +18,17 @@ const capture = (name) => {
 browser('open', `${baseUrl}/build/`);
 wait('document.querySelector("#custom-build:not([inert])")');
 assert.match(browser('get', 'title'), /Custom build/);
+
+browser('set', 'viewport', '1280', '900');
+const memoryCard = '.build-slot[data-slot=memory]';
+const memoryButton = `${memoryCard} [data-select-slot]`;
+browser('snapshot', '-i');
+browser('hover', memoryButton);
+wait(`document.querySelector('${memoryButton}:hover') && !document.querySelector('${memoryCard}').getAnimations({ subtree: true }).length`);
+const background = (selector) => JSON.parse(browser('eval', `getComputedStyle(document.querySelector('${selector}')).backgroundColor`));
+assert.notEqual(background(memoryCard), 'rgba(0, 0, 0, 0)', 'Hover highlights the whole category card');
+assert.equal(background(memoryButton), 'rgba(0, 0, 0, 0)', 'The category button stays transparent on hover');
+
 const viewports = [[320, 568], [390, 844], [768, 600], [1024, 600], [1024, 768], [1280, 720], [1440, 900]];
 for (const [index, [width, height]] of viewports.entries()) {
 	console.log(`Checking picker at ${width}x${height}`);

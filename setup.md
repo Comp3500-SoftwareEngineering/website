@@ -136,7 +136,7 @@ console.log(c ? { role: c.app_metadata.role, aal: c.aal, how: c.amr.map(x => x.m
 - `role: 'staff'`，`aal: 'aal1'`，沒有 `oauth`：驗證碼還沒完成。
 - `role: undefined`：舊的登入。**Sign out 再登入**。
 
-Staff Portal 是示範：資料是假的，重新整理就還原，限制只在畫面上。
+Staff Portal 的訂單和庫存是幾筆範例資料，存在 MongoDB，API 第一次啟動時自動從 `backend/internal/staff/seed.json` 匯入。操作會存起來；按「Reset sample data」還原成範例。
 
 ## 卡住了
 

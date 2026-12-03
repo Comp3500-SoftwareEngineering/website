@@ -15,8 +15,10 @@ Read this index, then follow the matching feature file.
 
 ## Features
 
-- [Catalogue search](./catalogue-search.md): header search, result count, empty state, clear search.
+- [Catalogue search](./catalogue-search.md): header search window, results on `/products/`, empty state, clear search.
 - [Category browsing](./category-browsing.md): sidebar and mobile drawer, category filter, combining with search.
 - [Product detail](./product-detail.md): open a product page and go back to its category.
 - [Custom build](./custom-build.md): pick parts, change quantities, total, compatibility status, saved builds, share link, summary.
 - [Sign-in page](./sign-in.md): what `/login/` shows in a preview build (sign-in itself needs a backend and is covered by `bun run test:sync`).
+- [Staff portal](./staff-portal.md): `/staff/` stays closed without a staff sign-in (the portal itself needs a backend and is covered by `bun run test:staff`).
+- [Page chrome](./page-chrome.md): brand, footer, tab icon and the loading bar.

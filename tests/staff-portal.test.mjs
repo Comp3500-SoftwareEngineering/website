@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createStaffDemo, filterOrders, orderTotal, staffMovements } from '../src/lib/staff-demo.ts';
 import { orderTable } from '../src/lib/staff-portal.ts';
+import fixture from './fixtures/staff-data.json';
+
+const fresh = () => createStaffDemo(structuredClone(fixture));
 
 test('orders filter by customer, order number, status and Hong Kong date, then sort without mutating the queue', () => {
-  const { orders } = createStaffDemo();
+  const { orders } = fresh();
   const original = orders.map(order => order.id);
   const find = query => filterOrders(orders, new URLSearchParams(query)).map(order => order.id);
 
@@ -20,7 +23,7 @@ test('orders filter by customer, order number, status and Hong Kong date, then s
 });
 
 test('notes and history follow accepted transitions and terminal orders stay read-only', () => {
-  const demo = createStaffDemo();
+  const demo = fresh();
   const [order, cancelled] = demo.orders;
   const [ram, ssd] = order.lines;
 
@@ -44,7 +47,7 @@ test('notes and history follow accepted transitions and terminal orders stay rea
 });
 
 test('cross-product movements show the real demo deltas and can be filtered by type and order', () => {
-  const demo = createStaffDemo();
+  const demo = fresh();
   const [order] = demo.orders;
   expect(demo.reserve(order, '2026-12-02T10:00:00+08:00')).toBe(true);
   const movements = staffMovements(demo, new URLSearchParams({ q: order.id, type: 'Reserved for order' }));
@@ -54,7 +57,7 @@ test('cross-product movements show the real demo deltas and can be filtered by t
 
 test('mobile-hidden order columns match their body cells and retain row and column scopes', async () => {
   const cells = [];
-  const markup = orderTable(createStaffDemo().orders.slice(0, 1));
+  const markup = orderTable(fresh().orders.slice(0, 1));
   await new HTMLRewriter().on('thead th, tbody th, tbody td', {
     element(cell) {
       cells.push([cell.tagName, cell.getAttribute('scope'), cell.getAttribute('class') === 'staff-secondary-column']);

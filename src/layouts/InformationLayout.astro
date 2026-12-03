@@ -1,0 +1,37 @@
+---
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+	title: string;
+	description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<BaseLayout title={`${title} | COMP/3500`} description={description}>
+	<div class="shell py-6 sm:py-10">
+		<article class="max-w-[68ch] leading-7">
+			<h1 class="m-0 text-3xl font-650 tracking-tight sm:text-4xl">{title}</h1>
+			<slot />
+		</article>
+	</div>
+</BaseLayout>
+
+<style>
+	article :global(h2) {
+		margin: 2rem 0 0;
+		font-size: 1.25rem;
+		font-weight: 650;
+	}
+
+	article :global(p) {
+		margin: 0.5rem 0 0;
+	}
+
+	article :global(a) {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		overflow-wrap: anywhere;
+	}
+</style>

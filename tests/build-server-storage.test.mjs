@@ -6,7 +6,9 @@ import { signedInOrLocal, syncedBuildStorage } from '../src/lib/build-synced-sto
 import { choosePart, serialize } from '../src/lib/custom-build.ts';
 import { memoryBuildStorage } from './helpers/build-storage.mjs';
 
-function fakeApi({ users = { 'token-a': 'a', 'token-b': 'b' } } = {}) {
+const jwt = (sub, session = 1) => `x.${btoa(JSON.stringify({ sub, session }))}.x`;
+
+function fakeApi({ users = { [jwt('a')]: 'a', [jwt('b')]: 'b' } } = {}) {
 	const docs = new Map();
 	const calls = [];
 	const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -23,7 +25,7 @@ function fakeApi({ users = { 'token-a': 'a', 'token-b': 'b' } } = {}) {
 	return { fetch, docs, calls };
 }
 
-const client = (api, token = 'token-a') => serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => token, fetch: api.fetch });
+const client = (api, token = jwt('a')) => serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => token, fetch: api.fetch });
 const state = (name = 'Build 1') => serialize({ activeId: '1', builds: [{ id: '1', name, parts: {} }] });
 const withCpu = () => serialize(choosePart(JSON.parse(state()), 'processors', 'ryzen-5-7600'));
 
@@ -68,14 +70,14 @@ test('every request carries the bearer token and the version in If-Match', async
 	await storage.compareAndSet(JSON.stringify(JSON.parse(state())), withCpu());
 	const puts = api.calls.filter((call) => call.method === 'PUT');
 	assert.deepEqual(puts.map((call) => call.headers['If-Match']), ['"0"', '"1"']);
-	assert.ok(api.calls.every((call) => call.headers.Authorization === 'Bearer token-a'));
+	assert.ok(api.calls.every((call) => call.headers.Authorization === `Bearer ${jwt('a')}`));
 	assert.ok(api.calls.every((call) => call.url === 'http://api.test/v1/state'));
 });
 
 test('users never see each other\'s saved builds', async () => {
 	const api = fakeApi();
-	const a = client(api, 'token-a');
-	const b = client(api, 'token-b');
+	const a = client(api);
+	const b = client(api, jwt('b'));
 	await a.read();
 	await a.compareAndSet(null, state('A only'));
 	assert.equal(await b.read(), null);
@@ -97,7 +99,7 @@ test('server errors throw so the session keeps the draft and says it could not s
 	await storage.read();
 	const original = api.fetch;
 	api.fetch = async (url, init) => (init.method === 'PUT' ? new Response('{}', { status: 422 }) : original(url, init));
-	const flaky = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: (u, i) => api.fetch(u, i) });
+	const flaky = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => jwt('a'), fetch: (u, i) => api.fetch(u, i) });
 	await flaky.read();
 	await assert.rejects(() => flaky.compareAndSet(null, state()));
 });
@@ -174,7 +176,7 @@ test('saves go to the server, are mirrored locally, and a failing server save do
 
 	const before = local.raw;
 	api.fetch = async () => new Response('{}', { status: 500 });
-	const broken = new BuildSession(syncedBuildStorage(local, serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: (u, i) => api.fetch(u, i) })));
+	const broken = new BuildSession(syncedBuildStorage(local, serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => jwt('a'), fetch: (u, i) => api.fetch(u, i) })));
 	await broken.ready;
 	assert.equal(await broken.save(choosePart(broken.state, 'memory', 'flare-x5-32-gb')), false);
 	assert.equal(local.raw, before);
@@ -221,7 +223,7 @@ test('a rejected session falls back to this browser instead of showing empty bui
 
 test('other server failures are not hidden by the local fallback', async () => {
 	const local = memoryBuildStorage();
-	const broken = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: async () => new Response('{}', { status: 500 }) });
+	const broken = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => jwt('a'), fetch: async () => new Response('{}', { status: 500 }) });
 	const storage = signedInOrLocal(local, syncedBuildStorage(local, broken), async () => true);
 	await assert.rejects(() => storage.read());
 });
@@ -229,14 +231,14 @@ test('other server failures are not hidden by the local fallback', async () => {
 const refuse = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 test('a sign-in that still owes a second factor is told apart from a rejected session', async () => {
-	const storage = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: refuse(403, { error: 'mfa_required' }) });
+	const storage = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => jwt('a'), fetch: refuse(403, { error: 'mfa_required' }) });
 	await assert.rejects(() => storage.read(), (error) => error instanceof MfaRequiredError && error instanceof UnauthorizedError && /two-factor/i.test(error.message));
 });
 
 test('a half signed-in user keeps working on this browser and nothing is sent for saving', async () => {
 	const local = memoryBuildStorage();
 	local.raw = state('Kept locally');
-	const half = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: refuse(403, { error: 'mfa_required' }) });
+	const half = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => jwt('a'), fetch: refuse(403, { error: 'mfa_required' }) });
 	const storage = signedInOrLocal(local, syncedBuildStorage(local, half), async () => true);
 	assert.equal(await storage.read(), state('Kept locally'));
 	assert.equal(await storage.compareAndSet(state('Kept locally'), state('Edited')), true);
@@ -245,7 +247,7 @@ test('a half signed-in user keeps working on this browser and nothing is sent fo
 
 test('other forbidden answers are real errors, not a sign-in problem', async () => {
 	for (const body of [{ error: 'forbidden' }, {}, { error: 'mfa_required_not' }]) {
-		const storage = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => 'token-a', fetch: refuse(403, body) });
+		const storage = serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => jwt('a'), fetch: refuse(403, body) });
 		await assert.rejects(() => storage.read(), (error) => !(error instanceof UnauthorizedError) && /403/.test(error.message));
 	}
 });
@@ -256,4 +258,129 @@ test('without an API configured the local storage is used and the sign-in check 
 	const storage = signedInOrLocal(local, undefined, async () => { asked = true; return true; });
 	assert.equal(await storage.read(), null);
 	assert.equal(asked, false);
+});
+
+function oneBrowser() {
+	const api = fakeApi({ users: { [jwt('a')]: 'a', [jwt('a', 2)]: 'a', [jwt('b')]: 'b' } });
+	const local = memoryBuildStorage();
+	let token = null;
+	const open = () => signedInOrLocal(
+		local,
+		syncedBuildStorage(local, serverBuildStorage({ baseUrl: 'http://api.test', getToken: async () => token, fetch: api.fetch })),
+		async () => token !== null,
+	);
+	const signIn = (user, session) => { token = user && jwt(user, session); };
+	const seed = async (user, raw) => {
+		const owner = client(api, jwt(user));
+		await owner.read();
+		await owner.compareAndSet(null, raw);
+	};
+	return { api, local, open, signIn, seed };
+}
+
+const puts = (api) => api.calls.filter((call) => call.method === 'PUT').length;
+
+test('builds mirrored for one account are never imported into another account', async () => {
+	const { api, local, open, signIn, seed } = oneBrowser();
+	await seed('a', state('A private'));
+	signIn('a');
+	await open().read();
+	signIn(null);
+	assert.equal(await open().read(), state('A private'));
+	signIn('b');
+	const before = puts(api);
+	assert.equal(await open().read(), null);
+	assert.equal(puts(api), before);
+	assert.equal(api.docs.get('b'), undefined);
+	assert.equal(local.raw, state('A private'));
+});
+
+test('builds an account saved from this browser are not imported into the next account', async () => {
+	const { api, open, signIn } = oneBrowser();
+	signIn('a');
+	const a = open();
+	await a.read();
+	await a.compareAndSet(null, state('A saved'));
+	signIn('b');
+	assert.equal(await open().read(), null);
+	assert.equal(api.docs.get('b'), undefined);
+});
+
+test('guest builds imported into one account are not imported again into another', async () => {
+	const { api, local, open, signIn } = oneBrowser();
+	local.raw = state('Guest');
+	signIn('a');
+	await open().read();
+	signIn('b');
+	assert.equal(await open().read(), null);
+	assert.equal(api.docs.get('b'), undefined);
+});
+
+test('edits made while signed out after an account stay out of other accounts and survive their saves', async () => {
+	const { api, local, open, signIn, seed } = oneBrowser();
+	await seed('a', state('A private'));
+	signIn('a');
+	await open().read();
+	signIn(null);
+	const guest = open();
+	await guest.read();
+	assert.equal(await guest.compareAndSet(state('A private'), state('Edited signed out')), true);
+	signIn('b');
+	const b = new BuildSession(open());
+	await b.ready;
+	assert.equal(api.docs.get('b'), undefined);
+	assert.equal(await b.save(choosePart(b.state, 'processors', 'ryzen-5-7600')), true);
+	assert.equal(api.docs.get('b').state.builds[0].name, 'Build 1');
+	assert.equal(local.raw, state('Edited signed out'));
+});
+
+test('another account with saved builds gets its own and leaves the first account\'s browser copy alone', async () => {
+	const { local, open, signIn, seed } = oneBrowser();
+	await seed('a', state('A private'));
+	await seed('b', state('B own'));
+	signIn('a');
+	await open().read();
+	signIn('b');
+	assert.equal(JSON.parse(await open().read()).builds[0].name, 'B own');
+	assert.equal(local.raw, state('A private'));
+});
+
+test('the same account signing in again keeps mirroring and can import its own copy', async () => {
+	const { api, local, open, signIn, seed } = oneBrowser();
+	await seed('a', state('A private'));
+	signIn('a');
+	await open().read();
+	signIn(null);
+	signIn('a', 2);
+	api.docs.delete('a');
+	assert.equal(await open().read(), state('A private'));
+	assert.deepEqual(api.docs.get('a').state, JSON.parse(state('A private')));
+	const again = open();
+	const seen = await again.read();
+	assert.equal(await again.compareAndSet(seen, state('A renamed')), true);
+	assert.equal(local.raw, state('A renamed'));
+});
+
+test('a draft held while the account changes is never saved into the new account', async () => {
+	const { api, open, signIn, seed } = oneBrowser();
+	await seed('a', state('A private'));
+	await seed('b', state('B own'));
+	signIn('a');
+	const session = new BuildSession(open());
+	await session.ready;
+	signIn('b');
+	const draft = choosePart(session.state, 'processors', 'ryzen-5-7600');
+	assert.equal(await session.save(draft), false);
+	assert.equal(session.dirty, true);
+	assert.equal(session.state, draft);
+	assert.equal(api.docs.get('b').state.builds[0].name, 'B own');
+});
+
+test('a refreshed token for the same account still saves', async () => {
+	const { open, signIn } = oneBrowser();
+	signIn('a');
+	const storage = open();
+	await storage.read();
+	signIn('a', 2);
+	assert.equal(await storage.compareAndSet(null, state('After refresh')), true);
 });

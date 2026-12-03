@@ -15,8 +15,8 @@
 
 Preconditions: baseline, an instance from `verify.sh launch` (a plain build).
 
-- **Unavailable.** Run `B open http://localhost:4399/login/`, then read the page. `h1` reads `Sign In / Create Account`, `#auth-status` reads `Sign-in is unavailable on this site.`, `#auth-options` and `#dev-form` are absent or hidden, the title is `Sign in | Comp3500-SoftwareEngineering`, and the `Login` header link has `aria-current`.
+- **Unavailable.** Run `B open http://localhost:4399/login/`, then read the page. `h1` reads `Sign In / Create Account`, `#auth-status` reads `Sign-in is unavailable on this site.`, `#auth-options` and `#dev-form` are absent or hidden, no `Staff Portal` link is visible, the title is `Sign in | Comp3500-SoftwareEngineering`, and the `Login` header link has `aria-current`.
 
 ## Not reachable here
 
-- Email-link and Google sign-in need a Supabase project (`PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY` at build time). The local sign-in form (`#dev-form`) needs `PUBLIC_DEV_ISSUER_URL`, and syncing needs `PUBLIC_API_URL` plus the backend from `deploy/README.md`. A plain `verify.sh launch` has none of these. `bun run test:sync` drives the sign-in and two-device sync journey instead.
+- Email-link and Google sign-in need a Supabase project (`PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY` at build time). The local sign-in form (`#dev-form`) needs `PUBLIC_DEV_ISSUER_URL`, and syncing needs `PUBLIC_API_URL` plus the backend from `deploy/README.md`. A plain `verify.sh launch` has none of these. `bun run test:sync` drives the sign-in and two-device sync journey instead, `test:mfa` the code screen and `test:supabase` the Supabase path against a fake server.

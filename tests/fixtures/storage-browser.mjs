@@ -56,6 +56,13 @@ export async function run() {
 		check(await noMirror.compareAndSet(serialize(winner), serialize(draft)), 'mirror failure changed commit result');
 		check(await store.read() === serialize(draft), 'mirror failure rolled back committed data');
 
+		const claims = await Promise.all(['a', 'b'].map((account) => store.claim(account)));
+		check(claims[0] !== claims[1], 'two accounts both claimed, or both lost, this browser copy');
+		const [winnerAccount, loserAccount] = claims[0] ? ['a', 'b'] : ['b', 'a'];
+		const reopened = indexedBuildStorage(() => ({ getItem: () => legacy }), factory);
+		check(await reopened.claim(winnerAccount) && !await reopened.claim(loserAccount), 'the owner of this browser copy did not persist');
+		check(await reopened.read() === serialize(draft), 'claiming changed the saved build');
+
 		const abortFactory = () => ({ open: (_name, version) => {
 			const open = indexedDB.open(database, version);
 			open.addEventListener('success', () => {
@@ -92,7 +99,7 @@ export async function run() {
 				check(sessions[tab].state === drafts[tab] && sessions[tab].dirty === !saved[tab], `batch ${batch}: draft ${tab} lost`);
 			}
 		}
-		return { passed: true, concurrentBatches: 100, writersPerBatch: 3, migration: true, emptyMigration: true, staleSaveRejected: true, rejectedMirror: true, mirrorFailure: true, transactionAbort: true };
+		return { passed: true, concurrentBatches: 100, writersPerBatch: 3, migration: true, emptyMigration: true, staleSaveRejected: true, rejectedMirror: true, mirrorFailure: true, transactionAbort: true, ownerClaim: true };
 	} finally {
 		await Promise.all([removeDatabase(database), removeDatabase(emptyDatabase)]);
 	}
