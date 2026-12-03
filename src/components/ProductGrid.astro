@@ -12,7 +12,7 @@ const { products, presentation = 'grid' } = Astro.props;
 			<a href={`/products/${productSlug(product)}/`} class="product-link">
 				<div class:list={['product-media', { 'has-photo': !!product.image }]}>
 					{product.image
-						? <img src={product.image} alt={product.imageAlt ?? product.name} width="800" height="800" loading="lazy" decoding="async" />
+						? <img src={product.image} alt={product.imageAlt ?? ''} width="800" height="800" loading="lazy" decoding="async" />
 						: <><PartIcon kind={product.kind} /><span>No image</span></>}
 				</div>
 				<div class="product-copy min-w-0">

@@ -10,6 +10,7 @@ const sections = categories.map((category) => ({ ...category, products: products
 		<div class="min-w-0 lg:col-start-2">
 			<nav aria-label="Breadcrumb" class="breadcrumbs mb-4 hidden p-0 text-xs text-muted sm:block"><ul><li><a href="/">Home</a></li><li id="catalogue-breadcrumb" aria-current="page">All components</li></ul></nav>
 			<div class="flex flex-wrap items-center justify-between gap-3"><h1 id="catalogue-heading" class="m-0 text-2xl font-650 tracking-tight sm:text-3xl">All components</h1><span id="result-count" class="product-meta" aria-live="polite">Products: {products.length}</span></div>
+			<p class="mb-0 mt-2 text-sm text-muted">Prices are indicative project data. See the <a href="/terms/" class="underline underline-offset-4">Terms of Use</a>.</p>
 			<div id="search-state" hidden class="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted"><span id="search-summary" class="break-all"></span><a href="/products/" data-clear-search class="inline-flex min-h-11 items-center text-accent">Clear search ×</a></div>
 		</div>
 		<aside class="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1"><div class="lg:sticky lg:top-6"><h2 class="mb-4 mt-0 hidden text-sm font-500 text-muted lg:block">Categories</h2><CategoryNav /></div></aside>
