@@ -132,6 +132,18 @@ Object.assign(cases, {
 		await returnFromGoogle('staff');
 		await wait("location.pathname === '/staff/' && document.querySelector('#staff-content h2')?.textContent === 'Staff data is unavailable'");
 	},
+	async 'a Google administrator can step up with TOTP for privileged operations'() {
+		await returnFromGoogle('admin');
+		await wait("location.pathname === '/staff/'");
+		await browser('open', `${site}/login/?mfa=admin`);
+		await wait(shown('#mfa-panel'));
+		await browser('fill', '#mfa-code', '123456');
+		await browser('click', '#mfa-form button[type="submit"]');
+		await wait("location.pathname === '/staff/'");
+		await check(`const token = JSON.parse(localStorage.getItem('${key}')).access_token;
+			if (JSON.parse(atob(token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).aal !== 'aal2')
+				throw Error('The administrator did not receive an aal2 session');`);
+	},
 	async 'a customer returning from Google stays'() {
 		await returnFromGoogle(undefined);
 		await stays();

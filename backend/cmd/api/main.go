@@ -74,6 +74,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, ready func
 	var staffData store.StaffStore = memory
 	var productsJSON []byte
 	var products store.ProductStore
+	var orders store.OrderStore
 	if cfg.Store == "mongo" {
 		db, err := store.NewMongo(ctx, cfg.MongoURI, cfg.MongoDB)
 		if err != nil {
@@ -86,7 +87,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, ready func
 				logger.Warn("closing MongoDB", "error", err.Error())
 			}
 		}()
-		saved, staffData = db, db
+		saved, staffData, orders = db, db, db
 		loaded, err := db.LoadProducts(ctx)
 		if err != nil {
 			return err
@@ -99,7 +100,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, ready func
 	if err := seedStaff(ctx, staffData, logger); err != nil {
 		return err
 	}
-	api := &httpapi.Server{Staff: staffData, Store: saved, Verifier: verifier, Catalogue: cat, Logger: logger, AllowedOrigins: cfg.AllowedOrigins, ProductsJSON: productsJSON, Products: products}
+	api := &httpapi.Server{Staff: staffData, Store: saved, Verifier: verifier, Catalogue: cat, Logger: logger, AllowedOrigins: cfg.AllowedOrigins, ProductsJSON: productsJSON, Products: products, Orders: orders}
 
 	return serve.Run(ctx, cfg.Addr, api.Handler(), logger, ready)
 }

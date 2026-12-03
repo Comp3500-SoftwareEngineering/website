@@ -24,6 +24,7 @@
     "test:mfa": "bun tests/mfa.browser.mjs",
     "test:progress": "bun tests/progress.browser.mjs",
     "test:supabase": "bun tests/supabase-login.browser.mjs",
+    "test:orders": "bun tests/orders.browser.mjs",
     "test:admin": "bun tests/admin.api.mjs",
     "test:ui": "tests/ui.bombadil.sh",
     "astro": "astro"
