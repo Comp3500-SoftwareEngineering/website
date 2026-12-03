@@ -1,0 +1,28 @@
+name: Preview address
+
+on:
+  pull_request:
+    types: [opened, reopened]
+
+jobs:
+  comment:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment the preview address on our domain
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          name=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-')
+          name=${name#-}
+          name=${name%-}
+          if [ -z "$name" ] || [ ${#name} -gt 53 ]; then
+            echo 'No preview address for this branch name.'
+            exit 0
+          fi
+          gh pr comment "$PR_NUMBER" --body "Preview: https://$name-dev-store.4realcomputer.com (ready after the Cloudflare build finishes)"
