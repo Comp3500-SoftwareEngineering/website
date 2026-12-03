@@ -1,4 +1,5 @@
 import type { BuildStorage } from './build-storage';
+import { tokenClaims } from './token-claims';
 
 export class UnauthorizedError extends Error {}
 export class MfaRequiredError extends UnauthorizedError {}
@@ -17,11 +18,14 @@ async function errorCode(response: Response): Promise<unknown> {
 	}
 }
 
-export function serverBuildStorage({ baseUrl, getToken, fetch: request = fetch }: Options): BuildStorage {
-	let last: { version: number; raw: string | null } | undefined;
+export interface ServerBuildStorage extends BuildStorage {
+	account(): string | undefined;
+}
 
-	const call = async (method: string, init: { body?: string; ifMatch?: string } = {}) => {
-		const token = await getToken();
+export function serverBuildStorage({ baseUrl, getToken, fetch: request = fetch }: Options): ServerBuildStorage {
+	let last: { version: number; raw: string | null; account: string | undefined } | undefined;
+
+	const call = async (token: string | null, method: string, init: { body?: string; ifMatch?: string } = {}) => {
 		if (!token) throw new UnauthorizedError('Not signed in');
 		const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
 		if (init.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -33,25 +37,31 @@ export function serverBuildStorage({ baseUrl, getToken, fetch: request = fetch }
 	};
 
 	return {
+		account: () => last?.account,
+
 		async read() {
-			const response = await call('GET');
+			const token = await getToken();
+			const response = await call(token, 'GET');
 			if (!response.ok) throw new Error(`Reading saved builds failed (${response.status})`);
 			const body: { version: number; state: unknown } = await response.json();
 			const raw = body.state === null ? null : JSON.stringify(body.state);
-			last = { version: body.version, raw };
+			last = { version: body.version, raw, account: tokenClaims(token)?.sub };
 			return raw;
 		},
 
 		async compareAndSet(expected, raw) {
-			if (!last || last.raw !== expected) return false;
-			const response = await call('PUT', { body: JSON.stringify({ state: JSON.parse(raw) }), ifMatch: `"${last.version}"` });
+			const seen = last;
+			if (!seen || seen.raw !== expected) return false;
+			const token = await getToken();
+			if (token && tokenClaims(token)?.sub !== seen.account) return false;
+			const response = await call(token, 'PUT', { body: JSON.stringify({ state: JSON.parse(raw) }), ifMatch: `"${seen.version}"` });
 			if (response.status === 412) {
 				last = undefined;
 				return false;
 			}
 			if (!response.ok) throw new Error(`Saving builds failed (${response.status})`);
 			const body: { version: number } = await response.json();
-			last = { version: body.version, raw };
+			last = { version: body.version, raw, account: seen.account };
 			return true;
 		},
 	};
