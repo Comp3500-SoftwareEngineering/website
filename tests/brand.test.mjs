@@ -20,6 +20,12 @@ test('the tab icon is the 4RC mark on a square canvas', () => {
 	expect(width).toBe(height);
 });
 
+test('the prototype logo links to the storefront homepage', () => {
+	const logo = read('src/pages/ac-prototype.astro').match(/<a\b[^>]*\bclass="ac-brand"[^>]*>/)?.[0];
+	expect(logo).toContain('href="/"');
+	expect(logo).toContain('aria-label="4RC home"');
+});
+
 test('the staff page does not repeat the logo the header already shows', () => {
 	expect(read('src/pages/staff/index.astro')).not.toContain('4rc-logo.svg');
 });
