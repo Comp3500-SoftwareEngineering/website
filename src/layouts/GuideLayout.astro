@@ -1,0 +1,24 @@
+---
+import BaseLayout from './BaseLayout.astro';
+---
+
+<BaseLayout title="Setup guide | Comp3500-SoftwareEngineering" description="How to set up sign-in for this storefront." noindex>
+	<article class="guide mx-auto max-w-3xl px-4 py-10 leading-7" lang="en">
+		<slot />
+	</article>
+</BaseLayout>
+
+<style>
+	.guide { overflow-wrap: anywhere; }
+	.guide :global(h1) { margin: 0; font-size: 1.875rem; font-weight: 650; }
+	.guide :global(h2) { margin: 2rem 0 0; font-size: 1.25rem; font-weight: 650; }
+	.guide :global(h3) { margin: 1.25rem 0 0; font-size: 1rem; font-weight: 650; }
+	.guide :global(p) { margin: 0.5rem 0 0; }
+	.guide :global(ol) { margin: 0.5rem 0 0; padding-left: 1.5rem; list-style: decimal; }
+	.guide :global(ul) { margin: 0.5rem 0 0; padding-left: 1.5rem; list-style: disc; }
+	.guide :global(a) { text-decoration: underline; text-underline-offset: 0.2em; }
+	.guide :global(code) { font-family: var(--font-mono, monospace); font-size: 0.875em; }
+	.guide :global(pre) { margin: 0.75rem 0 0; overflow-x: auto; border-radius: 8px; background: rgb(0 0 0 / 0.05); padding: 1rem; overflow-wrap: normal; }
+	.guide :global(table) { display: block; margin: 0.75rem 0 0; overflow-x: auto; border-collapse: collapse; font-size: 0.875rem; }
+	.guide :global(th), .guide :global(td) { border: 1px solid var(--color-border, #e5e7eb); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+</style>
