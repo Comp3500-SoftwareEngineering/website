@@ -145,3 +145,41 @@ Staff Portal 的訂單和庫存是幾筆範例資料，存在 MongoDB，API 第�
 - **`Could not complete sign-in`**：用了別的瀏覽器開信裡的連結，或第 7 步沒加 `/login/` 網址。
 - **登入後沒到 `/staff/`**：多半是舊的登入。Sign out 再登入。SQL 回 `No rows returned` 代表 email 打錯。
 - **收不到信**：Supabase 內建寄信次數很少，等一小時再試。
+
+
+
+# Custom SMTP for Supabase Auth (noreply@4realcomputer.com)
+
+## 1. Choose SMTP provider
+We use Resend as the email delivery service.
+Sign up: https://resend.com/
+
+## 2. Verify domain in Resend
+1. Add domain: `4realcomputer.com`
+2. Resend will provide DNS records (TXT / CNAME / MX)
+3. Go to Cloudflare → DNS → Records
+   - Remove any test MX records first
+   - Add all Resend DNS records
+4. Return to Resend and verify the domain
+5. Copy the Resend API Key (this will be the SMTP password)
+
+## 3. Configure Custom SMTP in Supabase
+Project Settings → Auth → SMTP Settings
+- Enable Custom SMTP
+- Host: `smtp.resend.com`
+- Port: `465`
+- Username: `resend`
+- Password: Resend API Key
+- Sender email: `noreply@4realcomputer.com`
+- Sender name: `4RealComputer`
+- Save
+
+## 4. Update Auth URLs
+Authentication → URL Configuration
+- Site URL: `https://4realcomputer.com`
+- Redirect URLs: add `https://4realcomputer.com/login/`
+
+## 5. Notes
+- This only affects Supabase Auth built-in emails (verification, password reset, invitation).
+- If our Go backend needs to send separate notification emails, reuse the same Resend API / SMTP credentials.
+- DNS propagation may take several minutes.
