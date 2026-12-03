@@ -1,11 +1,11 @@
 ---
 name: verify-storefront
-description: Drive the COMP/3500 Astro PC storefront (catalogue, search, categories, product pages, /build/ custom PC builder) in a real browser through agent-browser and capture proof. Use to prove a UI change works before calling it done, or to reproduce a UI bug.
+description: Drive the COMP/3500 Astro PC storefront (catalogue, search, categories, product pages, /build/ custom PC builder, closed /staff/ page) in a real browser through agent-browser and capture proof. Use to prove a UI change works before calling it done, or to reproduce a UI bug.
 ---
 
 # Verify the storefront
 
-The app is a static Astro site with client-side navigation (`<ClientRouter />`). Storefront behavior runs in the browser. A preview build has no backend: the optional Go service in `backend/` is used only when the site is built with `PUBLIC_API_URL`, and its sign-in and sync are covered by `bun run test:sync`, not by this skill. The custom builder keeps saved builds in IndexedDB (database `comp3500.custom-build.v1`, store `builds`). The `localStorage` key of the same name is only a mirror.
+The app is a static Astro site with client-side navigation (`<ClientRouter />`). Storefront behavior runs in the browser. A preview build has no backend: the optional Go service in `backend/` is used only when the site is built with `PUBLIC_API_URL`, and its sign-in, sync and staff portal are covered by `bun run test:sync`, `test:mfa`, `test:supabase` and `test:staff`, not by this skill. The custom builder keeps saved builds in IndexedDB (database `comp3500.custom-build.v1`, store `builds`). The `localStorage` key of the same name is only a mirror.
 
 ## Launch
 
@@ -44,7 +44,7 @@ Define `B` as a function. In zsh, `B="agent-browser --session x"; $B open` fails
 - `B set viewport 390 844` for mobile. The layout changes at 640 and 1024 px.
 - Client navigation does not reload the page. To prove that, run `B eval "window.probe = performance.timeOrigin"` before you navigate and check that it is unchanged after.
 
-Stable handles: `#site-search`, the button named `Search products`, `#result-count`, `[data-product]`, `.category-browser` (the mobile drawer), `.category-nav` (the desktop sidebar and the home strip), `#empty-results`, `#search-state`, `[data-clear-search]`, `[data-catalogue-return]` (the back link on a product page), `#product-specifications`, `#custom-build` (ready when it has no `inert` attribute), `[data-slot="<id>"]`, `[data-part="<slug>"]`, `#build-total`, `#build-selected`, `#build-match-status`, `#build-save-status`, `#build-bar`, `#build-next`, `#build-tabs`, `#build-confirm`. Every `[data-category="<id>"]` exists twice (drawer and sidebar), so always scope it with `.category-nav` or `.category-browser`. Category ids: `processors graphics motherboards memory storage power cases cooling`. A product slug is its name lower-cased with runs of non-alphanumerics turned into `-`, for example `ryzen-5-7600`.
+Stable handles: `#site-search`, `#search-modal`, `#search-modal-input`, `#search-result-summary`, `.search-item`, `#staff-content`, `.staff-nav`, `.page-progress`, the button named `Search products`, `#result-count`, `[data-product]`, `.category-browser` (the mobile drawer), `.category-nav` (the desktop sidebar and the home strip), `#empty-results`, `#search-state`, `[data-clear-search]`, `[data-catalogue-return]` (the back link on a product page), `#product-specifications`, `#custom-build` (ready when it has no `inert` attribute), `[data-slot="<id>"]`, `[data-part="<slug>"]`, `#build-total`, `#build-selected`, `#build-match-status`, `#build-save-status`, `#build-bar`, `#build-next`, `#build-tabs`, `#build-confirm`. Every `[data-category="<id>"]` exists twice (drawer and sidebar), so always scope it with `.category-nav` or `.category-browser`. Category ids: `processors graphics motherboards memory storage power cases cooling`. A product slug is its name lower-cased with runs of non-alphanumerics turned into `-`, for example `ryzen-5-7600`.
 
 The feature recipes are in [features/README.md](features/README.md).
 
