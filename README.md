@@ -44,7 +44,7 @@ The site is at <http://localhost:4321>. `deploy/.env` and the override file are 
 Roles come from `app_metadata.role`, which users cannot change themselves.
 
 - `staff` can use the staff portal. [`setup.md`](setup.md) shows how to set it.
-- `admin` can also add, replace and delete products through `/v1/admin/products/<slug>` (needs the authenticator code, Google sign-ins included). There is no admin page.
+- `admin` can use the staff portal too, and can also add, replace and delete products through `/v1/admin/products/<slug>` (needs the authenticator code, Google sign-ins included). There is no admin page.
 - With the local test sign-in, list an email in `DEV_ADMIN_EMAILS` to make it `admin`.
 
 ## Data
@@ -81,11 +81,27 @@ It needs Go and a running Docker. `git commit --no-verify` skips it. Git hooks d
 TEST_URL=http://localhost:4321 bun run test:navigation
 ```
 
-Others: `builder`, `search`, `progress`, `storage`, `rename`, `sync`, `mfa`, `supabase`, `staff`, `ui`. They need a running server and [`agent-browser`](https://github.com/vercel-labs/agent-browser), and some need the API or a special build. [`AGENTS.md`](AGENTS.md) says what each one needs.
+Others: `builder`, `search`, `progress`, `storage`, `rename`, `sync`, `mfa`, `supabase`, `staff`, `admin`, `ui`. They need a running server and [`agent-browser`](https://github.com/vercel-labs/agent-browser), and some need the API or a special build. [`AGENTS.md`](AGENTS.md) says what each one needs.
 
 ## Deploy
 
-Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. A preview is also at `https://<branch-name>-dev-store.4realcomputer.com`, forwarded by [`preview-router/`](preview-router/README.md), which is deployed by hand. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/` and has no public deployment yet.
+Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/` and has no public deployment yet.
+
+### Previews
+
+Each branch is also served at `https://<name>-dev-store.4realcomputer.com`, and a new pull request gets that address as a comment.
+
+- `<name>` is the branch in lower case with other characters turned into `-`, so `feat/new-thing` is `feat-new-thing`.
+- Previews are public and stay up after the pull request closes. Pull requests from forks have none.
+- [`preview-router/`](preview-router/README.md) forwards the address. It is deployed by hand, only when it changes.
+
+## Layout
+
+- `src/` the site: pages, components and the logic in `lib/`.
+- `backend/` the Go API.
+- `deploy/` Docker Compose and the database scripts.
+- `preview-router/` the Worker behind the preview addresses.
+- `tests/` unit tests (`*.test.mjs`) and browser journeys (`*.browser.mjs`).
 
 ## More
 

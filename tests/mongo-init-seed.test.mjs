@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { seedDocuments } from '../scripts/seed-products.ts';
 
 const script = readFileSync(new URL('../deploy/mongo/seed-catalogue.js', import.meta.url), 'utf8');
-const catalogueFile = new URL('../src/data/catalogue.json', import.meta.url).pathname;
+const catalogueFile = fileURLToPath(new URL('../src/data/catalogue.json', import.meta.url));
 
 function runInit(env) {
 	const inserted = {};

@@ -37,6 +37,12 @@ try {
 	customer('wait', '--fn', 'document.querySelector("#build-total")?.textContent === "HK$ 1,399"');
 	customer('click', '#build-next');
 	customer('wait', '--fn', 'document.querySelector("#place-order")?.checkVisibility() && !document.querySelector("#place-order").disabled');
+	customer('mouse', 'move', '0', '0');
+	customer('wait', '--fn', `(() => {
+		const checkout = getComputedStyle(document.querySelector('#place-order'));
+		const summaryAction = getComputedStyle(document.querySelector('#build-next'));
+		return checkout.backgroundColor === summaryAction.backgroundColor && checkout.color === summaryAction.color;
+	})()`);
 	capture(customer, '01-build-summary');
 	customer('click', '#place-order');
 	customer('wait', '--fn', 'document.querySelector("#place-order-status")?.textContent.includes(" placed.")');
