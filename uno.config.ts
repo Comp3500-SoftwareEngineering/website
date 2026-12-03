@@ -12,6 +12,11 @@ export default defineConfig({
 			accent: 'var(--color-accent)',
 			muted: 'var(--color-muted)',
 				photo: 'var(--color-photo)',
+				brand: 'var(--color-brand)',
+				'brand-hover': 'var(--color-brand-hover)',
+				'brand-pressed': 'var(--color-brand-pressed)',
+				'brand-accent': 'var(--color-brand-accent)',
+
 			},
 	},
 	shortcuts: {
