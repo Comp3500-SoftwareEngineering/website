@@ -10,6 +10,9 @@ import (
 type Memory struct {
 	mu   sync.Mutex
 	docs map[string]Doc
+
+	staffVersion int64
+	staffRaw     []byte
 }
 
 func NewMemory() *Memory { return &Memory{docs: map[string]Doc{}} }

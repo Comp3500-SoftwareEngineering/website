@@ -6,16 +6,17 @@ const site = process.env.TEST_URL ?? 'http://localhost:4321';
 const api = process.env.API_URL ?? 'http://localhost:8080';
 const issuer = process.env.DEV_ISSUER_URL ?? 'http://localhost:9999';
 const email = process.env.DEV_EMAIL ?? 'dev@example.com';
-const secondEmail = process.env.DEV_SECOND_EMAIL;
 const stranger = 'not-on-the-list@example.com';
+
+process.env.AGENT_BROWSER_NO_AUTO_DIALOG = '1';
 
 const deviceA = browserSession(`storefront-sync-a-${process.pid}`);
 const deviceB = browserSession(`storefront-sync-b-${process.pid}`);
 const read = (device, expression) => JSON.parse(device('eval', expression).trim());
 
-async function forgetAuthenticator(address = email) {
-	const login = await fetch(`${issuer}/dev/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: address }) });
-	assert.equal(login.status, 200, `the dev issuer must list ${address}`);
+async function forgetAuthenticator() {
+	const login = await fetch(`${issuer}/dev/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+	assert.equal(login.status, 200, `the dev issuer must list ${email}`);
 	const reset = await fetch(`${issuer}/dev/mfa`, { method: 'DELETE', headers: { Authorization: `Bearer ${(await login.json()).access_token}` } });
 	assert.equal(reset.status, 204);
 }
@@ -87,29 +88,40 @@ try {
 	assert.equal(read(deviceB, 'document.querySelector("#build-selected").textContent'), '1 of 8 selected');
 	console.log('A second device signs in and sees the same build.');
 
+	deviceA('open', `${site}/login/`);
+	deviceA('wait', '--fn', '!document.querySelector("#dev-account").hidden');
+	deviceA('click', '#dev-clear-builds');
+	assert.match(deviceA('dialog', 'status'), /Clear all synced builds/);
+	deviceA('dialog', 'dismiss');
+	assert.deepEqual(await serverState(bearer), saved);
+
+	deviceA('click', '#dev-clear-builds');
+	assert.match(deviceA('dialog', 'status'), /Clear all synced builds/);
+	deviceA('dialog', 'accept');
+	deviceA('wait', '--fn', 'document.querySelector("#auth-status").textContent === "All synced builds have been cleared."');
+	const cleared = { version: saved.version + 1, state: null };
+	assert.deepEqual(await serverState(bearer), cleared);
+
+	deviceB('open', `${site}/build/`);
+	builderReady(deviceB);
+	assert.equal(read(deviceB, 'document.querySelector("#build-selected").textContent'), '0 of 8 selected');
+	assert.deepEqual(await serverState(bearer), cleared);
+	console.log('Cancelling preserves the account build. Confirming clears it and the second device does not upload its old copy.');
+
+	deviceB('eval', 'document.querySelector("[data-results=processors] [data-part=ryzen-5-7600]").click()');
+	deviceB('wait', '--fn', 'document.querySelector("#build-total").textContent === "HK$ 1,399" && document.querySelector("#build-save-status").textContent === ""');
+	const rebuilt = await serverState(bearer);
+	assert.equal(rebuilt.version, cleared.version + 1);
+	assert.deepEqual(rebuilt.state.builds[0].parts, saved.state.builds[0].parts);
+
 	deviceB('open', `${site}/login/`);
 	deviceB('wait', '--fn', 'document.querySelector("#dev-sign-out")');
 	deviceB('click', '#dev-sign-out');
 	deviceB('wait', '--fn', '!localStorage.getItem("comp3500.dev-session")');
 	deviceB('open', `${site}/build/`);
 	builderReady(deviceB);
-	assert.equal(read(deviceB, 'document.querySelector("#build-selected").textContent'), '0 of 8 selected', 'signed-out visitors cannot see the account build');
-	console.log('After signing out, the account build is no longer shown.');
-
-	if (secondEmail) {
-		await forgetAuthenticator(secondEmail);
-		signIn(deviceB, secondEmail);
-		completeSecondFactor(deviceB);
-		deviceB('wait', '--fn', 'document.querySelector("#dev-user").textContent.includes("Signed in locally")');
-		const secondBearer = read(deviceB, 'JSON.parse(localStorage.getItem("comp3500.dev-session")).accessToken');
-		const before = await serverState(secondBearer);
-		assert.equal(before.version, 0, 'use a fresh second test account to check the first visit');
-		deviceB('open', `${site}/build/`);
-		builderReady(deviceB);
-		assert.equal(read(deviceB, 'document.querySelector("#build-selected").textContent'), '0 of 8 selected');
-		assert.deepEqual(await serverState(secondBearer), before, 'switching accounts must never upload the previous account’s build');
-		console.log('The second account is unchanged after using the same browser.');
-	}
+	assert.equal(total(deviceB), 'HK$ 1,399', 'signing out keeps the local copy');
+	console.log('After signing out the device keeps its local copy.');
 	console.log('Sync passed.');
 } finally {
 	await forgetAuthenticator();

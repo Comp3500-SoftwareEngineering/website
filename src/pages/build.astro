@@ -11,7 +11,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 <BaseLayout title="Custom build | Comp3500-SoftwareEngineering" description="Pick one part for each category, set quantities and see the total for your PC build.">
 	<noscript><p class="shell pt-6 text-sm text-muted">Custom build needs JavaScript.</p></noscript>
 	<div id="custom-build" class="shell py-6 sm:py-8" inert>
-		<h1 class="m-0 text-2xl font-650 tracking-tight sm:text-3xl">Custom build</h1>
+		<h1 class="brand-heading m-0 text-2xl font-650 tracking-tight sm:text-3xl">Custom build</h1>
 		<div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 			<div class="flex min-w-0 items-center gap-2">
 				<div id="build-tabs" class="build-tabs min-h-9" role="group" aria-label="Builds"></div>
@@ -30,7 +30,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		</div>
 		<p id="build-status" class="mb-0 mt-3 min-h-5 text-sm text-muted" aria-live="polite"></p>
 		<p id="build-save-status" class="mt-2 text-sm" role="status"></p>
-		<button type="button" id="build-restore-local" class="btn-ghost build-text-button" hidden>Restore earlier browser builds</button>
 		<div id="build-match" class="mt-3" aria-live="polite">
 			<p id="build-match-status" class="m-0 min-h-5 text-sm font-600"></p>
 			<ul id="build-match-notes" class="m-0 mt-2 list-none p-0 text-sm"></ul>
@@ -139,7 +138,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 							))}
 						</div>
 					))}
-					<p id="picker-empty" class="m-0 px-4 py-6 text-sm" hidden>No matching parts. <button id="picker-clear" type="button" class="btn-ghost build-text-button">Show all parts</button></p>
+					<p id="picker-empty" class="empty-state" hidden>No matching parts. <button id="picker-clear" type="button" class="btn-ghost build-text-button">Show all parts</button></p>
 				</div>
 			</section>
 		</div>
@@ -182,7 +181,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		choosePart,
 		decodeShare,
 		deleteBuild,
-		deserialize,
 		encodeShare,
 		findPart,
 		formatHkd,
@@ -201,32 +199,24 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 	import type { BuildState, SlotId } from '../lib/custom-build';
 	import { BuildSession } from '../lib/build-session';
 	import { indexedBuildStorage } from '../lib/build-storage';
-	import { buildAccount, apiUrl } from '../lib/auth';
+	import { accessToken, apiUrl } from '../lib/auth';
 	import { serverBuildStorage } from '../lib/build-server-storage';
+	import { signedInOrLocal, syncedBuildStorage } from '../lib/build-synced-storage';
 
-	const localKey = apiUrl ? `${STORAGE_KEY}.guest` : STORAGE_KEY;
-	const local = indexedBuildStorage(() => localStorage, undefined, localKey);
-	let current: { accountId: string | null; session: BuildSession } | undefined;
+	const local = indexedBuildStorage(() => window.localStorage);
+	const synced = apiUrl ? syncedBuildStorage(local, serverBuildStorage({ baseUrl: apiUrl, getToken: accessToken })) : undefined;
+	const session = new BuildSession(signedInOrLocal(local, synced, async () => (await accessToken()) !== null));
 	const tryOpenChannel = () => {
-		try { return new BroadcastChannel(localKey); } catch { return undefined; }
+		try { return new BroadcastChannel(STORAGE_KEY); } catch { return undefined; }
 	};
 	const changes = tryOpenChannel();
 	window.addEventListener('beforeunload', (event) => {
-		if (current?.session.dirty || document.querySelector('#build-tabs input')) event.preventDefault();
+		if (session.dirty || document.querySelector('#build-tabs input')) event.preventDefault();
 	});
 
 	const init = async () => {
 		const root = document.querySelector<HTMLElement>('#custom-build');
 		if (!root) return;
-		const account = apiUrl ? await buildAccount() : null;
-		if (!root.isConnected) return;
-		const accountId = account?.id ?? null;
-		const sameAccount = current?.accountId === accountId;
-		if (!current || !sameAccount) {
-			const storage = apiUrl && account ? serverBuildStorage({ baseUrl: apiUrl, accountId: account.id, getAccount: buildAccount }) : local;
-			current = { accountId, session: new BuildSession(storage) };
-		}
-		const { session } = current;
 		const field = <ElementType extends Element>(selector: string) => root.querySelector<ElementType>(selector);
 		let refreshPending = false;
 
@@ -244,7 +234,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			return saved;
 		};
 
-		await (sameAccount ? session.refresh() : session.ready);
+		await session.refresh();
 		if (!root.isConnected) return;
 		let state = session.state;
 		const shared = decodeShare(location.search);
@@ -631,7 +621,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			render();
 		};
 		const onStorage = (event: StorageEvent) => {
-			if (event.key === localKey || event.key === null) void refresh();
+			if (event.key === STORAGE_KEY || event.key === null) void refresh();
 		};
 		window.addEventListener('storage', onStorage);
 		changes?.addEventListener('message', refresh);
@@ -647,23 +637,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			window.clearTimeout(statusTimer);
 		}, { once: true });
 
-		const restore = field<HTMLButtonElement>('#build-restore-local')!;
-		if (apiUrl && accountId === null && await local.read().catch(() => undefined) === null) {
-			const earlier = await indexedBuildStorage(() => localStorage).read().catch(() => null);
-			if (!root.isConnected) return;
-			if (earlier !== null) {
-				restore.hidden = false;
-				restore.addEventListener('click', async () => {
-					if (!window.confirm('Restore the earlier builds to this browser as a guest?')) return;
-					restore.hidden = true;
-					const saved = await local.read().catch(() => undefined);
-					if (!root.isConnected || saved !== null || session.dirty) return;
-					state = deserialize(earlier);
-					render();
-					await write(state);
-				});
-			}
-		}
 		render();
 		measureBar();
 	};
@@ -672,10 +645,9 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 	});
 </script>
 <style>
-  .build-slot { margin-bottom: 12px; border-radius: 10px; border: 1px solid var(--color-border, #e5e7eb); overflow: hidden;transition: border-color 0.15s, box-shadow 0.15s;}
+  .build-slot { margin-bottom: 12px; border-radius: 10px; border: 1px solid var(--color-border, #e5e7eb); overflow: hidden; transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;}
   .build-slot[aria-current="true"] { border-color: var(--color-ink, #111827); box-shadow: 0 2px 8px rgba(0,0,0,0.06);}
-  .build-slot-select { width: 100%; min-height: 68px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; background: transparent; border: none; cursor: pointer; transition: background 0.15s;}
-  .build-slot-select:hover { background: var(--color-hover);}
+  .build-slot-select { width: 100%; min-height: 68px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; background: transparent; border: none; cursor: pointer;}
   .build-media { width: 48px; height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;}
   .build-media img { object-fit: contain;}
 

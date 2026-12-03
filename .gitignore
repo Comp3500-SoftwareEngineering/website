@@ -41,3 +41,5 @@ pnpm-debug.log*
 /docs/build-compatibility/*.md
 /docs/build-match/*.md
 /docs/custom-build/*.md
+
+.ui-backup/

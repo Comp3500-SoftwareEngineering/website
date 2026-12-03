@@ -31,6 +31,9 @@ type userDoc struct {
 type Mongo struct {
 	client *mongo.Client
 	users  *mongo.Collection
+
+	staff   *mongo.Collection
+	staffID string
 }
 
 func NewMongo(ctx context.Context, uri, database string) (*Mongo, error) {
@@ -50,7 +53,8 @@ func NewMongo(ctx context.Context, uri, database string) (*Mongo, error) {
 		_ = client.Disconnect(context.Background())
 		return nil, fmt.Errorf("store: cannot reach mongo: %w", err)
 	}
-	return &Mongo{client: client, users: client.Database(database).Collection(collectionName)}, nil
+	db := client.Database(database)
+	return &Mongo{client: client, users: db.Collection(collectionName), staff: db.Collection(staffCollection), staffID: "portal"}, nil
 }
 
 func requireCredentials(uri string) error {

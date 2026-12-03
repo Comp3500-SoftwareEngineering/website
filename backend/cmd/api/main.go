@@ -69,7 +69,9 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, ready func
 	if err != nil {
 		return err
 	}
-	var saved store.Store = store.NewMemory()
+	memory := store.NewMemory()
+	var saved store.Store = memory
+	var staffData store.StaffStore = memory
 	var productsJSON []byte
 	var products store.ProductStore
 	if cfg.Store == "mongo" {
@@ -84,7 +86,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, ready func
 				logger.Warn("closing MongoDB", "error", err.Error())
 			}
 		}()
-		saved = db
+		saved, staffData = db, db
 		loaded, err := db.LoadProducts(ctx)
 		if err != nil {
 			return err
@@ -94,7 +96,10 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, ready func
 	} else {
 		logger.Warn("using the in-memory store: saved data is lost on restart")
 	}
-	api := &httpapi.Server{Store: saved, Verifier: verifier, Catalogue: cat, Logger: logger, AllowedOrigins: cfg.AllowedOrigins, ProductsJSON: productsJSON, Products: products}
+	if err := seedStaff(ctx, staffData, logger); err != nil {
+		return err
+	}
+	api := &httpapi.Server{Staff: staffData, Store: saved, Verifier: verifier, Catalogue: cat, Logger: logger, AllowedOrigins: cfg.AllowedOrigins, ProductsJSON: productsJSON, Products: products}
 
 	return serve.Run(ctx, cfg.Addr, api.Handler(), logger, ready)
 }
