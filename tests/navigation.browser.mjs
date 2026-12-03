@@ -49,6 +49,20 @@ try {
 		const box = row.getBoundingClientRect();
 		if (!row.contains(document.elementFromPoint(box.left + box.width / 2, 2))) throw Error('Products show above the stuck category row');
 	`);
+	for (const width of [1024, 1440]) {
+		browser('set', 'viewport', String(width), '900');
+		browser('eval', "scrollTo(0, 1400); document.querySelectorAll('.product-link')[14].focus({ preventScroll: true })");
+		for (let step = 0; step < 8; step++) {
+			browser('press', 'Shift+Tab');
+			browser('wait', '150');
+			check(`
+				const row = document.querySelector('.category-horizontal').parentElement.getBoundingClientRect();
+				const focused = document.activeElement;
+				if (focused.classList.contains('product-link') && focused.getBoundingClientRect().top < row.bottom - 1) throw Error('The category row covers the focused product');
+			`);
+		}
+	}
+	browser('set', 'viewport', '1440', '1000');
 	browser('eval', 'scrollTo(0, 0)');
 	for (const product of products) {
 		// Chrome limits history updates (see ui.bombadil.sh), so space the clicks out.

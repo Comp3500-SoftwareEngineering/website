@@ -56,6 +56,9 @@ h1, h2, h3 { font-style: normal; min-width: 0; overflow-wrap: anywhere; text-wra
 .catalogue-section-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 20px; }
 .catalogue-list .product-link { grid-template-columns: 64px minmax(0, 1.2fr) minmax(0, 1fr) 118px; align-items: center; gap: 20px; min-height: 112px; padding: 16px 20px; outline-offset: -3px; }
 .catalogue-list .product-link + .product-link { border-top: 1px solid var(--color-border); }
+@media (min-width: 1024px) {
+	[data-section] .product-link { scroll-margin-top: 120px; }
+}
 .product-link:active { background: var(--color-hover); transition-duration: var(--duration-press); }
 .product-link:active .product-action { background: var(--color-primary-pressed); color: var(--color-paper); }
 .catalogue-list .product-media { width: 64px; height: 64px; border-radius: 6px; }
