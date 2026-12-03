@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
 import catalogue from '../src/data/catalogue.json';
 import { createStaffDemo, previewStockChange } from '../src/lib/staff-demo.ts';
+import fixture from './fixtures/staff-data.json';
+
+const fresh = () => createStaffDemo(structuredClone(fixture));
 
 test('inventory includes every catalogue part and can receive stock for an unseeded part', () => {
-	const demo = createStaffDemo();
+	const demo = fresh();
 	expect(demo.inventory.map(({ product }) => product.slug)).toEqual(catalogue.products.map(({ slug }) => slug));
 
 	const slug = 'fractal-design-north-mid-tower';
@@ -15,7 +18,7 @@ test('inventory includes every catalogue part and can receive stock for an unsee
 });
 
 test('shipping needs a complete pick and updates physical and reserved stock once', () => {
-	const demo = createStaffDemo();
+	const demo = fresh();
 	const order = demo.orders.find((item) => item.id === 'SO-1048');
 	const [ram, ssd] = order.lines;
 	const stock = demo.stock(ram.slug);
@@ -40,7 +43,7 @@ test('shipping needs a complete pick and updates physical and reserved stock onc
 });
 
 test('stock shortages leave inventory intact and cancellation releases reservations', () => {
-	const demo = createStaffDemo();
+	const demo = fresh();
 	const order = demo.orders.find((item) => item.id === 'SO-1047');
 	const [gpu] = order.lines;
 	const stock = demo.stock(gpu.slug);
@@ -60,7 +63,7 @@ test('stock shortages leave inventory intact and cancellation releases reservati
 });
 
 test('stock preview leaves counts untouched and saving uses the selected operation', () => {
-	const demo = createStaffDemo();
+	const demo = fresh();
 	const slug = 'flare-x5-32-gb';
 	const stock = demo.stock(slug);
 	const order = demo.orders.find((item) => item.id === 'SO-1048');

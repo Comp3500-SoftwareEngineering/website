@@ -36,6 +36,10 @@ try {
 			if (${width} < 1024 && getComputedStyle(document.querySelector('.category-browser')).display === 'none') throw Error('Missing mobile categories');
 		`);
 	}
+	check(`
+		const action = document.querySelector('a.btn-action');
+		if (getComputedStyle(action.querySelector('svg')).color !== getComputedStyle(action).color) throw Error('The button arrow does not match its label');
+	`);
 	browser('click', 'a.btn-action');
 	wait("location.pathname === '/products/' && document.querySelector('#result-count')?.textContent === 'Products: 32'");
 	for (const product of products) {

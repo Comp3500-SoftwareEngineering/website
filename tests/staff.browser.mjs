@@ -4,6 +4,7 @@ import { totp } from './helpers/totp.mjs';
 
 const baseUrl = process.env.TEST_URL ?? 'http://localhost:4321';
 const issuer = process.env.DEV_ISSUER_URL ?? 'http://localhost:9999';
+const api = process.env.API_URL ?? 'http://localhost:8080';
 const customer = process.env.DEV_EMAIL ?? 'dev@example.com';
 const admin = process.env.ADMIN_EMAIL ?? 'admin@example.com';
 const browser = browserSession(`storefront-staff-${process.pid}`);
@@ -13,6 +14,14 @@ const read = (expression) => JSON.parse(browser('eval', expression).trim());
 const heading = (text) => `document.querySelector('#staff-content h2')?.textContent === '${text}'`;
 const refused = `location.pathname === '/staff/' && ${heading('Staff sign-in required')} && document.querySelector('.staff-nav').hidden`;
 const tab = (name) => browser('click', `.staff-nav a[href='#${name}']`);
+const saved = () => wait("!document.querySelector('#staff-demo').dataset.saving");
+const badge = (text) => wait(`document.querySelector('#staff-content .staff-badge')?.textContent === '${text}'`);
+const confirm = () => browser('click', '#staff-confirm-submit');
+
+async function staffApi(method, token, init = {}) {
+	const response = await fetch(`${api}/v1/staff/data`, { method, ...init, headers: { Authorization: `Bearer ${token}`, ...init.headers } });
+	return { status: response.status, body: await response.json() };
+}
 
 async function forgetAuthenticator(email) {
 	const login = await fetch(`${issuer}/dev/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
@@ -54,6 +63,39 @@ try {
 
 	signIn(admin);
 	wait(`location.pathname === '/staff/' && ${heading('Overview')}`);
+	const token = read('JSON.parse(localStorage.getItem("comp3500.dev-session")).accessToken');
+	assert.equal((await staffApi('DELETE', token)).status, 200);
+	browser('reload');
+	wait(heading('Overview'));
+
+	browser('open', `${baseUrl}/staff/#orders/SO-1048`);
+	badge('To reserve');
+	browser('click', "[data-action='reserve']");
+	confirm();
+	badge('To pick');
+	saved();
+	const stored = (await staffApi('GET', token)).body;
+	assert.equal(stored.data.orders.find((order) => order.id === 'SO-1048').state.status, 'reserved', 'the reservation reached the database');
+	browser('reload');
+	badge('To pick');
+
+	const elsewhere = structuredClone(stored.data);
+	elsewhere.stock[0].onHand += 5;
+	const changed = await staffApi('PUT', token, { body: JSON.stringify({ data: elsewhere }), headers: { 'Content-Type': 'application/json', 'If-Match': `"${stored.version}"` } });
+	assert.equal(changed.status, 200);
+	browser('fill', "textarea[name='note']", 'Written over a newer version');
+	browser('click', "[data-action='add-note'] button");
+	wait("document.querySelector('#staff-announcement').textContent.startsWith('Someone else saved first')");
+	check("if (document.querySelector('#staff-content').textContent.includes('Written over a newer version')) throw Error('The refused note is still shown');");
+	assert.equal((await staffApi('GET', token)).body.data.stock[0].onHand, elsewhere.stock[0].onHand, 'the other change survived');
+
+	browser('click', '#staff-reset');
+	confirm();
+	wait("document.querySelector('#staff-announcement').textContent === 'Sample data restored.'");
+	badge('To reserve');
+
+	browser('open', `${baseUrl}/staff/`);
+	wait(heading('Overview'));
 	check('window.probe = document;');
 
 	tab('orders');
@@ -76,11 +118,11 @@ try {
 	browser('click', '.staff-filters button');
 	wait("location.hash === '#orders?q=adrian' && document.querySelectorAll('.staff-orders tbody tr').length === 1");
 	browser('back');
-	wait("location.hash === '#orders' && document.querySelectorAll('.staff-orders tbody tr').length === 5");
+	wait("location.hash === '#orders' && document.querySelectorAll('.staff-orders tbody tr').length === 3");
 
 	tab('inventory');
 	wait(heading('Inventory'));
-	browser('fill', ".staff-filters input[name='q']", 'rtx4070');
+	browser('fill', ".staff-filters input[name='q']", '990pro');
 	browser('click', '.staff-filters button');
 	wait("document.querySelectorAll('.staff-stock tbody tr').length === 1");
 
