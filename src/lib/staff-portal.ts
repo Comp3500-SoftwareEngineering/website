@@ -2,8 +2,9 @@ import { categories } from '../data/products';
 import { formatHkd } from './custom-build';
 import {
 	createStaffDemo, filterInventory, filterOrders, movementTypes, orderLabels, orderSorts, orderTotal,
-	previewStockChange, staffMovements, type DemoOrder, type StaffDemo, type StockAction,
+	previewStockChange, staffMovements, type DemoOrder, type StaffData, type StaffDemo, type StockAction,
 } from './staff-demo';
+import { StaffConflict, type StaffStore } from './staff-store';
 
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 	.replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
@@ -318,7 +319,7 @@ function currentRoute() {
 	};
 }
 
-export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
+export function mountStaffPortal(navigate: (href: string) => Promise<void>, store: StaffStore, data: StaffData) {
 	const root = document.querySelector<HTMLElement>('#staff-demo');
 	const content = root?.querySelector<HTMLElement>('#staff-content');
 	const nav = root?.querySelector<HTMLElement>('.staff-nav');
@@ -330,9 +331,14 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 	const confirmSubmit = dialog?.querySelector('#staff-confirm-submit');
 	if (!root || !content || !nav || !reset || !announcement || !dialog || !confirmTitle || !confirmCopy || !confirmSubmit) return;
 
-	let demo = createStaffDemo();
+	let demo = createStaffDemo(data);
+	let saving = Promise.resolve();
+	let unsaved = 0;
 	const listeners = new AbortController();
 	let confirmation: { hash: string; apply: () => void } | undefined;
+	window.addEventListener('beforeunload', (event) => {
+		if (unsaved) event.preventDefault();
+	}, { signal: listeners.signal });
 	document.addEventListener('astro:before-swap', () => {
 		if (dialog.open) dialog.close();
 		listeners.abort();
@@ -373,6 +379,28 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 		if (focus) content.querySelector<HTMLElement>('h2[tabindex]')?.focus();
 	};
 
+	const sync = (work: () => Promise<void>) => {
+		unsaved++;
+		root.dataset.saving = 'true';
+		saving = saving.then(async () => {
+			try {
+				await work();
+			} catch (error) {
+				const reason = error instanceof StaffConflict ? 'Someone else saved first' : 'Could not save';
+				try {
+					demo = createStaffDemo(await store.load());
+					if (dialog.open) dialog.close();
+					render(false);
+					announcement.textContent = `${reason}. Your last change was not saved, and the latest data is shown.`;
+				} catch {
+					announcement.textContent = `${reason}, and the latest data could not be loaded. Reload the page.`;
+				}
+			} finally {
+				if (--unsaved === 0) delete root.dataset.saving;
+			}
+		});
+	};
+
 	const finish = (message: string, success: boolean, focusSelector?: string, errorSelector = '#staff-error') => {
 		if (!success) {
 			announcement.textContent = '';
@@ -383,6 +411,7 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 		render(!focusSelector);
 		content.querySelector<HTMLElement>(focusSelector ?? 'h2')?.focus();
 		announcement.textContent = message;
+		sync(() => store.save(demo.snapshot()));
 	};
 
 	const show = () => {
@@ -415,9 +444,13 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>) {
 		}
 		const button = event.target.closest<HTMLButtonElement>('button');
 		if (button?.id === 'staff-reset') {
-			demo = createStaffDemo();
-			announcement.textContent = 'Sample data restored.';
-			render();
+			ask('Reset the sample data?', 'This replaces the saved orders and stock for everyone with the sample.', 'Reset', () => {
+				sync(async () => {
+					demo = createStaffDemo(await store.reset());
+					render();
+					announcement.textContent = 'Sample data restored.';
+				});
+			});
 			return;
 		}
 		const order = activeOrder();
