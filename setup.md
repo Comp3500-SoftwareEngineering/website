@@ -138,48 +138,55 @@ console.log(c ? { role: c.app_metadata.role, aal: c.aal, how: c.amr.map(x => x.m
 
 Staff Portal 的訂單和庫存是幾筆範例資料，存在 MongoDB，API 第一次啟動時自動從 `backend/internal/staff/seed.json` 匯入。操作會存起來；按「Reset sample data」還原成範例。
 
+## 第 11 步：用自己的寄件地址寄信（Resend）
+
+不做也能登入，信會由 Supabase 內建的寄件人（`mail.app.supabase.io`）寄出，次數很少。做完後登入信由 [Resend](https://resend.com/) 寄出。
+
+設定存在 Supabase 專案上，不在你的電腦。設一次，用同一個專案的人都生效。
+
+### 拿 API Key
+
+| 做法 | 能寄給誰 | 怎樣拿 |
+| --- | --- | --- |
+| 用團隊網域寄 | 任何人 | 向設定 Resend 的隊友要一把只能寄信的 API Key。網域的 DNS 紀錄已經設好，不用再加 |
+| 用自己的 Resend 帳號試 | 只有你註冊 Resend 的信箱 | 到 <https://resend.com/api-keys> 開一把。寄件地址用 [Resend 的測試地址](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) |
+
+**API Key 只貼在 Supabase，不要放進倉庫，也不要貼給別人。**
+
+### 填進 Supabase
+
+`https://supabase.com/dashboard/project/<ref>/auth/smtp`
+
+打開 **Enable Custom SMTP**，照下表填，按 **Save**。
+
+| 欄位 | 值 |
+| --- | --- |
+| Sender email | `noreply@4realcomputer.com`（自己帳號試的填 Resend 的測試地址） |
+| Sender name | `4RealComputer` |
+| Host | `smtp.resend.com` |
+| Port | `465` |
+| Username | `resend` |
+| Password | API Key |
+
+### 測試
+
+開 <http://localhost:4321/login/>，用 email 登入，看**最新**那封信的寄件人。本機測試只需要第 7 步的 `http://localhost:4321/login/`，不用改 Site URL。
+
+### 正式站的網址
+
+`.../auth/url-configuration`
+
+| 欄位 | 值 |
+| --- | --- |
+| Site URL | `https://4realcomputer.com` |
+| Redirect URLs | 加 `https://4realcomputer.com/login/` |
+
+`4realcomputer.com` 要掛到網站後才打得開。目前網站在 `https://store.4realcomputer.com`。
+
 ## 卡住了
 
 - **`Error 400: redirect_uri_mismatch`**：第 5 步的重新導向 URI 沒填或打錯。改完等幾分鐘。
 - **Google 說無權存取**：帳號沒加到第 3 步的測試使用者。
 - **`Could not complete sign-in`**：用了別的瀏覽器開信裡的連結，或第 7 步沒加 `/login/` 網址。
 - **登入後沒到 `/staff/`**：多半是舊的登入。Sign out 再登入。SQL 回 `No rows returned` 代表 email 打錯。
-- **收不到信**：Supabase 內建寄信次數很少，等一小時再試。
-
-
-
-# Custom SMTP for Supabase Auth (noreply@4realcomputer.com)
-
-## 1. Choose SMTP provider
-We use Resend as the email delivery service.
-Sign up: https://resend.com/
-
-## 2. Verify domain in Resend
-1. Add domain: `4realcomputer.com`
-2. Resend will provide DNS records (TXT / CNAME / MX)
-3. Go to Cloudflare → DNS → Records
-   - Remove any test MX records first
-   - Add all Resend DNS records
-4. Return to Resend and verify the domain
-5. Copy the Resend API Key (this will be the SMTP password)
-
-## 3. Configure Custom SMTP in Supabase
-Project Settings → Auth → SMTP Settings
-- Enable Custom SMTP
-- Host: `smtp.resend.com`
-- Port: `465`
-- Username: `resend`
-- Password: Resend API Key
-- Sender email: `noreply@4realcomputer.com`
-- Sender name: `4RealComputer`
-- Save
-
-## 4. Update Auth URLs
-Authentication → URL Configuration
-- Site URL: `https://4realcomputer.com`
-- Redirect URLs: add `https://4realcomputer.com/login/`
-
-## 5. Notes
-- This only affects Supabase Auth built-in emails (verification, password reset, invitation).
-- If our Go backend needs to send separate notification emails, reuse the same Resend API / SMTP credentials.
-- DNS propagation may take several minutes.
+- **收不到信**：Supabase 內建寄信次數很少，等一小時再試，或做第 11 步。做了第 11 步仍收不到，看 `.../logs/auth-logs` 和 <https://resend.com/emails>。
