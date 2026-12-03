@@ -59,12 +59,12 @@ Do not weaken the property or the input space to make the check pass.
 | `src/data/catalogue.json`, `src/data/products.ts` `products`, `productSlug` | Every product in every slot |
 | `src/pages/build.astro` share-link load and `#build-share` click | Mirrored. The link is `${location.origin}/build/?${encodeShare(build)}`, and on load the page runs `decodeShare(location.search)` then `restoreShared` |
 
-Sync commit: `e6c9170`. Since `5c2c66a`, `products` is read from the committed MongoDB snapshot `src/data/catalogue.json` instead of being written in `products.ts` (still 4 parts in each of the 8 slots, so the 390,625 and 288 counts hold). `custom-build.ts` lost one comment, and `build.astro` changed only outside the share-link steps. Removing one cooler from the snapshot fails both tests with `only … cases`. Historical sync `1a23410` recorded the original mutation checks described above.
+Sync commit: `655dfdf`. Since `e6c9170`, `build.astro` changed only class names and styles, and `custom-build.ts`, `products.ts` and `catalogue.json` did not change. The exhaustive check passed and still failed on both broken variants. Historical sync `1a23410` recorded the original mutation checks described above.
 
 To see whether a change touches it:
 
 ```bash
-git diff e6c9170 -- src/lib/custom-build.ts src/data/catalogue.json src/data/products.ts src/pages/build.astro
+git diff 655dfdf -- src/lib/custom-build.ts src/data/catalogue.json src/data/products.ts src/pages/build.astro
 ```
 
 If the share-link code in `build.astro` changed, update the mirrored steps in `check()`. Move the sync commit forward only after you rerun the check and confirm it still matches the code at the new commit.
