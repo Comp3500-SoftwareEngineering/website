@@ -52,7 +52,7 @@ cd .. && PUBLIC_API_URL=http://localhost:8080 PUBLIC_DEV_ISSUER_URL=http://local
 
 Administrators (`app_metadata.role` set to `admin`, with TOTP, Google sign-ins included) can add, replace and delete products through `/v1/admin/products/<slug>`; there is no admin page yet. See [`backend/API.md`](backend/API.md).
 
-Both `.env` and the override file are gitignored. Once they exist, `./restart.sh` (Linux), `./restart-macos.sh` or `.\restart-windows.ps1` rebuilds and restarts all of it, site included; add `stop` to stop it. Details: [`deploy/README.md`](deploy/README.md) and [`backend/API.md`](backend/API.md).
+To sign in with a real Supabase project instead, put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `deploy/.env` and run the same script ([`setup.md`](setup.md)). Both `.env` and the override file are gitignored. Once they exist, `./restart.sh` (Linux), `./restart-macos.sh` or `.\restart-windows.ps1` rebuilds and restarts all of it, site included; add `stop` to stop it. Details: [`deploy/README.md`](deploy/README.md) and [`backend/API.md`](backend/API.md).
 
 ## Tests
 

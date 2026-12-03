@@ -5,8 +5,8 @@ const port = Number(process.env.FAKE_SUPABASE_PORT ?? 19993);
 const key = 'sb-127-auth-token';
 const browser = browserSession(`storefront-supabase-${process.pid}`, true);
 
-const server = { factors: [], enrolled: 0, removed: 0, failEnroll: false };
-const reset = (changes = {}) => Object.assign(server, { factors: [], enrolled: 0, removed: 0, failEnroll: false }, changes);
+const server = { factors: [], enrolled: 0, removed: 0, failEnroll: false, role: undefined };
+const reset = (changes = {}) => Object.assign(server, { factors: [], enrolled: 0, removed: 0, failEnroll: false, role: undefined }, changes);
 
 const jwt = (claims) => ['{"alg":"HS256","typ":"JWT"}', JSON.stringify(claims), 'signature'].map((part) => Buffer.from(part).toString('base64url')).join('.');
 const user = () => ({ id: 'user-1', aud: 'authenticated', email: 'dev@example.com', factors: server.factors });
@@ -14,6 +14,11 @@ const expires = Math.floor(Date.now() / 1000) + 3600;
 const halfSession = () => JSON.stringify({
 	access_token: jwt({ sub: 'user-1', aal: 'aal1', amr: [{ method: 'otp' }], exp: expires, session_id: 'session-1' }),
 	refresh_token: 'refresh', token_type: 'bearer', expires_in: 3600, expires_at: expires, user: user(),
+});
+
+const fullSession = (aal, methods) => ({
+	access_token: jwt({ sub: 'user-1', aal, amr: methods.map((method) => ({ method })), app_metadata: { role: server.role }, exp: expires, session_id: 'session-2' }),
+	refresh_token: 'refresh-2', token_type: 'bearer', expires_in: 3600, expires_at: expires, user: user(),
 });
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS' };
@@ -26,6 +31,9 @@ const fake = Bun.serve({
 		if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
 		if (pathname === '/auth/v1/user') return reply(user());
 		if (pathname === '/auth/v1/logout') return new Response(null, { status: 204, headers: cors });
+		if (pathname.endsWith('/challenge')) return reply({ id: 'challenge-1', type: 'totp', expires_at: expires });
+		if (pathname.endsWith('/verify')) return reply(fullSession('aal2', ['totp', 'otp']));
+		if (pathname === '/auth/v1/token') return reply(fullSession('aal1', ['oauth']));
 		if (pathname === '/auth/v1/factors') {
 			if (server.failEnroll) return reply({ code: 'unexpected_failure', message: 'enrolment is down' }, 500);
 			const id = `factor-${++server.enrolled}`;
@@ -91,6 +99,44 @@ const cases = {
 		await wait(shown('#mfa-panel'));
 	},
 };
+
+const finishCode = async (role) => {
+	reset({ role });
+	await signInHalfway();
+	await wait(shown('#mfa-panel'));
+	await browser('fill', '#mfa-code', '123456');
+	await browser('click', '#mfa-form button[type="submit"]');
+};
+const returnFromGoogle = async (role) => {
+	reset({ role });
+	await browser('open', `${site}/build/`);
+	await check(`localStorage.clear(); localStorage.setItem('${key}-code-verifier', JSON.stringify('verifier'));`);
+	await browser('open', `${site}/login/?code=abc`);
+};
+const stays = async () => {
+	await wait("document.querySelector('#auth-user').textContent.startsWith('Signed in')");
+	await browser('wait', '800');
+	await check("if (location.pathname !== '/login/') throw Error('A customer was sent to ' + location.pathname);");
+};
+
+Object.assign(cases, {
+	async 'staff land on the portal after entering the code'() {
+		await finishCode('staff');
+		await wait("location.pathname === '/staff/' && document.querySelector('#staff-content h2')?.textContent === 'Overview'");
+	},
+	async 'a customer stays on the sign-in page after entering the code'() {
+		await finishCode(undefined);
+		await stays();
+	},
+	async 'staff land on the portal after returning from Google'() {
+		await returnFromGoogle('staff');
+		await wait("location.pathname === '/staff/' && document.querySelector('#staff-content h2')?.textContent === 'Overview'");
+	},
+	async 'a customer returning from Google stays'() {
+		await returnFromGoogle(undefined);
+		await stays();
+	},
+});
 
 let failed = 0;
 for (const [name, run] of Object.entries(cases)) {

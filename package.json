@@ -18,6 +18,7 @@
     "test:builder": "bun tests/builder.browser.mjs",
     "test:search": "bun tests/search-window.browser.mjs",
     "test:storage": "bun tests/storage.browser.mjs",
+    "test:staff": "bun tests/staff.browser.mjs",
     "test:rename": "bun tests/rename.browser.mjs",
     "test:sync": "bun tests/sync.browser.mjs",
     "test:mfa": "bun tests/mfa.browser.mjs",
