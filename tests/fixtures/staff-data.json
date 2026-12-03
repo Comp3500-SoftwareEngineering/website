@@ -1,0 +1,431 @@
+{
+	"orders": [
+		{
+			"id": "SO-1048",
+			"created": "2026-12-01T10:00:00+08:00",
+			"lines": [
+				{
+					"slug": "flare-x5-32-gb",
+					"quantity": 2,
+					"picked": 0,
+					"unitPrice": 899
+				},
+				{
+					"slug": "samsung-990-pro-2-tb",
+					"quantity": 1,
+					"picked": 0,
+					"unitPrice": 1099
+				}
+			],
+			"customer": {
+				"name": "Adrian Wong",
+				"email": "adrian.wong@example.com",
+				"phone": "+852 0000 1048",
+				"deliveryAddress": "Unit 1, Example Trade Centre, Kowloon Bay, Hong Kong"
+			},
+			"notes": [
+				{
+					"text": "Include the component boxes with the order.",
+					"date": "2026-12-01T10:15:00+08:00"
+				}
+			],
+			"history": [
+				{
+					"status": "pending",
+					"date": "2026-12-01T10:00:00+08:00"
+				}
+			],
+			"state": {
+				"status": "pending"
+			}
+		},
+		{
+			"id": "SO-1047",
+			"created": "2026-12-01T09:00:00+08:00",
+			"lines": [
+				{
+					"slug": "asus-tuf-gaming-geforce-rtx-4070-super",
+					"quantity": 2,
+					"picked": 0,
+					"unitPrice": 5299
+				}
+			],
+			"customer": {
+				"name": "Natalie Leung",
+				"email": "natalie.leung@example.com",
+				"phone": "+852 0000 1047",
+				"deliveryAddress": "Unit 2, Example Trade Centre, Sha Tin, Hong Kong"
+			},
+			"notes": [],
+			"history": [
+				{
+					"status": "pending",
+					"date": "2026-12-01T09:00:00+08:00"
+				}
+			],
+			"state": {
+				"status": "pending"
+			}
+		},
+		{
+			"id": "SO-1046",
+			"created": "2026-11-30T08:00:00+08:00",
+			"lines": [
+				{
+					"slug": "amd-ryzen-7-7800x3d",
+					"quantity": 1,
+					"picked": 0,
+					"unitPrice": 2799
+				},
+				{
+					"slug": "b650-steel-wifi",
+					"quantity": 1,
+					"picked": 0,
+					"unitPrice": 1599
+				}
+			],
+			"customer": {
+				"name": "Marcus Ho",
+				"email": "marcus.ho@example.com",
+				"phone": "+852 0000 1046",
+				"deliveryAddress": "Unit 3, Example Trade Centre, Kennedy Town, Hong Kong"
+			},
+			"notes": [],
+			"history": [
+				{
+					"status": "pending",
+					"date": "2026-11-30T08:00:00+08:00"
+				},
+				{
+					"status": "reserved",
+					"date": "2026-12-01T11:00:00+08:00"
+				}
+			],
+			"state": {
+				"status": "reserved"
+			}
+		},
+		{
+			"id": "SO-1045",
+			"created": "2026-11-30T07:00:00+08:00",
+			"lines": [
+				{
+					"slug": "samsung-990-pro-2-tb",
+					"quantity": 1,
+					"picked": 1,
+					"unitPrice": 1099
+				}
+			],
+			"customer": {
+				"name": "Elaine Lau",
+				"email": "elaine.lau@example.com",
+				"phone": "+852 0000 1045",
+				"deliveryAddress": "Unit 4, Example Trade Centre, Tsuen Wan, Hong Kong"
+			},
+			"notes": [],
+			"history": [
+				{
+					"status": "pending",
+					"date": "2026-11-30T07:00:00+08:00"
+				},
+				{
+					"status": "reserved",
+					"date": "2026-12-01T11:00:00+08:00"
+				},
+				{
+					"status": "picked",
+					"date": "2026-12-01T11:30:00+08:00"
+				}
+			],
+			"state": {
+				"status": "picked"
+			}
+		},
+		{
+			"id": "SO-1044",
+			"created": "2026-11-29T06:00:00+08:00",
+			"lines": [
+				{
+					"slug": "rm850e",
+					"quantity": 1,
+					"picked": 1,
+					"unitPrice": 899
+				}
+			],
+			"customer": {
+				"name": "Oscar Cheng",
+				"email": "oscar.cheng@example.com",
+				"phone": "+852 0000 1044",
+				"deliveryAddress": "Unit 5, Example Trade Centre, Tseung Kwan O, Hong Kong"
+			},
+			"notes": [],
+			"history": [
+				{
+					"status": "pending",
+					"date": "2026-11-29T06:00:00+08:00"
+				},
+				{
+					"status": "reserved",
+					"date": "2026-12-01T11:00:00+08:00"
+				},
+				{
+					"status": "picked",
+					"date": "2026-12-01T11:30:00+08:00"
+				},
+				{
+					"status": "shipped",
+					"date": "2026-12-01T12:30:00+08:00"
+				}
+			],
+			"state": {
+				"status": "shipped",
+				"carrier": "SF Express",
+				"tracking": "SF-DEMO-1044",
+				"date": "2026-12-01T12:30:00+08:00"
+			}
+		}
+	],
+	"stock": [
+		{
+			"slug": "amd-ryzen-7-7800x3d",
+			"onHand": 6,
+			"reserved": 1,
+			"movements": [
+				{
+					"type": "Reserved for order",
+					"label": "Reserved for order",
+					"date": "2026-12-01T11:00:00+08:00",
+					"orderId": "SO-1046",
+					"onHand": 0,
+					"reserved": 1,
+					"actor": "Demo staff"
+				}
+			]
+		},
+		{
+			"slug": "ryzen-5-7600",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "core-i7-14700k",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "core-i5-14600k",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "asus-tuf-gaming-geforce-rtx-4070-super",
+			"onHand": 1,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "radeon-rx-7800-xt",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "geforce-rtx-4060-ti",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "radeon-rx-7600-xt",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "b650-steel-wifi",
+			"onHand": 4,
+			"reserved": 1,
+			"movements": [
+				{
+					"type": "Reserved for order",
+					"label": "Reserved for order",
+					"date": "2026-12-01T11:00:00+08:00",
+					"orderId": "SO-1046",
+					"onHand": 0,
+					"reserved": 1,
+					"actor": "Demo staff"
+				}
+			]
+		},
+		{
+			"slug": "asus-tuf-gaming-b650-plus-wifi",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "mag-b760-tomahawk-wifi",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "z790-aorus-elite-ax",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "flare-x5-32-gb",
+			"onHand": 8,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "trident-z5-neo-rgb-32-gb",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "vengeance-rgb-32-gb",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "fury-beast-64-gb",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "samsung-990-pro-2-tb",
+			"onHand": 12,
+			"reserved": 1,
+			"movements": [
+				{
+					"type": "Reserved for order",
+					"label": "Reserved for order",
+					"date": "2026-12-01T11:00:00+08:00",
+					"orderId": "SO-1045",
+					"onHand": 0,
+					"reserved": 1,
+					"actor": "Demo staff"
+				}
+			]
+		},
+		{
+			"slug": "wd-black-sn850x-2-tb",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "crucial-t500-1-tb",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "kingston-kc3000-1-tb",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "rm850e",
+			"onHand": 4,
+			"reserved": 0,
+			"movements": [
+				{
+					"type": "Shipped",
+					"label": "Shipped",
+					"date": "2026-12-01T12:30:00+08:00",
+					"orderId": "SO-1044",
+					"onHand": -1,
+					"reserved": -1,
+					"actor": "Demo staff"
+				},
+				{
+					"type": "Reserved for order",
+					"label": "Reserved for order",
+					"date": "2026-12-01T11:00:00+08:00",
+					"orderId": "SO-1044",
+					"onHand": 0,
+					"reserved": 1,
+					"actor": "Demo staff"
+				}
+			]
+		},
+		{
+			"slug": "straight-power-12",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "mag-a750gl-pcie5",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "focus-gx-1000",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "fractal-design-north-mid-tower",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "h6-flow",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "4000d-airflow",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "lancool-216",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "liquid-freezer-iii-240",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "thermalright-peerless-assassin-120-se",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "nh-d15-chromax-black",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		},
+		{
+			"slug": "kraken-280-rgb",
+			"onHand": 0,
+			"reserved": 0,
+			"movements": []
+		}
+	]
+}

@@ -3,8 +3,11 @@ import { matchesSearch, productSearchText } from '../src/lib/catalogue.ts';
 import { createStaffDemo, filterInventory } from '../src/lib/staff-demo.ts';
 import { photo } from '../src/lib/staff-portal.ts';
 import { products } from '../src/data/products.ts';
+import fixture from './fixtures/staff-data.json';
 
-const found = (query) => filterInventory(createStaffDemo(), new URLSearchParams(query)).map(({ product }) => product.slug);
+const fresh = () => createStaffDemo(structuredClone(fixture));
+
+const found = (query) => filterInventory(fresh(), new URLSearchParams(query)).map(({ product }) => product.slug);
 
 test('inventory search finds parts the way the catalogue does', () => {
 	for (const q of ['rtx4070', 'RTX-4070', '990 pro 2tb', 'ryzen 7800x3d', 'am5', 'processors', 'zzzz']) {

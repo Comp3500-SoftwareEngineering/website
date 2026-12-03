@@ -10,6 +10,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     <h1 class="brand-heading">Sign In / Create Account</h1>
     <div id="auth-options" hidden>
       <p class="auth-desc">Use a one-time email link or your Google account to sign in or create an account.</p>
+      <p class="auth-desc">Supabase uses your email to send the sign-in link. If you choose Google, you sign in through Google. See the <a href="/privacy/" class="underline underline-offset-4">Privacy Policy</a>.</p>
 
       <form class="login-form" id="auth-form" method="post">
         <div class="form-field">
@@ -294,7 +295,7 @@ h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; color: var(--color-ink,
 .login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;}
 .form-field { display: grid; gap: 6px; min-width: 0;}
 label { font-size: 14px; color: var(--color-muted, #6b7280);}
-input { width: 100%; min-width: 0; height: 44px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--color-border, #d1d5db); background: var(--color-paper, #fff); color: var(--color-ink, #111827); font-size: 14px; outline: none; transition: border-color 0.15s;}
+input { width: 100%; min-width: 0; height: 44px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--color-muted); background: var(--color-paper, #fff); color: var(--color-ink, #111827); font-size: 14px; transition: border-color 0.15s;}
 input:focus { border-color: var(--color-focus, #034D32);}
 .btn-login { min-height: 44px; padding-inline: 12px; border: none; border-radius: 6px; background: var(--color-ink, #111827); color: var(--color-paper, #fff); font-weight: 600; font-size: 14px; cursor: pointer; transition: opacity 0.15s;}
 .btn-login:hover:not(:disabled) { opacity: 0.9;}
