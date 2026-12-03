@@ -2,7 +2,7 @@
 
 ## Local development (no Supabase, no email setup)
 
-One command starts everything (MongoDB, catalogue, API, local issuer, site) and restarts it when it is already running: `./restart.sh` on Linux, `./restart-macos.sh` on macOS, `.\restart-windows.ps1` in PowerShell on Windows. Add `stop` to stop it. They need `deploy/.env` and `deploy/docker-compose.override.yml` (below). The manual steps: With `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` set in `deploy/.env`, the same script signs in with that Supabase project and starts no local issuer ([`../setup.md`](../setup.md)).
+One command starts everything (MongoDB, catalogue, API, local issuer, site) and restarts it when it is already running: `./restart.sh` on Linux, `./restart-macos.sh` on macOS, `.\restart-windows.ps1` in PowerShell on Windows. Add `stop` to stop it. They need `deploy/.env` and `deploy/docker-compose.override.yml` (below). The manual steps: With `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` set in `deploy/.env`, the same script signs in with that Supabase project and starts no local issuer ([`src/pages/guide/index.md`](../src/pages/guide/index.md)).
 
 ```sh
 cd deploy

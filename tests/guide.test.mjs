@@ -1,0 +1,20 @@
+import { expect, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const exists = (path) => existsSync(new URL(path, import.meta.url));
+
+test('the guide is one markdown page, with no second copy', () => {
+	expect(read('../src/pages/guide/index.md')).toStartWith('---\nlayout: ../../layouts/GuideLayout.astro\n---\n');
+	expect(exists('../setup.md')).toBe(false);
+	expect(exists('../src/pages/guide.astro')).toBe(false);
+});
+
+test('the guide has no link that only works inside the repository', () => {
+	const targets = [...read('../src/pages/guide/index.md').matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1]);
+	expect(targets.filter((target) => !/^(https?:\/\/|#)/.test(target))).toEqual([]);
+});
+
+test('code blocks are not highlighted with inline styles, which the security policy blocks', () => {
+	expect(read('../astro.config.mjs')).toContain('syntaxHighlight: false');
+});
