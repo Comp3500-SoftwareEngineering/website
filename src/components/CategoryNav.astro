@@ -33,7 +33,7 @@ const items = [
 		</ul>
 	</nav>
 </details>
-<nav aria-label="Product categories" class:list={['category-nav hidden lg:block', { 'category-horizontal': horizontal }]}>
+<nav aria-label="Product categories" class:list={['category-nav hidden lg:block', { 'category-horizontal': horizontal, 'category-counted': horizontal && isCatalogue }]}>
 	<ul>
 		{items.map((item) => (
 			<li><a href={href(item.id)} data-category={item.id} class="category-link" aria-current={isCatalogue && !item.id ? 'page' : undefined}>

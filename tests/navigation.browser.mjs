@@ -42,6 +42,12 @@ try {
 	`);
 	browser('click', 'a.btn-action');
 	wait("location.pathname === '/products/' && document.querySelector('#result-count')?.textContent === 'Products: 32'");
+	check(`
+		const shown = [...document.querySelectorAll('.category-nav .category-count')].filter((count) => count.checkVisibility()).length;
+		if (shown !== 9) throw Error('The catalogue categories do not show their product counts');
+		const second = document.querySelectorAll('[data-section] .product-entry')[1];
+		if (getComputedStyle(second).borderTopWidth !== '1px') throw Error('Catalogue rows have no divider');
+	`);
 	browser('eval', 'scrollTo(0, 900)');
 	wait('scrollY > 800');
 	check(`

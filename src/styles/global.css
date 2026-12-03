@@ -55,7 +55,7 @@ h1, h2, h3 { font-style: normal; min-width: 0; overflow-wrap: anywhere; text-wra
 .empty-state a, .empty-state button { color: var(--color-brand); }
 .catalogue-section-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 20px; }
 .catalogue-list .product-link { grid-template-columns: 64px minmax(0, 1.2fr) minmax(0, 1fr) 118px; align-items: center; gap: 20px; min-height: 112px; padding: 16px 20px; outline-offset: -3px; }
-.catalogue-list .product-link + .product-link { border-top: 1px solid var(--color-border); }
+.catalogue-list .product-entry:not([hidden]) ~ .product-entry { border-top: 1px solid var(--color-border); }
 @media (min-width: 1024px) {
 	[data-section] .product-link { scroll-margin-top: 120px; }
 }
@@ -83,7 +83,9 @@ header nav a[aria-current] { color: var(--color-ink); text-decoration: underline
 .category-link:hover { background: var(--color-surface-raised); color: var(--color-brand); }
 .category-link > svg { width: 18px; height: 18px; flex-shrink: 0; }
 .category-count { margin-left: auto; font: 12px var(--font-mono); font-variant-numeric: tabular-nums; }
-.category-horizontal .category-count { display: none; }
+.category-horizontal:not(.category-counted) .category-count { display: none; }
+.category-counted ul { gap: 0; }
+.category-counted .category-link { gap: 4px; padding: 0 6px; font-size: 13px; }
 .category-horizontal ul { flex-wrap: wrap; width: 100%; }
 .category-link[aria-current] { position: relative; background: var(--color-surface-raised); color: var(--color-brand); font-weight: 700; }
 .category-link[aria-current]::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 2px; background: var(--color-brand); }
@@ -127,7 +129,8 @@ header nav a[aria-current] { color: var(--color-ink); text-decoration: underline
 }
 @media (prefers-reduced-motion: no-preference) {
 	a.btn-action, button.btn-ghost, .category-link, header nav a { transition: background-color var(--duration-state) ease, color var(--duration-state) ease, scale var(--duration-release) var(--ease-release); }
-	.product-action { transition: scale var(--duration-release) var(--ease-release); }
+	.product-action { transition: scale var(--duration-release) var(--ease-release), color 220ms ease; }
+	.product-action svg { transition: color 220ms ease; }
 	a.btn-action:active, button.btn-ghost:active:not(:disabled), .category-link:active, header nav a:active { scale: 0.98; transition-duration: var(--duration-press); }
 	.product-link:active .product-action { scale: 0.96; transition-duration: var(--duration-press); }
 }
