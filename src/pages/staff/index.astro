@@ -11,13 +11,14 @@ import '../../styles/staff.css';
 		<div class="staff-header">
 			<div class="staff-brand">
 				<h1 class="staff-title">Staff Portal</h1>
-				<p class="staff-muted">A few sample orders and parts. Changes are saved.</p>
+				<p class="staff-muted">Sample orders and stock are saved. Administrators can also manage customer orders.</p>
 			</div>
 			<button type="button" class="staff-button" id="staff-reset" hidden>Reset sample data</button>
 		</div>
 		<nav class="staff-nav" aria-label="Staff navigation" hidden>
 			<a href="#overview">Overview</a>
-			<a href="#orders">Orders</a>
+			<a href="#orders">Sample orders</a>
+			<a href="#customer-orders">Customer orders</a>
 			<a href="#inventory">Inventory</a>
 			<a href="#movements">Movements</a>
 		</nav>
@@ -48,11 +49,15 @@ import '../../styles/staff.css';
 	import { accessToken, apiUrl } from '../../lib/auth';
 	import { hasStaffAccess } from '../../lib/staff-access';
 	import { mountStaffPortal } from '../../lib/staff-portal';
+	import { tokenClaims } from '../../lib/token-claims';
 	import { staffStore } from '../../lib/staff-store';
 
 	document.addEventListener('astro:page-load', async () => {
 		const page = document.querySelector('#staff-demo');
-		if (!page || !hasStaffAccess(await accessToken().catch(() => null))) return;
+		if (!page) return;
+		const token = await accessToken().catch(() => null);
+		if (!page.isConnected || !hasStaffAccess(token)) return;
+		if (tokenClaims(token)?.app_metadata?.role !== 'admin') page.querySelector('[href="#customer-orders"]')?.remove();
 		const notice = (title: string, text: string) => {
 			const content = page.querySelector('#staff-content');
 			if (!content) return;

@@ -80,9 +80,10 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 
 <script>
   import { getSupabase } from '../lib/supabase';
-  import { methodNames, needsSecondFactor } from '../lib/mfa';
+  import { hasStrongAssurance, methodNames, needsSecondFactor } from '../lib/mfa';
   import { navigate } from 'astro:transitions/client';
   import { hasStaffAccess } from '../lib/staff-access';
+  import { tokenClaims } from '../lib/token-claims';
   import { runSecondFactor } from '../lib/mfa-panel';
   import { supabaseSecondFactor } from '../lib/supabase-mfa';
   import type { Session } from '@supabase/supabase-js';
@@ -102,6 +103,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     const emailButton = field<HTMLButtonElement>('#auth-form button[type="submit"]');
     const googleButton = field<HTMLButtonElement>('#google-login');
     const signOut = field<HTMLButtonElement>('#auth-sign-out');
+    const adminStepUp = new URLSearchParams(location.search).get('mfa') === 'admin';
     const redirectTo = new URL('/login/', location.origin).href;
     const isCallback = [location.search, location.hash.slice(1)].some((value) => {
       const params = new URLSearchParams(value);
@@ -168,10 +170,11 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       }
       const { data } = await auth.mfa.getAuthenticatorAssuranceLevel();
       const methods = methodNames(data?.currentAuthenticationMethods);
-      if (!needsSecondFactor(data?.currentLevel, methods)) {
+      const needsAdminMfa = adminStepUp && tokenClaims(session.access_token)?.app_metadata?.role === 'admin';
+      if (!needsSecondFactor(data?.currentLevel, methods) && (!needsAdminMfa || hasStrongAssurance(data?.currentLevel))) {
         showAccount(session);
         status.textContent = '';
-        if (isCallback) goToPortal(session);
+        if (isCallback || needsAdminMfa) goToPortal(session);
         return;
       }
       if (challenge) return;

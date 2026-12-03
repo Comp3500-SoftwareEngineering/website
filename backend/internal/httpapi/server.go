@@ -35,6 +35,7 @@ type Server struct {
 	ProductsJSON   []byte
 	Products       store.ProductStore
 	Staff          store.StaffStore
+	Orders         store.OrderStore
 
 	live    atomic.Pointer[snapshot]
 	adminMu sync.Mutex
@@ -103,6 +104,13 @@ func (s *Server) Handler() http.Handler {
 		handle("GET /v1/staff/data", s.staffOnly(s.getStaff))
 		handle("PUT /v1/staff/data", s.staffOnly(s.putStaff))
 		handle("DELETE /v1/staff/data", s.staffOnly(s.resetStaff))
+	}
+	if s.Orders != nil {
+		handle("POST /v1/orders", s.authenticated(s.createOrder))
+		handle("GET /v1/orders", s.authenticated(s.listUserOrders))
+		handle("GET /v1/orders/{id}", s.authenticated(s.getUserOrder))
+		handle("GET /v1/admin/orders", s.adminOnly(s.listAdminOrders))
+		handle("PATCH /v1/admin/orders/{id}/status", s.adminOnly(s.updateOrderStatus))
 	}
 	if s.Products != nil {
 		handle("PUT /v1/admin/products/{slug}", s.adminOnly(s.putProduct))
@@ -310,8 +318,8 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		}
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 			if ok {
-				w.Header().Set("Access-Control-Allow-Methods", "GET, PUT, DELETE, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, If-Match")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, If-Match, Idempotency-Key")
 				w.Header().Set("Access-Control-Max-Age", "600")
 			}
 			w.WriteHeader(http.StatusNoContent)

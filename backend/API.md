@@ -1,12 +1,12 @@
 # Backend API (v1)
 
-A small Go service that stores each signed-in user's saved builds. MongoDB owns the catalogue: the service loads it at startup, validates saved builds against it and serves it at `GET /v1/products`; the static site is built from a committed snapshot of it (`src/data/catalogue.json`). Administrators can change products through the API (see Admin endpoints); the snapshot is then refreshed by hand.
+A small Go service that stores signed-in users’ saved builds and orders. MongoDB owns the catalogue: the service loads it at startup, validates saved builds against it and serves it at `GET /v1/products`; the static site is built from a committed snapshot of it (`src/data/catalogue.json`). Administrators can change products through the API (see Admin endpoints); the snapshot is then refreshed by hand.
 
 ## Principles
 
 - **One owner per concern.** Supabase Auth owns identity. The `state` package owns validation. The `store` package owns persistence. `httpapi` owns HTTP.
-- **One document per user.** There is no resource id in any URL, so a request can only ever reach the caller's own document. The user id comes from the verified token (`sub`), never from the request.
-- **Optimistic concurrency.** `PUT` must carry the version it read (`If-Match`). A stale writer gets `412` and keeps its draft, the same rule `BuildStorage.compareAndSet` already uses in the browser.
+- **Ownership.** The verified token’s `sub` identifies the caller. Saved builds use one document per user, and customer order lookups filter by both order ID and owner in MongoDB.
+- **Optimistic concurrency.** `PUT /v1/state` must carry the version it read (`If-Match`). A stale writer gets `412` and keeps its draft, the same rule `BuildStorage.compareAndSet` already uses in the browser.
 - **Bearer token, no cookies.** No CSRF surface. CORS allows only the configured origins.
 
 ## Authentication
@@ -50,9 +50,55 @@ Body: `{"state": <State>}`.
 ### `DELETE /v1/me`
 Deletes the caller's saved builds. `204`, and a second call does nothing. The user id and the version number stay behind as a tombstone: the version keeps counting up, so a tab that read an earlier version cannot overwrite data saved after the delete. A later `GET /v1/state` returns `state: null` with the next version (for a user who had saved once, `version: 2`), and the next `PUT` must send that version in `If-Match`. A user who never saved still reads `version: 0`.
 
+### Orders
+
+Order endpoints require `STORE=mongo`. The API stores orders in the `orders` collection. Order details include the catalogue name and price at the time of purchase. Prices and totals are integers in whole HKD. Clearing saved builds through `DELETE /v1/me` leaves the order history available.
+
+#### `POST /v1/orders`
+
+Headers `Content-Type: application/json` and `Idempotency-Key` (16–80 ASCII letters, digits, hyphens or underscores). Send 1–32 distinct catalogue slugs, each with an integer quantity from 1 to 9. The server reads the owner from the verified token and prices the items from its current catalogue. The body accepts only slugs and quantities.
+
+```json
+{"items":[{"slug":"ryzen-5-7600","quantity":2}]}
+```
+
+- `201` returns the new order and a `Location` header pointing to its owner detail endpoint. A new order starts as `pending`.
+- `200` returns the stored order for a retry with the same account, key and selections. The order of the submitted items can differ. Use a fresh key for each intentional new order.
+- `409` means the key was used by the same account with different selections.
+- `422 invalid_items` covers unavailable products, duplicate slugs and quantities outside the allowed range. Malformed JSON, unknown fields and invalid keys return `400`. The body limit is 8 KiB.
+
+Example response:
+
+```json
+{
+  "orderId": "ORD-0123456789abcdef0123456789abcdef",
+  "userId": "verified-user-id",
+  "items": [{"slug":"ryzen-5-7600","name":"Ryzen 5 7600","quantity":2,"unitPrice":1399}],
+  "total": 2798,
+  "status": "pending",
+  "createdAt": "2026-12-03T09:00:00Z"
+}
+```
+
+#### `GET /v1/orders`
+
+Returns `200 {"orders":[...]}` with the caller’s own orders, newest first.
+
+#### `GET /v1/orders/{id}`
+
+Returns `200` with one order. A missing order or one owned by another account returns `404`.
+
+#### `GET /v1/admin/orders`
+
+Returns `200 {"orders":[...]}` with all customers’ orders, newest first. The verified token must carry `app_metadata.role = "admin"` and `aal2` or `aal3`.
+
+#### `PATCH /v1/admin/orders/{id}/status`
+
+Requires the same administrator role and assurance. Send `Content-Type: application/json` with `{"status":"cancelled"}`. The API atomically changes a pending order to cancelled and returns the order. Repeating the cancellation returns the same order. An unknown order returns `404`, an unsupported status returns `422 invalid_status`, and an incompatible current state returns `409`. Cancellation changes the order record only.
+
 ### Admin endpoints
 
-Both need `Authorization: Bearer <token>` of an administrator (see Authentication) and exist only with `STORE=mongo`; with `STORE=memory` they answer `404 not_found`.
+Product admin endpoints need `Authorization: Bearer <token>` of an administrator (see Authentication) and exist only with `STORE=mongo`; with `STORE=memory` they answer `404 not_found`.
 
 #### `PUT /v1/admin/products/{slug}`
 Creates or replaces one product. Headers: `Content-Type: application/json`. Body: one product object. `{slug}` must be the product name lower-cased, with every run of characters other than `a-z` and `0-9` replaced by one `-` and leading and trailing `-` removed (the rule of `productSlug` in `src/data/products.ts`). A `slug` field in the body is optional and must equal the path.
@@ -114,11 +160,11 @@ Limits, enforced by `internal/state` (the server rejects, it does not silently r
 
 ## Errors
 
-All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `forbidden` (403), `invalid_request` (400, 422), `conflict` (409), `unsupported_media_type` (415), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
+All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `forbidden` (403), `invalid_request` (400, 422), `invalid_items` and `invalid_status` (422), `conflict` (409), `unsupported_media_type` (415), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
 
 ## CORS
 
-Allowed origins come from `ALLOWED_ORIGINS` (exact `scheme://host[:port]`, no wildcard, no path). Methods `GET, PUT, DELETE, OPTIONS`; headers `Authorization, Content-Type, If-Match`; exposed header `ETag`; no credentials. Responses carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. Every response has an `X-Request-Id` (exposed to browsers); a client may send its own `X-Request-Id` of 1 to 64 characters of `A-Z a-z 0-9 . _ -`, anything else is replaced. The same id is on every log line of the request.
+Allowed origins come from `ALLOWED_ORIGINS` (exact `scheme://host[:port]`, no wildcard, no path). Methods `GET, POST, PUT, PATCH, DELETE, OPTIONS`; headers `Authorization, Content-Type, If-Match, Idempotency-Key`; exposed header `ETag`; no credentials. Responses carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. Every response has an `X-Request-Id` (exposed to browsers); a client may send its own `X-Request-Id` of 1 to 64 characters of `A-Z a-z 0-9 . _ -`, anything else is replaced. The same id is on every log line of the request.
 
 ## Configuration (environment, trusted)
 

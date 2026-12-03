@@ -3,6 +3,7 @@ package product
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -83,6 +84,14 @@ func invalid(field, format string, args ...any) error {
 
 func Slug(name string) string {
 	return strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(name), "-"), "-")
+}
+
+// PriceHKD converts the catalogue price to whole Hong Kong dollars.
+func PriceHKD(value string) (int64, error) {
+	if !pricePattern.MatchString(value) {
+		return 0, fmt.Errorf("invalid HKD catalogue price %q", value)
+	}
+	return strconv.ParseInt(strings.ReplaceAll(strings.TrimPrefix(value, "HK$ "), ",", ""), 10, 64)
 }
 
 func Validate(slug string, p Product, c *catalogue.Catalogue) error {

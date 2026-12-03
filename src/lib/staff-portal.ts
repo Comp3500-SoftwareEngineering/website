@@ -1,5 +1,9 @@
 import { categories } from '../data/products';
 import { formatHkd } from './custom-build';
+import { accessToken, apiUrl } from './auth';
+import { hasStrongAssurance } from './mfa';
+import { orderApi, OrderRequestError, type Order } from './order-api';
+import { tokenClaims } from './token-claims';
 import {
 	createStaffDemo, filterInventory, filterOrders, movementTypes, orderLabels, orderSorts, orderTotal,
 	previewStockChange, staffMovements, type DemoOrder, type StaffData, type StaffDemo, type StockAction,
@@ -62,6 +66,41 @@ export function orderTable(orders: DemoOrder[]) {
 				<td>${badge(order)}</td>
 			</tr>`).join('')}</tbody>
 	</table>`;
+}
+
+const liveOrderLabels = { pending: 'Pending', cancelled: 'Cancelled' } satisfies Record<Order['status'], string>;
+const liveOrderDates = new Intl.DateTimeFormat('en-HK', {
+	year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong',
+});
+
+function liveOrderTable(orders: Order[]) {
+	if (!orders.length) return '<p class="staff-empty">No orders have been placed yet.</p>';
+	return `<table class="staff-table staff-orders">
+		<thead><tr><th scope="col">Order</th><th scope="col">Customer ID</th><th scope="col" class="staff-secondary-column">Created (HKT)</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
+		<tbody>${orders.map((order) => `<tr>
+			<th scope="row"><a class="staff-link staff-id" href="#customer-orders/${encodeURIComponent(order.orderId)}">${escape(order.orderId)}</a></th>
+			<td class="staff-id">${escape(order.userId)}</td>
+			<td class="staff-secondary-column"><time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))}</time></td>
+			<td>${formatHkd(order.total)}</td>
+			<td><span class="staff-badge">${liveOrderLabels[order.status]}</span></td>
+		</tr>`).join('')}</tbody>
+	</table>`;
+}
+
+function liveOrderDetails(order: Order) {
+	return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
+		<div class="staff-section-heading"><h2 class="staff-id" tabindex="-1">Order ${escape(order.orderId)}</h2><span class="staff-badge">${liveOrderLabels[order.status]}</span></div>
+		<p class="staff-muted staff-order-date">Created <time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))} HKT</time></p>
+		<section class="staff-panel">
+			<h3>Customer ID</h3><p class="staff-id">${escape(order.userId)}</p>
+			<h3>Items</h3>
+			<ul class="staff-parts">${order.items.map((item) => `<li>
+				<strong>${escape(item.name)}</strong>
+				<span>${item.quantity} × ${formatHkd(item.unitPrice)}</span>
+			</li>`).join('')}</ul>
+			<p class="staff-order-total">Order total <strong>${formatHkd(order.total)}</strong></p>
+			${order.status === 'pending' ? '<button type="button" class="staff-button" data-action="cancel-live-order">Cancel order</button>' : ''}
+		</section>`;
 }
 
 function filterOption(value: string, label: string, selected: string) {
@@ -310,8 +349,9 @@ function refreshStockForm(form: HTMLFormElement, item: StaffDemo['inventory'][nu
 function currentRoute() {
 	const [path, query] = location.hash.slice(1).split('?');
 	const [section, id] = path.split('/');
+	const isCustomerOrder = section === 'customer-orders' || (section === 'orders' && /^ORD-[a-f0-9]{32}$/.test(id ?? ''));
 	return {
-		section: section === 'orders' || section === 'inventory' || section === 'movements' ? section : 'overview',
+		section: isCustomerOrder ? 'customer-orders' : section === 'orders' || section === 'inventory' || section === 'movements' ? section : 'overview',
 		id,
 		filters: new URLSearchParams(query),
 	};
@@ -332,6 +372,8 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 	let demo = createStaffDemo(data);
 	let saving = Promise.resolve();
 	let unsaved = 0;
+	let liveRequest: AbortController | undefined;
+	let liveOrder: Order | undefined;
 	const listeners = new AbortController();
 	let confirmation: { hash: string; apply: () => void } | undefined;
 	window.addEventListener('beforeunload', (event) => {
@@ -339,6 +381,7 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 	}, { signal: listeners.signal });
 	document.addEventListener('astro:before-swap', () => {
 		if (dialog.open) dialog.close();
+		liveRequest?.abort();
 		listeners.abort();
 	}, { once: true });
 
@@ -358,11 +401,53 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 		if (dialog.returnValue === 'apply' && action?.hash === location.hash) action.apply();
 	}, { signal: listeners.signal });
 
+	const showLiveOrders = async (baseUrl: string, id: string | undefined, focus: boolean, pending: AbortSignal) => {
+		const heading = 'Customer orders';
+		content.innerHTML = `<h2 tabindex="-1">${heading}</h2><p role="status">Loading orders…</p>`;
+		if (focus) content.querySelector<HTMLElement>('h2')?.focus();
+		let token: string | null = null;
+		try {
+			token = await accessToken();
+			if (pending.aborted) return;
+			if (!token) throw new OrderRequestError(401, 'Sign in to view orders.');
+			const { orders } = await orderApi(baseUrl, token).listForAdmin(pending);
+			if (pending.aborted) return;
+			liveOrder = id ? orders.find((order) => order.orderId === id) : undefined;
+			if (id) {
+				content.innerHTML = liveOrder ? liveOrderDetails(liveOrder)
+					: '<h2 tabindex="-1">Order not found</h2><a class="staff-link" href="#customer-orders">All customer orders</a>';
+			} else {
+				content.innerHTML = `<div class="staff-section-heading"><h2 tabindex="-1">${heading}</h2>
+					<button type="button" class="staff-button" data-action="refresh-live-orders">Refresh orders</button></div>
+					<section class="staff-panel">${liveOrderTable(orders)}</section>`;
+			}
+		} catch (error) {
+			if (pending.aborted) return;
+			const claims = tokenClaims(token);
+			const needsMfa = error instanceof OrderRequestError && error.status === 403 &&
+				claims?.app_metadata?.role === 'admin' && !hasStrongAssurance(claims.aal);
+			const signIn = error instanceof OrderRequestError && error.status === 401;
+			const action = needsMfa ? '<a class="staff-link" href="/login/?mfa=admin">Verify two-factor authentication</a>'
+				: signIn ? '<a class="staff-link" href="/login/">Go to sign in</a>'
+					: '<button type="button" class="staff-button" data-action="refresh-live-orders">Try again</button>';
+			const message = error instanceof OrderRequestError ? error.message : 'Could not load orders.';
+			content.innerHTML = `<h2 tabindex="-1">${heading}</h2><p role="status">${escape(message)}</p>${action}`;
+		}
+		if (focus) content.querySelector<HTMLElement>('h2')?.focus();
+	};
+
 	const render = (focus = true) => {
 		const { section, id, filters } = currentRoute();
 		for (const link of nav.querySelectorAll('a')) {
 			if (link.hash === `#${section}`) link.setAttribute('aria-current', 'location');
 			else link.removeAttribute('aria-current');
+		}
+		liveRequest?.abort();
+		liveOrder = undefined;
+		if (apiUrl && section === 'customer-orders') {
+			liveRequest = new AbortController();
+			void showLiveOrders(apiUrl, id, focus, liveRequest.signal);
+			return;
 		}
 		if (!id && section === 'orders') content.innerHTML = orderList(demo, filters);
 		else if (!id && section === 'inventory') content.innerHTML = inventoryList(demo, filters);
@@ -441,6 +526,34 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 			return;
 		}
 		const button = event.target.closest<HTMLButtonElement>('button');
+		if (button?.dataset.action === 'refresh-live-orders') {
+			render();
+			return;
+		}
+		if (apiUrl && button?.dataset.action === 'cancel-live-order' && liveOrder) {
+			const { orderId } = liveOrder;
+			const signal = liveRequest!.signal;
+			const baseUrl = apiUrl;
+			ask(`Cancel ${orderId}?`, 'This marks the order as cancelled.', 'Cancel order', () => {
+				button.disabled = true;
+				void (async () => {
+					try {
+						const token = await accessToken();
+						if (!token) throw new OrderRequestError(401, 'Sign in again to cancel the order.');
+						await orderApi(baseUrl, token).cancel(orderId, signal);
+						if (signal.aborted) return;
+						announcement.textContent = 'Order cancelled.';
+						render();
+					} catch (error) {
+						if (signal.aborted) return;
+						announcement.textContent = error instanceof OrderRequestError ? error.message : 'Could not confirm cancellation. Try again.';
+						button.disabled = false;
+						button.focus();
+					}
+				})();
+			});
+			return;
+		}
 		if (button?.id === 'staff-reset') {
 			ask('Reset the sample data?', 'This replaces the saved orders and stock for everyone with the sample.', 'Reset', () => {
 				sync(async () => {
