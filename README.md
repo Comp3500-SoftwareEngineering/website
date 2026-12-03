@@ -79,7 +79,7 @@ Cloudflare Workers Builds deploys `main` and builds a preview for every other br
 
 ### Previews
 
-Each branch is also served at `https://<name>-dev-store.4realcomputer.com`, and a new pull request gets that address as a comment.
+Each branch is also served at `https://<name>-dev-store.4realcomputer.com`, and each pull request has one comment with that address and its latest head.
 
 - `<name>` is the branch in lower case with other characters turned into `-`, so `feat/new-thing` is `feat-new-thing`.
 - Previews are public and stay up after the pull request closes. Pull requests from forks have none.
