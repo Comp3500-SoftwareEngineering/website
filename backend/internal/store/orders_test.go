@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -55,5 +56,31 @@ func TestMongoOrderPersistence(t *testing.T) {
 	got, err = first.GetOrder(ctx, id, owner)
 	if err != nil || got.Status != order.Cancelled || got.Total != value.Total {
 		t.Fatalf("persisted status and price: %+v (%v)", got, err)
+	}
+}
+
+func TestMongoOrderListIsBoundedAndIndexed(t *testing.T) {
+	m := mongoFromEnv(t)
+	ctx := context.Background()
+	prefix := fmt.Sprintf("bound-%d-", time.Now().UnixNano())
+	t.Cleanup(func() {
+		_, _ = m.orders().DeleteMany(context.Background(), bson.M{"userId": prefix})
+	})
+	for n := range 205 {
+		value := order.Order{ID: fmt.Sprintf("%s%03d", prefix, n), UserID: prefix, Status: order.Pending, CreatedAt: time.Now().UTC().Truncate(time.Millisecond)}
+		if err := m.InsertOrder(ctx, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := m.ListOrders(ctx, prefix)
+	if err != nil || len(list) != 200 {
+		t.Fatalf("the list must stop at 200: %d (%v)", len(list), err)
+	}
+	if n, err := m.CountOrders(ctx, prefix); err != nil || n != 205 {
+		t.Fatalf("count: %d (%v)", n, err)
+	}
+	indexes, err := m.orders().Indexes().ListSpecifications(ctx)
+	if err != nil || len(indexes) < 3 {
+		t.Fatalf("orders need indexes for the owner list and the admin list: %d (%v)", len(indexes), err)
 	}
 }

@@ -60,6 +60,13 @@ try {
 	const visible = `document.querySelector(${JSON.stringify(row)})?.checkVisibility()`;
 	admin('wait', '--fn', visible);
 	capture(admin, '03-orders-list');
+	const hitsLink = `(() => { const a = document.querySelector(${JSON.stringify(row)}); const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && r.height < 30; })()`;
+	assert.equal(admin('eval', hitsLink).trim(), 'true', 'the order number is one line that can be clicked in its middle');
+	admin('set', 'viewport', '390', '844');
+	admin('wait', '--fn', visible);
+	assert.equal(admin('eval', hitsLink).trim(), 'true', 'the order number is one line on a phone');
+	assert.equal(admin('eval', `document.querySelector('#staff-content .staff-badge').getBoundingClientRect().height < 40 && document.documentElement.scrollWidth <= innerWidth`).trim(), 'true', 'the status stays whole and the page does not scroll sideways');
+	admin('set', 'viewport', '1366', '900');
 	admin('reload');
 	admin('wait', '--fn', visible);
 	admin('click', row);

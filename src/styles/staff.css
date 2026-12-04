@@ -61,6 +61,10 @@ a.staff-metric:hover { background: var(--color-hover); }
 	font-weight: 550; background: var(--color-surface-raised);
 }
 .staff-table .staff-badge { background: var(--color-surface); }
+.staff-live-orders { table-layout: fixed; }
+.staff-live-orders .staff-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.staff-live-orders th .staff-id { display: block; }
+.staff-live-orders .staff-badge { white-space: nowrap; }
 .staff-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 .staff-filters > label { flex: 1 1 155px; max-width: 360px; }
 .staff-filters > a { align-self: center; font-size: .875rem; }

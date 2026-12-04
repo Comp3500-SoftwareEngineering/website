@@ -6,6 +6,9 @@ const (
 	Pending   = "pending"
 	Cancelled = "cancelled"
 	MaxItems  = 32
+
+	MaxPerAccount = 50
+	ListLimit     = 200
 )
 
 type Selection struct {

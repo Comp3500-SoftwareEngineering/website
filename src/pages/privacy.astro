@@ -13,6 +13,10 @@ import InformationLayout from '../layouts/InformationLayout.astro';
 	<p>The browser’s copy belongs to the first account that syncs it. An account that has never saved or cleared builds receives the copy only if it owns it or no account does yet. An account with saved builds sees its own, and they replace the browser copy only on the same condition. The copy stays after you sign out, and other people using this browser can see it.</p>
 	<p>Clear synced builds on the sign-in page removes the builds stored for your account. This cannot be undone, and copies in your browsers may remain.</p>
 
+	<h2>Orders</h2>
+	<p>Where ordering is switched on, placing an order stores its items, quantities, prices, date and status in MongoDB under your account ID. Administrators can see every order with that account ID and can cancel a pending one.</p>
+	<p>Orders stay after you clear synced builds or your browser data. The site has no button to delete them; email the address below to ask.</p>
+
 	<h2>Share links</h2>
 	<p>A share link puts the selected part identifiers and quantities in the URL. Anyone with the link can see those selections. The link omits the saved build name and account ID.</p>
 

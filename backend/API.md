@@ -64,7 +64,7 @@ Headers `Content-Type: application/json` and `Idempotency-Key` (16–80 ASCII le
 
 - `201` returns the new order and a `Location` header pointing to its owner detail endpoint. A new order starts as `pending`.
 - `200` returns the stored order for a retry with the same account, key and selections. The order of the submitted items can differ. Use a fresh key for each intentional new order.
-- `409` means the key was used by the same account with different selections.
+- `409` means the key was used by the same account with different selections, or, with code `order_limit`, that the account already has 50 orders. A retry of an accepted order still returns it.
 - `422 invalid_items` covers unavailable products, duplicate slugs and quantities outside the allowed range. Malformed JSON, unknown fields and invalid keys return `400`. The body limit is 8 KiB.
 
 Example response:
@@ -90,7 +90,7 @@ Returns `200` with one order. A missing order or one owned by another account re
 
 #### `GET /v1/admin/orders`
 
-Returns `200 {"orders":[...]}` with all customers’ orders, newest first. The verified token must carry `app_metadata.role = "admin"` and `aal2` or `aal3`.
+Returns `200 {"orders":[...]}` with the newest 200 customer orders, newest first. The verified token must carry `app_metadata.role = "admin"` and `aal2` or `aal3`.
 
 #### `PATCH /v1/admin/orders/{id}/status`
 
@@ -160,7 +160,7 @@ Limits, enforced by `internal/state` (the server rejects, it does not silently r
 
 ## Errors
 
-All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `forbidden` (403), `invalid_request` (400, 422), `invalid_items` and `invalid_status` (422), `conflict` (409), `unsupported_media_type` (415), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
+All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `forbidden` (403), `invalid_request` (400, 422), `invalid_items` and `invalid_status` (422), `conflict` and `order_limit` (409), `unsupported_media_type` (415), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
 
 ## CORS
 

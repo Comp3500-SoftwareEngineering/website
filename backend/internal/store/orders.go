@@ -14,6 +14,7 @@ type OrderStore interface {
 	InsertOrder(ctx context.Context, value order.Order) error
 	GetOrder(ctx context.Context, id, owner string) (order.Order, error)
 	ListOrders(ctx context.Context, owner string) ([]order.Order, error)
+	CountOrders(ctx context.Context, owner string) (int64, error)
 	UpdateOrderStatus(ctx context.Context, id, from, to string) (order.Order, error)
 }
 
@@ -58,13 +59,28 @@ func (m *Mongo) ListOrders(ctx context.Context, owner string) ([]order.Order, er
 		filter["userId"] = owner
 	}
 	sort := bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}
-	cursor, err := m.orders().Find(ctx, filter, options.Find().SetSort(sort))
+	cursor, err := m.orders().Find(ctx, filter, options.Find().SetSort(sort).SetLimit(order.ListLimit))
 	if err != nil {
 		return nil, err
 	}
 	values := make([]order.Order, 0)
 	err = cursor.All(ctx, &values)
 	return values, err
+}
+
+func (m *Mongo) CountOrders(ctx context.Context, owner string) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+
+	return m.orders().CountDocuments(ctx, bson.M{"userId": owner})
+}
+
+func (m *Mongo) indexOrders(ctx context.Context) error {
+	_, err := m.orders().Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "userId", Value: 1}, {Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}},
+		{Keys: bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}},
+	})
+	return err
 }
 
 func (m *Mongo) UpdateOrderStatus(ctx context.Context, id, from, to string) (order.Order, error) {

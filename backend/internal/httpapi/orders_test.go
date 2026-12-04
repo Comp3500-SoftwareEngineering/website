@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -47,6 +48,18 @@ func (s *testOrders) ListOrders(_ context.Context, owner string) ([]order.Order,
 		}
 	}
 	return values, nil
+}
+
+func (s *testOrders) CountOrders(_ context.Context, owner string) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var n int64
+	for _, value := range s.values {
+		if value.UserID == owner {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (s *testOrders) UpdateOrderStatus(_ context.Context, id, from, to string) (order.Order, error) {
@@ -177,4 +190,31 @@ func TestOrderWorkflow(t *testing.T) {
 		t.Fatalf("admin list should include both accounts' orders: %s", listed.body)
 	}
 
+}
+
+func TestOrderLimitPerAccount(t *testing.T) {
+	db := &testOrders{values: make(map[string]order.Order)}
+	e := setupWith(t, store.NewMemory(), func(s *Server) {
+		s.Orders = db
+		s.ProductsJSON = []byte(`{"products":[{"slug":"ssd","name":"SSD","price":"HK$ 700"}]}`)
+	})
+	user, other := e.token("customer"), e.token("other")
+	body := `{"items":[{"slug":"ssd","quantity":1}]}`
+	place := func(token string, n int) resp {
+		return e.do("POST", "/v1/orders", token, body, map[string]string{"Content-Type": "application/json", "Idempotency-Key": fmt.Sprintf("order-number-%08d", n)})
+	}
+	for n := range 50 {
+		if r := place(user, n); r.status != http.StatusCreated {
+			t.Fatalf("order %d: got %d: %s", n, r.status, r.body)
+		}
+	}
+	if r := place(user, 50); r.status != http.StatusConflict || !strings.Contains(r.body, `"order_limit"`) {
+		t.Fatalf("the 51st order must be refused: %d %s", r.status, r.body)
+	}
+	if r := place(user, 0); r.status != http.StatusOK {
+		t.Fatalf("retrying an accepted order must still work at the limit: %d %s", r.status, r.body)
+	}
+	if r := place(other, 0); r.status != http.StatusCreated {
+		t.Fatalf("the limit is per account: %d %s", r.status, r.body)
+	}
 }

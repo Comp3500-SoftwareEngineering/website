@@ -75,11 +75,11 @@ const liveOrderDates = new Intl.DateTimeFormat('en-HK', {
 
 function liveOrderTable(orders: Order[]) {
 	if (!orders.length) return '<p class="staff-empty">No orders have been placed yet.</p>';
-	return `<table class="staff-table staff-orders">
-		<thead><tr><th scope="col">Order</th><th scope="col">Customer ID</th><th scope="col" class="staff-secondary-column">Created (HKT)</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
+	return `<table class="staff-table staff-orders staff-live-orders">
+		<thead><tr><th scope="col">Order</th><th scope="col" class="staff-secondary-column">Customer ID</th><th scope="col" class="staff-secondary-column">Created (HKT)</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
 		<tbody>${orders.map((order) => `<tr>
-			<th scope="row"><a class="staff-link staff-id" href="#customer-orders/${encodeURIComponent(order.orderId)}">${escape(order.orderId)}</a></th>
-			<td class="staff-id">${escape(order.userId)}</td>
+			<th scope="row"><a class="staff-link staff-id" href="#customer-orders/${encodeURIComponent(order.orderId)}" title="${escape(order.orderId)}">${escape(order.orderId)}</a></th>
+			<td class="staff-id staff-secondary-column" title="${escape(order.userId)}">${escape(order.userId)}</td>
 			<td class="staff-secondary-column"><time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))}</time></td>
 			<td>${formatHkd(order.total)}</td>
 			<td><span class="staff-badge">${liveOrderLabels[order.status]}</span></td>

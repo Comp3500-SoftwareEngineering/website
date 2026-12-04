@@ -77,6 +77,16 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request, user string
 		return
 	}
 
+	placed, err := s.Orders.CountOrders(ctx, user)
+	if err != nil {
+		s.internal(w, r, "count orders", err)
+		return
+	}
+	if placed >= order.MaxPerAccount {
+		writeError(w, http.StatusConflict, "order_limit", fmt.Sprintf("This account already has %d orders, the most it can place", order.MaxPerAccount))
+		return
+	}
+
 	var cat struct {
 		Products []product.Product `json:"products"`
 	}

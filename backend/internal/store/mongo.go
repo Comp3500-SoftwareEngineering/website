@@ -54,7 +54,12 @@ func NewMongo(ctx context.Context, uri, database string) (*Mongo, error) {
 		return nil, fmt.Errorf("store: cannot reach mongo: %w", err)
 	}
 	db := client.Database(database)
-	return &Mongo{client: client, users: db.Collection(collectionName), staff: db.Collection(staffCollection), staffID: "portal"}, nil
+	m := &Mongo{client: client, users: db.Collection(collectionName), staff: db.Collection(staffCollection), staffID: "portal"}
+	if err := m.indexOrders(ctx); err != nil {
+		_ = client.Disconnect(context.Background())
+		return nil, fmt.Errorf("store: index orders: %w", err)
+	}
+	return m, nil
 }
 
 func requireCredentials(uri string) error {
