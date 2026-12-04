@@ -54,6 +54,8 @@ Deletes the caller's saved builds. `204`, and a second call does nothing. The us
 
 Order endpoints require `STORE=mongo`. The API stores orders in the `orders` collection. Order details include the catalogue name and price at the time of purchase. Prices and totals are integers in whole HKD. Clearing saved builds through `DELETE /v1/me` leaves the order history available.
 
+Placing or cancelling a customer order writes only to `orders`. The staff portal manages sample orders and stock through `/v1/staff/data`. Resetting the sample data preserves customer orders.
+
 #### `POST /v1/orders`
 
 Headers `Content-Type: application/json` and `Idempotency-Key` (16–80 ASCII letters, digits, hyphens or underscores). Send 1–32 distinct catalogue slugs, each with an integer quantity from 1 to 9. The server reads the owner from the verified token and prices the items from its current catalogue. The body accepts only slugs and quantities.
