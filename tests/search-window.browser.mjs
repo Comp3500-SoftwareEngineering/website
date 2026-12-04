@@ -70,6 +70,16 @@ try {
 	browser('click', '.search-modal__header [data-search-clear]');
 	check(`if (document.querySelector('${input}').value !== '' || document.querySelector('.search-item')) throw Error('Clear did not clear');`);
 
+	browser('open', `${baseUrl}/products/?category=processors`);
+	wait("document.querySelector('#search-category')?.value === 'processors'");
+	browser('fill', '#site-search', 'ryzen 7600');
+	browser('find', 'role', 'button', 'click', '--name', 'Search products');
+	wait(`new URLSearchParams(location.search).get('q') === 'ryzen 7600' && document.querySelector('#result-count')?.textContent === 'Products: 1'`);
+	check(`
+		if (new URLSearchParams(location.search).get('category') !== 'processors') throw Error('Header search lost the active category');
+		if (document.querySelectorAll('dialog#search-modal').length !== 1) throw Error('Expected one search dialog');
+	`);
+
 	console.log('Search window passed: opens as a dialog, matches the catalogue, Enter searches, Escape closes and it fits a phone.');
 } finally {
 	browser('close');

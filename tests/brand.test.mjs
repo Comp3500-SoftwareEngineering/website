@@ -23,11 +23,12 @@ test('the tab icon is the 4RC mark on a square canvas', () => {
 
 test('storefront home links use the A+C root route', () => {
 	expect(storefrontHome).toBe('/');
-	const logo = read('src/pages/index.astro').match(/<a\b[^>]*\bclass="ac-brand"[^>]*>/)?.[0];
+	const header = read('src/components/SiteHeader.astro');
+	const logo = header.match(/<a\b[^>]*\baria-label="4RC home"[^>]*>/)?.[0];
 	expect(logo).toContain('href={storefrontHome}');
-	expect(logo).toContain('aria-label="4RC home"');
-	expect(read('src/components/SiteHeader.astro').match(/<a\b[^>]*\baria-label="4RC home"[^>]*>/)?.[0]).toContain('href={storefrontHome}');
-	expect(read('src/components/SiteHeader.astro')).toMatch(/<a href=\{storefrontHome\}[^>]*>Home<\/a>/);
+	expect(header).toContain("{ href: storefrontHome, label: 'Home' }");
+	expect(read('src/layouts/BaseLayout.astro')).toContain('<SiteHeader />');
+	expect(read('src/pages/index.astro')).not.toContain('slot="header"');
 	expect(read('src/components/SiteFooter.astro')).toContain("[storefrontHome, 'Home']");
 	for (const page of ['products/index', 'staff/index']) {
 		expect(read(`src/pages/${page}.astro`)).toContain('<a href={storefrontHome}>Home</a>');
