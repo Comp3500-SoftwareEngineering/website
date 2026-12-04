@@ -1,6 +1,6 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
-import UnoCSS from 'unocss/astro';
+import tailwindcss from '@tailwindcss/vite';
 import { loadEnv } from 'vite';
 
 const env = loadEnv('production', '.', 'PUBLIC_');
@@ -10,7 +10,7 @@ const mediaSources = originOf(env.PUBLIC_API_URL);
 const connectSources = [originOf(env.PUBLIC_SUPABASE_URL) ?? 'https://*.supabase.co', originOf(env.PUBLIC_API_URL), originOf(env.PUBLIC_DEV_ISSUER_URL)].filter(Boolean);
 
 export default defineConfig({
-	integrations: [UnoCSS()],
+	vite: { plugins: [tailwindcss()] },
 	devToolbar: { enabled: false },
 	// public/_redirects handles Cloudflare requests. This also covers local Astro builds.
 	redirects: { '/ac-prototype': '/' },

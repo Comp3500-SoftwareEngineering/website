@@ -16,7 +16,7 @@ const dates = new Intl.DateTimeFormat('en-HK', {
 });
 const dateText = (date: string) => dates.format(new Date(date));
 const movementQuantity = (quantity: number) => quantity > 0 ? `+${quantity}` : String(quantity);
-const badge = (order: DemoOrder) => `<span class="staff-badge">${orderLabels[order.state.status]}</span>`;
+const badge = (order: DemoOrder) => `<span class="badge badge-lg badge-ghost staff-badge">${orderLabels[order.state.status]}</span>`;
 
 const stockActions = {
 	receive: { label: 'Receive stock', verb: 'Receive' },
@@ -34,14 +34,14 @@ function overview(demo: StaffDemo, showCustomerOrders: boolean) {
 		<a class="staff-link" href="#orders?status=cancelled">${cancelled} cancelled</a>
 	</p>`;
 	const metrics = `<div class="staff-metrics">${stages.map((stage) => `
-		<a class="staff-panel staff-metric" href="#orders?status=${stage}">
+		<a class="card card-border staff-panel staff-metric" href="#orders?status=${stage}">
 			<span>${orderLabels[stage]}</span>
 			<strong>${demo.orders.filter((order) => order.state.status === stage).length}</strong>
 		</a>`).join('')}</div>`;
 	const table = orderTable(demo.orders.slice(0, 4));
 	if (!showCustomerOrders) return `<div class="staff-section-heading"><h2 tabindex="-1">Overview</h2>${summary}</div>
 		${metrics}
-		<section class="staff-panel">
+		<section class="card card-border staff-panel">
 			<div class="staff-section-heading"><h3>Recent orders</h3><a class="staff-link" href="#orders">View all orders</a></div>
 			${table}
 		</section>`;
@@ -50,20 +50,20 @@ function overview(demo: StaffDemo, showCustomerOrders: boolean) {
 		<h2 tabindex="-1">Overview</h2>
 		<section aria-labelledby="staff-recent-orders-title">
 			<div class="staff-section-heading"><h3 id="staff-recent-orders-title">Recent customer orders</h3>
-				<a class="staff-button" href="#customer-orders" aria-label="View all customer orders">View all</a></div>
-			<div id="staff-recent-orders" class="staff-panel"></div>
+				<a class="btn staff-button" href="#customer-orders" aria-label="View all customer orders">View all</a></div>
+			<div id="staff-recent-orders" class="card card-border staff-panel"></div>
 		</section>
 		<section aria-labelledby="staff-sample-orders-title">
 			<div class="staff-section-heading"><h3 id="staff-sample-orders-title">Sample orders</h3>${summary}</div>
 			${metrics}
-			<div class="staff-panel">${table}</div>
+			<div class="card card-border staff-panel">${table}</div>
 		</section>
 	</div>`;
 }
 
 export function orderTable(orders: DemoOrder[]) {
 	if (orders.length === 0) return '<p class="staff-empty" role="status">No orders match your filters. Clear the filters to see all orders.</p>';
-	return `<table class="staff-table staff-orders">
+	return `<table class="table staff-table staff-orders">
 		<thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col" class="staff-secondary-column">Created (HKT)</th><th scope="col" class="staff-secondary-column">Units</th><th scope="col">Status</th></tr></thead>
 		<tbody>${orders.map((order) => `
 			<tr>
@@ -82,34 +82,34 @@ const liveOrderDates = new Intl.DateTimeFormat('en-HK', {
 
 function liveOrderTable(orders: Order[]) {
 	if (!orders.length) return '<p class="staff-empty">No orders have been placed yet.</p>';
-	return `<table class="staff-table staff-orders staff-live-orders">
+	return `<table class="table staff-table staff-orders staff-live-orders">
 		<thead><tr><th scope="col">Order</th><th scope="col" class="staff-secondary-column">Customer ID</th><th scope="col" class="staff-secondary-column">Created (HKT)</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
 		<tbody>${orders.map((order) => `<tr>
 			<th scope="row"><a class="staff-link staff-id" href="#customer-orders/${encodeURIComponent(order.orderId)}" title="${escape(order.orderId)}">${escape(order.orderId)}</a></th>
 			<td class="staff-id staff-secondary-column" title="${escape(order.userId)}">${escape(order.userId)}</td>
 			<td class="staff-secondary-column"><time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))}</time></td>
 			<td>${formatHkd(order.total)}</td>
-			<td><span class="staff-badge">${orderStatusLabel(order.status)}</span></td>
+			<td><span class="badge badge-lg badge-ghost staff-badge">${orderStatusLabel(order.status)}</span></td>
 		</tr>`).join('')}</tbody>
 	</table>`;
 }
 
 function liveOrderDetails(order: Order) {
 	return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
-		<div class="staff-section-heading"><h2 tabindex="-1">Order <span class="break-all">${escape(order.orderId)}</span></h2><span class="staff-badge">${orderStatusLabel(order.status)}</span></div>
+		<div class="staff-section-heading"><h2 tabindex="-1">Order <span class="break-all">${escape(order.orderId)}</span></h2><span class="badge badge-lg badge-ghost staff-badge">${orderStatusLabel(order.status)}</span></div>
 		<p class="staff-muted staff-order-date">Created <time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))} HKT</time></p>
 		<div class="staff-stack">
-			<section class="staff-panel">
+			<section class="card card-border staff-panel">
 				<h3>Customer ID</h3><p class="staff-id">${escape(order.userId)}</p>
 			</section>
-			<section class="staff-panel">
+			<section class="card card-border staff-panel">
 				<h3>Parts</h3>
 				<ul class="staff-parts">${order.items.map((item) => `<li class="staff-part"><div>
 					<strong>${escape(item.name)}</strong>
 					<div class="staff-muted">${item.quantity} × ${formatHkd(item.unitPrice)}</div>
 				</div></li>`).join('')}</ul>
 				<p class="staff-order-total">Order total <strong>${formatHkd(order.total)}</strong></p>
-				${order.status === 'pending' ? '<div class="staff-actions"><button type="button" class="staff-button" data-action="cancel-live-order">Cancel order</button></div>' : ''}
+				${order.status === 'pending' ? '<div class="staff-actions"><button type="button" class="btn staff-button" data-action="cancel-live-order">Cancel order</button></div>' : ''}
 			</section>
 		</div>`;
 }
@@ -126,15 +126,15 @@ function orderList(demo: StaffDemo, filters: URLSearchParams) {
 	const sort = filters.get('sort') ?? 'newest';
 	const orders = filterOrders(demo.orders, filters);
 	return `<div class="staff-section-heading"><h2 tabindex="-1">Orders</h2><span class="staff-muted">${orders.length} ${orders.length === 1 ? 'order' : 'orders'}</span></div>
-		<section class="staff-panel">
+		<section class="card card-border staff-panel">
 			<form class="staff-filters" data-action="filter-orders">
-				<label>Order or customer<input name="q" type="search" placeholder="e.g. SO-1048 or Adrian Wong" value="${escape(query)}" maxlength="80"></label>
-				<label>Status<select name="status">${filterOption('', 'All statuses', status)}
+				<label>Order or customer<input class="input w-full" name="q" type="search" placeholder="e.g. SO-1048 or Adrian Wong" value="${escape(query)}" maxlength="80"></label>
+				<label>Status<select class="select w-full" name="status">${filterOption('', 'All statuses', status)}
 					${Object.entries(orderLabels).map(([key, label]) => filterOption(key, label, status)).join('')}</select></label>
-				<label>Placed from<input name="from" type="date" value="${escape(from)}"></label>
-				<label>Placed through<input name="to" type="date" value="${escape(to)}"></label>
-				<label>Sort by<select name="sort">${orderSorts.map(([value, label]) => filterOption(value, label, sort)).join('')}</select></label>
-				<button class="staff-button staff-primary">Apply filters</button>
+				<label>Placed from<input class="input w-full" name="from" type="date" value="${escape(from)}"></label>
+				<label>Placed through<input class="input w-full" name="to" type="date" value="${escape(to)}"></label>
+				<label>Sort by<select class="select w-full" name="sort">${orderSorts.map(([value, label]) => filterOption(value, label, sort)).join('')}</select></label>
+				<button class="btn staff-button btn-primary">Apply filters</button>
 				${filters.size ? '<a class="staff-link" href="#orders">Clear filters</a>' : ''}
 			</form>
 			${from && to && from > to
@@ -153,7 +153,7 @@ function orderDetails(demo: StaffDemo, order: DemoOrder) {
 		<p class="staff-muted staff-order-date">Created ${dateText(order.created)} HKT</p>
 		<div class="staff-detail">
 			<div class="staff-stack">
-				<section class="staff-panel">
+				<section class="card card-border staff-panel">
 					<h3>Customer and delivery</h3>
 					<dl class="staff-facts">
 						<div><dt>Customer</dt><dd>${escape(name)}</dd></div>
@@ -162,7 +162,7 @@ function orderDetails(demo: StaffDemo, order: DemoOrder) {
 						<div><dt>Delivery address</dt><dd>${escape(deliveryAddress)}</dd></div>
 					</dl>
 				</section>
-				<section class="staff-panel">
+				<section class="card card-border staff-panel">
 					<div class="staff-section-heading"><h3>Parts</h3>
 						${canPick ? `<span class="staff-muted">${order.lines.filter((line) => line.picked === line.quantity).length} of ${order.lines.length} lines picked</span>` : ''}
 					</div>
@@ -177,35 +177,35 @@ function orderDetails(demo: StaffDemo, order: DemoOrder) {
 								${missing ? `<div class="staff-warning">Short by ${missing} ${missing === 1 ? 'unit' : 'units'}</div>` : ''}
 							</div>
 							${canPick ? `<form class="staff-pick" data-action="pick" data-index="${index}">
-								<label>Picked<input type="number" name="quantity" min="0" max="${line.quantity}" value="${line.picked}" required aria-label="Picked quantity for ${escape(product?.name ?? line.slug)}"></label>
-								<button class="staff-button" aria-label="Save picked quantity for ${escape(product?.name ?? line.slug)}">Save</button>
+								<label>Picked<input class="input w-full" type="number" name="quantity" min="0" max="${line.quantity}" value="${line.picked}" required aria-label="Picked quantity for ${escape(product?.name ?? line.slug)}"></label>
+								<button class="btn staff-button" aria-label="Save picked quantity for ${escape(product?.name ?? line.slug)}">Save</button>
 							</form>` : ''}
 						</li>`;
 					}).join('')}</ul>
 					<p class="staff-order-total">Order total <strong>${formatHkd(orderTotal(order))}</strong></p>
 				</section>
-				<section class="staff-panel">
+				<section class="card card-border staff-panel">
 					<h3>Internal notes</h3>
 					${order.notes.length ? `<ul class="staff-movements">${order.notes.slice().reverse().map((note) =>
 						`<li><div><div class="staff-muted">Demo staff · ${dateText(note.date)} HKT</div>${escape(note.text)}</div></li>`).join('')}</ul>`
 						: '<p class="staff-empty">No internal notes yet.</p>'}
 					${closed ? '' : `<form class="staff-form" data-action="add-note">
-						<label>Add internal note<textarea name="note" rows="3" maxlength="500" required></textarea></label>
-						<button class="staff-button">Save note</button>
+						<label>Add internal note<textarea class="textarea w-full" name="note" rows="3" maxlength="500" required></textarea></label>
+						<button class="btn staff-button">Save note</button>
 						<p class="staff-warning" role="alert"></p>
 					</form>`}
 				</section>
 			</div>
 			<div class="staff-stack">
-				<section class="staff-panel staff-fulfilment">
+				<section class="card card-border staff-panel staff-fulfilment">
 					<h3>Fulfilment</h3>
 					${state.status === 'pending' ? `<p>Reserve stock for all the parts on this order.</p>
-						<button type="button" class="staff-button staff-primary" data-action="reserve">Reserve stock</button>` : ''}
+						<button type="button" class="btn staff-button btn-primary" data-action="reserve">Reserve stock</button>` : ''}
 					${state.status === 'reserved' ? '<p>Record the picked quantity for each part to unlock shipping.</p>' : ''}
 					${state.status === 'picked' ? `<form class="staff-form" data-action="ship">
-						<label>Carrier<input name="carrier" required maxlength="60" placeholder="e.g. SF Express"></label>
-						<label>Tracking number<input name="tracking" required maxlength="80" placeholder="Enter tracking number"></label>
-						<button class="staff-button staff-primary">Mark as shipped</button>
+						<label>Carrier<input class="input w-full" name="carrier" required maxlength="60" placeholder="e.g. SF Express"></label>
+						<label>Tracking number<input class="input w-full" name="tracking" required maxlength="80" placeholder="Enter tracking number"></label>
+						<button class="btn staff-button btn-primary">Mark as shipped</button>
 					</form>` : ''}
 					${state.status === 'shipped' ? `<dl class="staff-shipment">
 						<dt>Carrier</dt><dd>${escape(state.carrier)}</dd>
@@ -214,9 +214,9 @@ function orderDetails(demo: StaffDemo, order: DemoOrder) {
 					</dl>` : ''}
 					${closed ? '<p class="staff-muted">This order is closed and read-only.</p>' : ''}
 					<p id="staff-error" class="staff-warning" role="alert"></p>
-					${closed ? '' : '<button type="button" class="staff-button" data-action="cancel">Cancel order</button>'}
+					${closed ? '' : '<button type="button" class="btn staff-button" data-action="cancel">Cancel order</button>'}
 				</section>
-				<section class="staff-panel">
+				<section class="card card-border staff-panel">
 					<h3>Status history</h3>
 					<ol class="staff-movements">${order.history.slice().reverse().map(({ status, date }) => `
 						<li><strong>${orderLabels[status]}</strong><time class="staff-muted" datetime="${escape(date)}">${dateText(date)} HKT</time></li>
@@ -232,15 +232,15 @@ function inventoryList(demo: StaffDemo, filters: URLSearchParams) {
 	const items = filterInventory(demo, filters);
 	const includedCategories = categories.filter((entry) => demo.inventory.some(({ product }) => product.category === entry.id));
 	return `<div class="staff-section-heading"><h2 tabindex="-1">Inventory</h2><span class="staff-muted">${items.length} ${items.length === 1 ? 'part' : 'parts'}</span></div>
-		<section class="staff-panel">
+		<section class="card card-border staff-panel">
 			<form class="staff-filters" data-action="filter-inventory">
-				<label>Search parts<input type="search" name="q" placeholder="Search by model or code" value="${escape(query)}" maxlength="80"></label>
-				<label>Category<select name="category">${filterOption('', 'All categories', category)}
+				<label>Search parts<input class="input w-full" type="search" name="q" placeholder="Search by model or code" value="${escape(query)}" maxlength="80"></label>
+				<label>Category<select class="select w-full" name="category">${filterOption('', 'All categories', category)}
 					${includedCategories.map((entry) => filterOption(entry.id, entry.name, category)).join('')}</select></label>
-				<button class="staff-button staff-primary">Apply filters</button>
+				<button class="btn staff-button btn-primary">Apply filters</button>
 				${query || category ? '<a class="staff-link" href="#inventory">Clear filters</a>' : ''}
 			</form>
-			${items.length ? `<table class="staff-table staff-stock">
+			${items.length ? `<table class="table staff-table staff-stock">
 				<thead><tr><th scope="col">Part</th><th scope="col">On hand</th><th scope="col">Reserved</th><th scope="col">Available</th></tr></thead>
 				<tbody>${items.map(({ product, onHand, reserved }) => `
 					<tr><th scope="row"><a class="staff-product staff-link" href="#inventory/${escape(product.slug)}">
@@ -254,26 +254,26 @@ function inventoryDetails(item: StaffDemo['inventory'][number]) {
 	return `<a class="staff-link staff-back" href="#inventory">All inventory</a>
 		<div class="staff-product staff-inventory-title">${photo(item.product)}<h2 tabindex="-1">${escape(item.product.name)}</h2></div>
 		<dl class="staff-metrics">
-			<div class="staff-panel staff-metric"><dt>On hand</dt><dd>${item.onHand}</dd></div>
-			<div class="staff-panel staff-metric"><dt>Reserved</dt><dd>${item.reserved}</dd></div>
-			<div class="staff-panel staff-metric"><dt>Available</dt><dd>${item.onHand - item.reserved}</dd></div>
+			<div class="card card-border staff-panel staff-metric"><dt>On hand</dt><dd>${item.onHand}</dd></div>
+			<div class="card card-border staff-panel staff-metric"><dt>Reserved</dt><dd>${item.reserved}</dd></div>
+			<div class="card card-border staff-panel staff-metric"><dt>Available</dt><dd>${item.onHand - item.reserved}</dd></div>
 		</dl>
 		<div class="staff-detail staff-inventory-detail">
-			<section class="staff-panel">
+			<section class="card card-border staff-panel">
 				<h3>Update stock</h3>
 				<form class="staff-form" data-action="update-stock">
-					<label>Action<select id="stock-action" name="kind">
+					<label>Action<select class="select w-full" id="stock-action" name="kind">
 						${Object.entries(stockActions).map(([value, { label }]) => `<option value="${value}">${label}</option>`).join('')}
 					</select></label>
-					<label>Quantity<input type="number" id="stock-quantity" name="quantity" min="1" step="1" required aria-describedby="stock-preview"></label>
+					<label>Quantity<input class="input w-full" type="number" id="stock-quantity" name="quantity" min="1" step="1" required aria-describedby="stock-preview"></label>
 					<label><span data-stock-detail-label>Delivery note (optional)</span>
-						<input name="detail" maxlength="100" placeholder="e.g. DN-1048"></label>
+						<input class="input w-full" name="detail" maxlength="100" placeholder="e.g. DN-1048"></label>
 					<output class="staff-stock-preview" id="stock-preview" for="stock-action stock-quantity">Enter a quantity to preview the change.</output>
-					<button type="submit" class="staff-button staff-primary" disabled>Receive stock</button>
+					<button type="submit" class="btn staff-button btn-primary" disabled>Receive stock</button>
 				</form>
 				<p id="staff-error" class="staff-warning" role="alert"></p>
 			</section>
-			<section class="staff-panel">
+			<section class="card card-border staff-panel">
 				<h3>Stock movements</h3>
 				${item.movements.length ? `<ul class="staff-movements">${item.movements.map((movement) => `
 					<li>
@@ -292,16 +292,16 @@ function movementList(demo: StaffDemo, filters: URLSearchParams) {
 	const rows = staffMovements(demo, filters);
 	return `<div class="staff-section-heading"><h2 tabindex="-1">Stock movements</h2>
 		<span class="staff-muted">${rows.length} ${rows.length === 1 ? 'movement' : 'movements'}</span></div>
-		<section class="staff-panel">
+		<section class="card card-border staff-panel">
 			<form class="staff-filters" data-action="filter-movements">
-				<label>Part, order or staff<input type="search" name="q" value="${escape(query)}" maxlength="80"></label>
-				<label>Movement type<select name="type">${filterOption('', 'All types', type)}
+				<label>Part, order or staff<input class="input w-full" type="search" name="q" value="${escape(query)}" maxlength="80"></label>
+				<label>Movement type<select class="select w-full" name="type">${filterOption('', 'All types', type)}
 					${movementTypes.map((value) => filterOption(value, value, type)).join('')}</select></label>
-				<button class="staff-button staff-primary">Apply filters</button>
+				<button class="btn staff-button btn-primary">Apply filters</button>
 				${query || type ? '<a class="staff-link" href="#movements">Clear filters</a>' : ''}
 			</form>
 			${rows.length ? `<div class="staff-table-scroll" role="region" aria-label="Stock movements" tabindex="0">
-				<table class="staff-table staff-movement-table">
+				<table class="table staff-table staff-movement-table">
 					<thead><tr><th scope="col">Part</th><th scope="col">Movement</th><th scope="col">On hand</th><th scope="col">Reserved</th><th scope="col">Order</th></tr></thead>
 					<tbody>${rows.map(({ product, movement }) => `<tr>
 						<th scope="row"><a class="staff-product" href="#inventory/${escape(product.slug)}">
@@ -436,14 +436,14 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 					: '<h2 tabindex="-1">Order not found</h2><a class="staff-link" href="#customer-orders">All customer orders</a>';
 			} else {
 				target.innerHTML = `<div class="staff-section-heading">${heading}
-					<button type="button" class="staff-button" data-action="refresh-live-orders">Refresh orders</button></div>
-					<section class="staff-panel">${liveOrderTable(orders)}</section>`;
+					<button type="button" class="btn staff-button" data-action="refresh-live-orders">Refresh orders</button></div>
+					<section class="card card-border staff-panel">${liveOrderTable(orders)}</section>`;
 			}
 		} catch (error) {
 			if (pending.aborted) return;
 			const signIn = error instanceof OrderRequestError && error.status === 401;
 			const action = signIn ? '<a class="staff-link" href="/login/">Go to sign in</a>'
-				: '<button type="button" class="staff-button" data-action="refresh-live-orders">Try again</button>';
+				: '<button type="button" class="btn staff-button" data-action="refresh-live-orders">Try again</button>';
 			const message = error instanceof OrderRequestError ? error.message
 				: view.kind === 'preview' ? 'Could not load customer orders.' : 'Could not load orders.';
 			target.innerHTML = `${heading}<p role="status">${escape(message)}</p>${action}`;

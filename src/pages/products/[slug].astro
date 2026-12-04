@@ -26,20 +26,20 @@ const category = categories.find((item) => item.id === product.category);
 			← Back to All Components
 		</a>
 	</div>
-		<div class:list={['mt-4 grid gap-6 md:gap-x-10', { 'md:grid-cols-2 md:grid-rows-[auto_1fr]': !!product.image }]}>
-			<div class:list={['min-w-0 max-w-[65ch]', { 'md:col-start-2': !!product.image }]}><p class="mb-2 mt-0 text-sm font-medium text-brand">{category?.name}</p><h1 class="m-0 text-2xl font-650 leading-tight tracking-tight sm:text-4xl">{product.name}</h1></div>
+		<div class:list={['mt-4 grid grid-cols-1 gap-6 md:gap-x-10', { 'md:grid-cols-2 md:grid-rows-[auto_1fr]': !!product.image }]}>
+			<div class:list={['min-w-0 max-w-[65ch]', { 'md:col-start-2': !!product.image }]}><p class="mb-2 mt-0 text-sm font-medium text-brand">{category?.name}</p><h1 class="m-0 text-2xl font-[650] leading-tight tracking-tight sm:text-4xl">{product.name}</h1></div>
 				{product.image && <div class="flex aspect-square items-center justify-center rounded-xl bg-photo p-6 md:col-start-1 md:row-span-2 md:row-start-1 md:min-h-[400px] md:aspect-auto">
 					<img src={product.image} alt={product.imageAlt ?? product.name} width="800" height="800" class="max-h-[360px] w-full object-contain mix-blend-multiply" fetchpriority="high" />
 				</div>}
-			<div class:list={['max-w-[65ch]', { 'md:col-start-2': !!product.image }]}><p class="mt-0 text-base leading-6 text-muted">{product.spec}</p>{!product.image && <p class="flex items-center gap-2 text-sm text-muted"><PartIcon kind={product.kind} />Product image coming soon</p>}<div class="mt-6"><p class="m-0 text-3xl font-650 tabular-nums">{product.price}</p><p class="product-meta mt-3">{product.code}</p></div></div>
+			<div class:list={['max-w-[65ch]', { 'md:col-start-2': !!product.image }]}><p class="mt-0 text-base leading-6 text-muted">{product.spec}</p>{!product.image && <p class="flex items-center gap-2 text-sm text-muted"><PartIcon kind={product.kind} />Product image coming soon</p>}<div class="mt-6"><p class="m-0 text-3xl font-[650] tabular-nums">{product.price}</p><p class="product-meta mt-3">{product.code}</p></div></div>
 		</div>
 		<section class="mt-8 max-w-[65ch] sm:mt-10" aria-labelledby="product-specifications">
-			<h2 id="product-specifications" class="mb-4 mt-0 text-xl font-650 tracking-tight">Full specifications</h2>
-			<table class="w-full table-fixed border-collapse text-sm leading-5" aria-labelledby="product-specifications">
+			<h2 id="product-specifications" class="mb-4 mt-0 text-xl font-[650] tracking-tight">Full specifications</h2>
+			<table class="table table-zebra w-full table-fixed" aria-labelledby="product-specifications">
 				<tbody>
 					{product.specifications.map(([label, value]) => (
 						<tr class="odd:bg-raised">
-							<th scope="row" class="w-[42%] px-3 py-2.5 text-left align-top font-550 [overflow-wrap:anywhere]">{label}</th>
+							<th scope="row" class="w-[42%] px-3 py-2.5 text-left align-top font-[550] [overflow-wrap:anywhere]">{label}</th>
 							<td class="px-3 py-2.5 align-top [overflow-wrap:anywhere]">{value}</td>
 						</tr>
 					))}

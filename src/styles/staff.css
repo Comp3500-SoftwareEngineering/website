@@ -17,26 +17,15 @@
 .staff-table-scroll { overflow-x: auto; }
 .staff-table-scroll:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .staff-movement-table { min-width: 38rem; }
-.staff-dialog { width: min(420px, calc(100% - 32px)); margin: auto; border: 0; border-radius: 12px; padding: 20px; color: var(--color-ink); background: var(--color-surface); }
-.staff-dialog::backdrop { background: rgb(0 0 0 / .4); }
 .staff-dialog .staff-actions { justify-content: flex-end; margin-bottom: 0; }
 .staff-muted { color: var(--color-muted); font-size: .875rem; }
 .staff-nav { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 24px; }
 .staff-nav[hidden] { display: none; }
-.staff-nav a, .staff-button {
-	display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
-	padding-inline: 14px; border: 0; border-radius: 8px; font-weight: 550; font-size: .875rem;
-	color: var(--color-ink); background: var(--color-surface-raised); text-align: center;
-}
-.staff-nav a { background: transparent; color: var(--color-muted); }
-.staff-nav a:hover, .staff-button:hover { background: var(--color-hover); color: var(--color-ink); }
-.staff-nav a[aria-current], .staff-button.staff-primary { background: var(--color-ink); color: var(--color-paper); }
-.staff-button.staff-primary:hover { background: var(--color-primary-hover); }
 .staff-button[hidden] { display: none; }
 .staff-link { text-decoration: underline; text-underline-offset: 3px; }
 .staff-link:hover { color: var(--color-muted); }
 .staff-id { font-family: var(--font-mono); overflow-wrap: anywhere; }
-.staff-panel { border-radius: 12px; background: var(--color-surface); padding: 20px; min-width: 0; }
+.staff-panel { display: block; background: var(--color-surface); padding: 20px; min-width: 0; }
 .staff-access { max-width: 550px; }
 .staff-access p, .staff-fulfilment p { color: var(--color-muted); }
 .staff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 16px; }
@@ -47,20 +36,8 @@ a.staff-metric:hover { background: var(--color-hover); }
 	margin: 0; font-size: 1.625rem; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums;
 }
 .staff-section-heading + .staff-panel { margin-top: 12px; }
-.staff-table { width: 100%; border-spacing: 0 4px; font-size: .875rem; }
-.staff-table th, .staff-table td { text-align: left; padding: 8px 10px; }
-.staff-table thead { color: var(--color-muted); }
-.staff-table thead th { font-weight: 550; }
-.staff-table tbody tr { background: var(--color-surface-raised); }
-.staff-table tbody th, .staff-table tbody td { height: 48px; }
-.staff-table tbody th:first-child { border-radius: 8px 0 0 8px; }
-.staff-table tbody td:last-child { border-radius: 0 8px 8px 0; }
 .staff-table .staff-link { text-decoration-thickness: 1px; }
-.staff-badge {
-	display: inline-flex; padding: 5px 9px; border-radius: 6px; font-size: .875rem;
-	font-weight: 550; background: var(--color-surface-raised);
-}
-.staff-table .staff-badge { background: var(--color-surface); }
+.staff-table th, .staff-table td { padding-inline: 10px; }
 .staff-live-orders { table-layout: fixed; }
 .staff-live-orders .staff-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .staff-live-orders th .staff-id { display: block; }
@@ -69,12 +46,8 @@ a.staff-metric:hover { background: var(--color-hover); }
 .staff-filters > label { flex: 1 1 155px; max-width: 360px; }
 .staff-filters > a { align-self: center; font-size: .875rem; }
 .staff label { display: grid; gap: 4px; font-weight: 550; font-size: .875rem; }
-.staff input, .staff select, .staff textarea {
-	width: 100%; min-width: 0; min-height: 44px; border: 0; border-radius: 8px;
-	padding-inline: 10px; background: var(--color-surface-raised); color: var(--color-ink); font-weight: 400;
-}
-.staff textarea { min-height: 72px; padding-block: 8px; font: inherit; resize: vertical; }
-.staff textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.staff :is(input, select, textarea) { font-weight: 400; }
+.staff textarea { min-height: 72px; resize: vertical; }
 .staff-empty { color: var(--color-muted); margin: 12px 0 0; }
 .staff-back { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; }
 .staff-order-date { margin: 4px 0 12px; }
@@ -86,7 +59,6 @@ a.staff-metric:hover { background: var(--color-hover); }
 .staff-photo { display: block; flex: none; object-fit: contain; background: var(--color-photo); border-radius: 6px; }
 .staff-part strong, .staff-movements strong { font-size: .875rem; }
 .staff-pick { display: flex; gap: 6px; align-items: end; }
-.staff-pick input, .staff-pick .staff-button { background: var(--color-surface); }
 .staff-pick input { width: 62px; }
 .staff-product { display: flex; gap: 10px; align-items: center; overflow-wrap: anywhere; }
 :is(.staff-stock, .staff-movement-table) .staff-photo { width: 40px; height: 40px; }

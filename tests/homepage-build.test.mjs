@@ -18,7 +18,7 @@ test.each([0, 1, 3, 4, 5])('the storefront builds with %i eligible featured prod
 	mkdirSync(fixtures, { recursive: true });
 	const fixture = mkdtempSync(join(fixtures, 'storefront-home-build-'));
 	try {
-		for (const path of ['src', 'public', 'astro.config.mjs', 'bun.lock', 'package.json', 'tokens.css', 'tsconfig.json', 'uno.config.ts']) {
+		for (const path of ['src', 'public', 'astro.config.mjs', 'bun.lock', 'package.json', 'tokens.css', 'tsconfig.json']) {
 			cpSync(join(root, path), join(fixture, path), { recursive: true });
 		}
 		symlinkSync(join(root, 'node_modules'), join(fixture, 'node_modules'), 'junction');

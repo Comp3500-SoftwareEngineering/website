@@ -7,6 +7,6 @@ test('the 404 page is served for unknown addresses, is not indexed and uses the 
 	expect(read('wrangler.jsonc')).toContain('"not_found_handling": "404-page"');
 	const page = read('src/pages/404.astro');
 	expect(page).toMatch(/<BaseLayout [^>]*\bnoindex\b/);
-	expect(page).toContain('<a href={storefrontHome} class="btn-action');
+	expect(page).toContain('<a href={storefrontHome} class="btn btn-primary btn-action');
 	expect(page).not.toContain('<style');
 });
