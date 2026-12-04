@@ -8,6 +8,8 @@ const issuer = process.env.DEV_ISSUER_URL ?? 'http://localhost:9999';
 const email = process.env.DEV_EMAIL ?? 'dev@example.com';
 const stranger = 'not-on-the-list@example.com';
 
+process.env.AGENT_BROWSER_NO_AUTO_DIALOG = '1';
+
 const deviceA = browserSession(`storefront-sync-a-${process.pid}`);
 const deviceB = browserSession(`storefront-sync-b-${process.pid}`);
 const read = (device, expression) => JSON.parse(device('eval', expression).trim());
@@ -86,9 +88,37 @@ try {
 	assert.equal(read(deviceB, 'document.querySelector("#build-selected").textContent'), '1 of 8 selected');
 	console.log('A second device signs in and sees the same build.');
 
+	deviceA('open', `${site}/login/`);
+	deviceA('wait', '--fn', '!document.querySelector("#dev-account").hidden');
+	assert.equal(read(deviceA, 'document.querySelector("#dev-clear-builds").getBoundingClientRect().top >= document.querySelector("#dev-sign-out").getBoundingClientRect().bottom'), true, 'the clear action sits apart from Sign out');
+	deviceA('click', '#dev-clear-builds');
+	assert.match(deviceA('dialog', 'status'), /Clear all synced builds/);
+	deviceA('dialog', 'dismiss');
+	assert.deepEqual(await serverState(bearer), saved);
+
+	deviceA('click', '#dev-clear-builds');
+	assert.match(deviceA('dialog', 'status'), /Clear all synced builds/);
+	deviceA('dialog', 'accept');
+	deviceA('wait', '--fn', 'document.querySelector("#auth-status").textContent === "All synced builds have been cleared."');
+	const cleared = { version: saved.version + 1, state: null };
+	assert.deepEqual(await serverState(bearer), cleared);
+
+	deviceB('open', `${site}/build/`);
+	builderReady(deviceB);
+	assert.equal(read(deviceB, 'document.querySelector("#build-selected").textContent'), '0 of 8 selected');
+	assert.deepEqual(await serverState(bearer), cleared);
+	console.log('Cancelling preserves the account build. Confirming clears it and the second device does not upload its old copy.');
+
+	deviceB('eval', 'document.querySelector("[data-results=processors] [data-part=ryzen-5-7600]").click()');
+	deviceB('wait', '--fn', 'document.querySelector("#build-total").textContent === "HK$ 1,399" && document.querySelector("#build-save-status").textContent === ""');
+	const rebuilt = await serverState(bearer);
+	assert.equal(rebuilt.version, cleared.version + 1);
+	assert.deepEqual(rebuilt.state.builds[0].parts, saved.state.builds[0].parts);
+
 	deviceB('open', `${site}/login/`);
 	deviceB('wait', '--fn', 'document.querySelector("#dev-sign-out")');
 	deviceB('click', '#dev-sign-out');
+	deviceB('wait', '--fn', '!localStorage.getItem("comp3500.dev-session")');
 	deviceB('open', `${site}/build/`);
 	builderReady(deviceB);
 	assert.equal(total(deviceB), 'HK$ 1,399', 'signing out keeps the local copy');

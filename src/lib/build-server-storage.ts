@@ -20,6 +20,7 @@ async function errorCode(response: Response): Promise<unknown> {
 
 export interface ServerBuildStorage extends BuildStorage {
 	account(): string | undefined;
+	canImport(): boolean;
 }
 
 export function serverBuildStorage({ baseUrl, getToken, fetch: request = fetch }: Options): ServerBuildStorage {
@@ -38,6 +39,7 @@ export function serverBuildStorage({ baseUrl, getToken, fetch: request = fetch }
 
 	return {
 		account: () => last?.account,
+		canImport: () => last?.version === 0,
 
 		async read() {
 			const token = await getToken();

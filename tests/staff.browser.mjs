@@ -70,13 +70,43 @@ try {
 
 	browser('open', `${baseUrl}/staff/#orders/SO-1048`);
 	badge('To reserve');
-	browser('click', "[data-action='reserve']");
+	browser('focus', "[data-action='reserve']");
+	browser('press', 'Enter');
+	wait("document.querySelector('#staff-confirm').open");
 	confirm();
 	badge('To pick');
 	saved();
 	const stored = (await staffApi('GET', token)).body;
 	assert.equal(stored.data.orders.find((order) => order.id === 'SO-1048').state.status, 'reserved', 'the reservation reached the database');
 	browser('reload');
+	badge('To pick');
+
+	const movedPart = '.staff-movement-table a[href="#inventory/samsung-990-pro-2-tb"]';
+	const movementPhoto = `${movedPart} img`;
+	const photoElement = `document.querySelector(${JSON.stringify(movementPhoto)})`;
+	browser('set', 'viewport', '1366', '900');
+	tab('movements');
+	wait(heading('Stock movements'));
+	wait(`${photoElement}?.naturalWidth > 0`);
+	assert.deepEqual(read(`[${photoElement}.offsetWidth, ${photoElement}.offsetHeight]`), [40, 40]);
+	browser('click', movementPhoto);
+	wait(`location.hash === '#inventory/samsung-990-pro-2-tb' && ${heading('Samsung 990 PRO 2 TB')}`);
+
+	browser('back');
+	wait(heading('Stock movements'));
+	browser('set', 'viewport', '390', '844');
+	wait(`!${photoElement}.checkVisibility()`);
+	check(`
+		const part = document.querySelector(${JSON.stringify(movedPart)});
+		if (!part.querySelector('.staff-link').checkVisibility()) throw Error('The part name is hidden on mobile');
+		if (!part.querySelector('.staff-id').checkVisibility()) throw Error('The part code is hidden on mobile');
+	`);
+	browser('click', `${movedPart} .staff-link`);
+	wait(heading('Samsung 990 PRO 2 TB'));
+	console.log('Stock movements shows a 40 px photo on desktop and a linked name and code on narrow screens.');
+
+	browser('set', 'viewport', '1366', '900');
+	browser('open', `${baseUrl}/staff/#orders/SO-1048`);
 	badge('To pick');
 
 	const elsewhere = structuredClone(stored.data);

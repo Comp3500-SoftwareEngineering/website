@@ -11,6 +11,7 @@ const connectSources = [originOf(env.PUBLIC_SUPABASE_URL) ?? 'https://*.supabase
 export default defineConfig({
 	integrations: [UnoCSS()],
 	devToolbar: { enabled: false },
+	markdown: { syntaxHighlight: false },
 	security: {
 		csp: {
 			directives: [
