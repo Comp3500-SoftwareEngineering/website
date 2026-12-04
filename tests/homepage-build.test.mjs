@@ -4,8 +4,15 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const fixturePhotos = [
+	'nzxt-h6-flow.webp',
+	'flare-x5-32gb.webp',
+	'ryzen-7800x3d.webp',
+	'rtx4070-super-angle.webp',
+	'990-pro.webp',
+];
 
-test('the storefront builds with a case category spotlight when the featured case is absent', () => {
+test.each([0, 1, 3, 4, 5])('the storefront builds with %i eligible featured products after removing North', (photoCount) => {
 	// Astro resolves linked dependencies using the build root's path.
 	const fixtures = join(root, '.astro');
 	mkdirSync(fixtures, { recursive: true });
@@ -17,7 +24,15 @@ test('the storefront builds with a case category spotlight when the featured cas
 		symlinkSync(join(root, 'node_modules'), join(fixture, 'node_modules'), 'junction');
 		const path = join(fixture, 'src/data/catalogue.json');
 		const catalogue = JSON.parse(readFileSync(path, 'utf8'));
-		catalogue.products = catalogue.products.filter((product) => product.image !== '/images/products/north.webp');
+		catalogue.products = catalogue.products.filter((product) => product.slug !== 'fractal-design-north-mid-tower');
+		for (const [index, product] of catalogue.products.entries()) {
+			delete product.image;
+			delete product.imageAlt;
+			if (index < photoCount) product.image = `/images/products/${fixturePhotos[index]}`;
+		}
+		const eligible = catalogue.products.filter((product) => product.image).length;
+		expect(eligible).toBe(photoCount);
+		const expectedCards = Math.min(eligible, 4);
 		writeFileSync(path, JSON.stringify(catalogue));
 
 		const build = Bun.spawnSync([process.execPath, 'run', 'build'], {
@@ -30,7 +45,8 @@ test('the storefront builds with a case category spotlight when the featured cas
 		expect(home).toMatch(/<a href="\/products\/\?category=cases" class="ac-spotlight">/);
 		expect(home).toContain('Browse PC cases');
 		expect(home).not.toContain('/products/fractal-design-north-mid-tower/');
-		expect(home.match(/class="ac-product"/g)).toHaveLength(4);
+		expect([...home.matchAll(/class="ac-product"/g)]).toHaveLength(expectedCards);
+		expect(home.includes('id="ac-featured"')).toBe(expectedCards > 0);
 	} finally {
 		rmSync(fixture, { recursive: true, force: true });
 	}
