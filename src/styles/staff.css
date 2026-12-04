@@ -82,6 +82,7 @@ a.staff-metric:hover { background: var(--color-hover); }
 .staff-parts, .staff-movements { display: grid; gap: 8px; list-style: none; padding: 0; margin: 12px 0 0; }
 .staff-part, .staff-movements li { background: var(--color-surface-raised); padding: 10px; border-radius: 8px; overflow-wrap: anywhere; }
 .staff-part { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.staff-part > :only-child { grid-column: 1 / -1; }
 .staff-photo { display: block; flex: none; object-fit: contain; background: var(--color-photo); border-radius: 6px; }
 .staff-part strong, .staff-movements strong { font-size: .875rem; }
 .staff-pick { display: flex; gap: 6px; align-items: end; }

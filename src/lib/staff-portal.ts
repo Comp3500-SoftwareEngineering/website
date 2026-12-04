@@ -101,18 +101,22 @@ function liveOrderTable(orders: Order[]) {
 
 function liveOrderDetails(order: Order) {
 	return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
-		<div class="staff-section-heading"><h2 class="staff-id" tabindex="-1">Order ${escape(order.orderId)}</h2><span class="staff-badge">${liveOrderLabels[order.status]}</span></div>
+		<div class="staff-section-heading"><h2 tabindex="-1">Order <span class="break-all">${escape(order.orderId)}</span></h2><span class="staff-badge">${liveOrderLabels[order.status]}</span></div>
 		<p class="staff-muted staff-order-date">Created <time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))} HKT</time></p>
-		<section class="staff-panel">
-			<h3>Customer ID</h3><p class="staff-id">${escape(order.userId)}</p>
-			<h3>Items</h3>
-			<ul class="staff-parts">${order.items.map((item) => `<li>
-				<strong>${escape(item.name)}</strong>
-				<span>${item.quantity} × ${formatHkd(item.unitPrice)}</span>
-			</li>`).join('')}</ul>
-			<p class="staff-order-total">Order total <strong>${formatHkd(order.total)}</strong></p>
-			${order.status === 'pending' ? '<button type="button" class="staff-button" data-action="cancel-live-order">Cancel order</button>' : ''}
-		</section>`;
+		<div class="staff-stack">
+			<section class="staff-panel">
+				<h3>Customer ID</h3><p class="staff-id">${escape(order.userId)}</p>
+			</section>
+			<section class="staff-panel">
+				<h3>Parts</h3>
+				<ul class="staff-parts">${order.items.map((item) => `<li class="staff-part"><div>
+					<strong>${escape(item.name)}</strong>
+					<div class="staff-muted">${item.quantity} × ${formatHkd(item.unitPrice)}</div>
+				</div></li>`).join('')}</ul>
+				<p class="staff-order-total">Order total <strong>${formatHkd(order.total)}</strong></p>
+				${order.status === 'pending' ? '<div class="staff-actions"><button type="button" class="staff-button" data-action="cancel-live-order">Cancel order</button></div>' : ''}
+			</section>
+		</div>`;
 }
 
 function filterOption(value: string, label: string, selected: string) {

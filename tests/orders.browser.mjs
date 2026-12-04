@@ -85,7 +85,23 @@ try {
 	assert.match(details, /HK\$ 1,399/);
 	assert.match(details, /Pending/);
 	assert.match(details, /Customer ID/);
+	const orderDetailStyles = `JSON.stringify([
+		getComputedStyle(document.querySelector('#staff-content h2')).fontFamily,
+		getComputedStyle(document.querySelector('#staff-content h2')).fontSize,
+		getComputedStyle(document.querySelector('#staff-content .staff-parts li')).backgroundColor,
+	])`;
+	const customerOrderStyles = admin('eval', orderDetailStyles);
 	capture(admin, '04-order-details');
+	admin('click', '.staff-nav a[href="#orders"]');
+	admin('click', '#staff-content a[href="#orders/SO-1048"]');
+	admin('wait', '--fn', 'document.querySelector("#staff-content h2")?.textContent.includes("SO-1048")');
+	assert.equal(admin('eval', orderDetailStyles), customerOrderStyles, 'sample and customer order details share heading typography and part-row backgrounds');
+	admin('set', 'viewport', '390', '844');
+	admin('click', '.staff-nav a[href="#customer-orders"]');
+	admin('click', row);
+	admin('wait', '--fn', detailHeading);
+	assert.equal(admin('eval', 'document.querySelector("#staff-content h2").scrollWidth <= document.querySelector("#staff-content").clientWidth').trim(), 'true', 'the full customer order number fits the staff detail view on a phone');
+	capture(admin, '04a-order-details-phone');
 	admin('click', '[data-action="cancel-live-order"]');
 	admin('wait', '--fn', 'document.querySelector("#staff-confirm")?.open');
 	admin('click', '#staff-confirm-submit');
