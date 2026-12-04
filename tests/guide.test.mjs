@@ -31,3 +31,11 @@ test('step 10, which the README points to for administrators, explains the admin
 	expect(step).toContain('A Google account needs no code');
 	expect(step).not.toContain('Verify two-factor authentication');
 });
+
+test('step 10 shows what each role can do before the first role query, and warns that a role replaces the old one', () => {
+	const step = read('../src/pages/guide/index.md').split(/^## /m).find((part) => part.startsWith('Step 10:'));
+	const beforeQuery = step.slice(0, step.indexOf('```sql'));
+	expect(beforeQuery).toContain('- `staff` can use the sample orders and stock.');
+	expect(beforeQuery).toContain('- `admin` can do everything `staff` can.');
+	expect(beforeQuery).toContain('replaces the one before it');
+});
