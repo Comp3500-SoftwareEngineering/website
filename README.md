@@ -13,6 +13,7 @@
 - `/products/<slug>/` shows one part.
 - `/build/` picks parts, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link. A MongoDB-backed API enables order placement from the build summary.
 - `/login/` signs in with Google or an email link. Email accounts also enter a 6-digit authenticator code.
+- `/orders/` lists your own orders and shows the items of each one.
 - `/staff/` is the staff portal: sample orders and stock saved in MongoDB for staff accounts, plus real customer orders for administrators with MFA.
 
 ## Quick start

@@ -1,7 +1,7 @@
 import { categories } from '../data/products';
 import { formatHkd } from './custom-build';
 import { accessToken, apiUrl } from './auth';
-import { orderApi, OrderRequestError, type Order } from './order-api';
+import { orderApi, OrderRequestError, type Order, orderStatusLabel } from './order-api';
 import {
 	createStaffDemo, filterInventory, filterOrders, movementTypes, orderLabels, orderSorts, orderTotal,
 	previewStockChange, staffMovements, type DemoOrder, type StaffData, type StaffDemo, type StockAction,
@@ -62,7 +62,6 @@ export function orderTable(orders: DemoOrder[]) {
 	</table>`;
 }
 
-const liveOrderLabels = { pending: 'Pending', cancelled: 'Cancelled' } satisfies Record<Order['status'], string>;
 const liveOrderDates = new Intl.DateTimeFormat('en-HK', {
 	year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong',
 });
@@ -76,14 +75,14 @@ function liveOrderTable(orders: Order[]) {
 			<td class="staff-id staff-secondary-column" title="${escape(order.userId)}">${escape(order.userId)}</td>
 			<td class="staff-secondary-column"><time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))}</time></td>
 			<td>${formatHkd(order.total)}</td>
-			<td><span class="staff-badge">${liveOrderLabels[order.status]}</span></td>
+			<td><span class="staff-badge">${orderStatusLabel(order.status)}</span></td>
 		</tr>`).join('')}</tbody>
 	</table>`;
 }
 
 function liveOrderDetails(order: Order) {
 	return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
-		<div class="staff-section-heading"><h2 class="staff-id" tabindex="-1">Order ${escape(order.orderId)}</h2><span class="staff-badge">${liveOrderLabels[order.status]}</span></div>
+		<div class="staff-section-heading"><h2 class="staff-id" tabindex="-1">Order ${escape(order.orderId)}</h2><span class="staff-badge">${orderStatusLabel(order.status)}</span></div>
 		<p class="staff-muted staff-order-date">Created <time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))} HKT</time></p>
 		<section class="staff-panel">
 			<h3>Customer ID</h3><p class="staff-id">${escape(order.userId)}</p>

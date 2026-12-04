@@ -3,12 +3,18 @@ export interface OrderSelection {
 	quantity: number;
 }
 
+const statusLabels = { pending: 'Pending', cancelled: 'Cancelled' };
+
+export function orderStatusLabel(status: string) {
+	return Object.hasOwn(statusLabels, status) ? statusLabels[status as keyof typeof statusLabels] : 'Unknown';
+}
+
 export interface Order {
 	orderId: string;
 	userId: string;
 	items: (OrderSelection & { name: string; unitPrice: number })[];
 	total: number;
-	status: 'pending' | 'cancelled';
+	status: keyof typeof statusLabels | (string & {});
 	createdAt: string;
 }
 
@@ -37,7 +43,7 @@ function isOrder(value: unknown): value is Order {
 		&& 'orderId' in value && typeof value.orderId === 'string' && orderId.test(value.orderId)
 		&& 'userId' in value && typeof value.userId === 'string'
 		&& 'createdAt' in value && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
-		&& 'status' in value && (value.status === 'pending' || value.status === 'cancelled')
+		&& 'status' in value && typeof value.status === 'string'
 		&& 'total' in value && Number.isSafeInteger(value.total)
 		&& 'items' in value && Array.isArray(value.items) && value.items.every(isOrderItem);
 }
