@@ -158,6 +158,11 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 				))}
 				<div class="build-summary-row build-summary-total"><span>Total</span><span id="build-summary-total">{formatHkd(0)}</span></div>
 			</div>
+			{import.meta.env.PUBLIC_API_URL && <div class="flex flex-wrap items-center gap-3 p-4">
+				<button id="place-order" type="button" class="btn-action" disabled>Place order</button>
+				<p id="place-order-status" class="m-0 break-all" role="status"></p>
+				<a id="place-order-login" href="/login/" class="underline" hidden>Go to sign in</a>
+			</div>}
 		</section>
 
 		<div id="build-bar" class="build-bar">
@@ -200,6 +205,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 	import { BuildSession } from '../lib/build-session';
 	import { indexedBuildStorage } from '../lib/build-storage';
 	import { accessToken, apiUrl } from '../lib/auth';
+	import { mountPlaceOrder } from '../lib/place-order';
 	import { serverBuildStorage } from '../lib/build-server-storage';
 	import { signedInOrLocal, syncedBuildStorage } from '../lib/build-synced-storage';
 
@@ -249,6 +255,13 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		}
 
 		const view = new URLSearchParams(location.search).get('view') === 'summary' ? 'summary' : 'parts';
+		const refreshOrder = apiUrl && view === 'summary' ? mountPlaceOrder(root, apiUrl, () => {
+			const build = activeBuild(state);
+			return slots.flatMap(({ id }) => {
+				const part = build.parts[id];
+				return part ? [{ slug: part.slug, quantity: part.quantity }] : [];
+			});
+		}) : undefined;
 		const firstEmpty = () => slots.find((slot) => !activeBuild(state).parts[slot.id])?.id ?? slots[0].id;
 		let activeSlot: SlotId = firstEmpty();
 		let query = '';
@@ -269,6 +282,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 
 		const render = () => {
 			showSaveStatus();
+			refreshOrder?.();
 			const build = activeBuild(state);
 			const match = evaluateBuild(build);
 			field<HTMLElement>('#build-columns')!.hidden = view === 'summary';

@@ -77,7 +77,16 @@ for (const [width, device] of [[1440, 'desktop'], [390, 'mobile'], [320, 'narrow
 			assert.match(browser('get', 'text', 'article'), /Supabase Auth stores the authenticator enrolment/);
 			assert.match(browser('get', 'text', 'article'), /Clear synced builds/);
 		}
+		if (path === '/about/' || path === '/terms/') {
+			const text = browser('get', 'text', 'article');
+			assert.doesNotMatch(text, /does not take orders/);
+			assert.match(text, /No payment is taken/);
+		}
+		if (path === '/privacy/') {
+			assert.match(browser('get', 'text', 'article'), /orders stay after you clear synced builds/i);
+		}
 		if (path === '/cookie-storage/') {
+			assert.match(browser('get', 'text', 'article'), /sessionStorage/);
 			assert.match(browser('get', 'text', 'article'), /Supabase Auth stores the authenticator enrolment/);
 		}
 		if (device !== 'narrow' && ['/about/', '/privacy/', '/cookie-storage/'].includes(path)) {

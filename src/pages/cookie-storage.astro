@@ -8,6 +8,9 @@ import InformationLayout from '../layouts/InformationLayout.astro';
 	<h2>Saved builds on this device</h2>
 	<p>The builder saves builds in IndexedDB. It also keeps a copy in localStorage to notify other tabs of changes and can import builds saved by an earlier version. Browser messages and storage events let open tabs refresh their copies. When an account syncs the copy, the browser also records that account’s identifier in IndexedDB.</p>
 
+	<h2>Placing an order</h2>
+	<p>While an order is being sent, the browser keeps a one-time submission key in sessionStorage, named with your account ID and the chosen parts. It is removed once the order is confirmed, and closing the tab clears it.</p>
+
 	<h2>Sign-in storage</h2>
 	<p>When Supabase sign-in is enabled, its browser library uses localStorage to complete sign-in and keep the session available between visits. Email sign-in also requires a code from an authenticator app. Supabase Auth stores the authenticator enrolment with your account on its servers. Where Google sign-in is enabled, Google’s own cookie and storage practices apply on its pages.</p>
 

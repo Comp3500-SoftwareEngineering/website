@@ -11,9 +11,9 @@
 
 - `/products/` lists every part, with search and category filters kept in the URL. The header search opens a search window.
 - `/products/<slug>/` shows one part.
-- `/build/` picks parts, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link.
+- `/build/` picks parts, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link. A MongoDB-backed API enables order placement from the build summary.
 - `/login/` signs in with Google or an email link. Email accounts also enter a 6-digit authenticator code.
-- `/staff/` is the staff portal: sample orders and stock saved in MongoDB, for `staff` and `admin` accounts.
+- `/staff/` is the staff portal: sample orders and stock saved in MongoDB for staff accounts, plus real customer orders for administrators with MFA.
 
 ## Quick start
 
@@ -49,10 +49,20 @@ Roles come from `app_metadata.role`, which users cannot change themselves.
 
 ## Data
 
-MongoDB holds the catalogue, saved builds and staff data. An empty database fills itself:
+MongoDB holds the catalogue, saved builds, staff data and customer orders. An empty database fills itself:
 
 - Catalogue: from `src/data/catalogue.json`, its committed snapshot, which the site is also built from.
 - Staff orders and stock: from `backend/internal/staff/seed.json`.
+
+## Demonstrate the order workflow
+
+1. On macOS, start the site, API and seeded MongoDB with `./restart-macos.sh`. See [deployment setup](deploy/README.md) for the local environment. Use two separate browser profiles.
+2. For Google accounts, give one account `admin` in Supabase `app_metadata` using the SQL in [the setup guide](src/pages/guide/index.md), step 10 with the role changed to `admin`. Sign out and back in to get a fresh token. The customer can use the default role. For local test accounts, list both emails in `DEV_ALLOWED_EMAILS` and the administrator in `DEV_ADMIN_EMAILS` before starting the stack.
+3. Sign in as the customer, open **Custom build**, select one or more parts, choose **View summary**, then click **Place order**. Record the order ID and confirmed HKD total.
+4. Sign in as the administrator in the second profile. On the Staff Portal, select **Verify two-factor authentication** if prompted, finish TOTP, then open **Customer orders** and select the recorded ID. Verify the customer ID, items, total, date and pending status. Refresh the page and restart the stack to confirm the order stays visible. **Cancel order** updates the order status in MongoDB.
+5. To check authorization, call `GET /v1/admin/orders` with the customer’s bearer token and expect `403`. Call `GET /v1/orders/{id}` with a different customer’s token and expect `404`. The [order API contract](backend/API.md#orders) documents the full request shapes.
+
+`bun run test:orders` runs the browser walkthrough against a MongoDB-backed stack with the local issuer. It uses fresh TOTP enrolments and expects `dev@example.com` and `admin@example.com` by default. Set `TEST_URL`, `DEV_EMAIL` and `ADMIN_EMAIL` to match your test stack.
 
 ## Check before you commit
 

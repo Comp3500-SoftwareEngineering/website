@@ -16,6 +16,10 @@ export interface SecondFactor {
 }
 
 export function needsSecondFactor(level: AssuranceLevel, methods: readonly string[]): boolean {
-	if (level === 'aal2' || level === 'aal3') return false;
+	if (hasStrongAssurance(level)) return false;
 	return methods.length === 0 || methods.some((method) => method !== 'oauth');
+}
+
+export function hasStrongAssurance(level: AssuranceLevel): boolean {
+	return level === 'aal2' || level === 'aal3';
 }

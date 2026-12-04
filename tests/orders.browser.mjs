@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { browserSession } from './helpers/browser.mjs';
+import { totp } from './helpers/totp.mjs';
+
+const site = process.env.TEST_URL ?? 'http://localhost:4321';
+const customer = browserSession(`orders-customer-${process.pid}`);
+const admin = browserSession(`orders-admin-${process.pid}`);
+const evidence = process.env.ORDER_EVIDENCE_DIR;
+
+function capture(browser, step) {
+	if (!evidence) return;
+	mkdirSync(evidence, { recursive: true });
+	browser('screenshot', join(evidence, `${step}.png`));
+}
+
+function signIn(browser, email) {
+	browser('open', `${site}/login/`);
+	browser('wait', '--fn', 'document.querySelector("#dev-form")?.checkVisibility()');
+	browser('fill', '#dev-email', email);
+	browser('click', '#dev-form button[type="submit"]');
+	browser('wait', '--fn', 'document.querySelector("#mfa-setup")?.checkVisibility()');
+	const secret = JSON.parse(browser('eval', 'document.querySelector("#mfa-secret").textContent'));
+	browser('fill', '#mfa-code', totp(secret));
+	browser('click', '#mfa-form button[type="submit"]');
+}
+
+try {
+	signIn(customer, process.env.DEV_EMAIL ?? 'dev@example.com');
+	customer('wait', '--fn', 'document.querySelector("#dev-account")?.checkVisibility()');
+	customer('click', "header nav a[href='/build/']");
+	customer('wait', '--fn', 'document.querySelector("#custom-build:not([inert])")');
+	customer('set', 'viewport', '390', '844');
+	customer('select', '#picker-slot', 'processors');
+	customer('click', '[data-results="processors"] [data-part="ryzen-5-7600"]');
+	customer('wait', '--fn', 'document.querySelector("#build-total")?.textContent === "HK$ 1,399"');
+	customer('click', '#build-next');
+	customer('wait', '--fn', 'document.querySelector("#place-order")?.checkVisibility() && !document.querySelector("#place-order").disabled');
+	customer('mouse', 'move', '0', '0');
+	customer('wait', '--fn', `(() => {
+		const checkout = getComputedStyle(document.querySelector('#place-order'));
+		const summaryAction = getComputedStyle(document.querySelector('#build-next'));
+		return checkout.backgroundColor === summaryAction.backgroundColor && checkout.color === summaryAction.color;
+	})()`);
+	capture(customer, '01-build-summary');
+	customer('click', '#place-order');
+	customer('wait', '--fn', 'document.querySelector("#place-order-status")?.textContent.includes(" placed.")');
+	const confirmation = customer('get', 'text', '#place-order-status');
+	const id = confirmation.match(/ORD-[a-f0-9]{32}/)?.[0];
+	assert.ok(id, confirmation);
+	assert.match(confirmation, /HK\$ 1,399/);
+	assert.equal(customer('eval', 'document.querySelector("#place-order").disabled').trim(), 'true');
+	capture(customer, '02-confirmation');
+
+	signIn(admin, process.env.ADMIN_EMAIL ?? 'admin@example.com');
+	admin('wait', '--fn', "location.pathname === '/staff/' && document.querySelector('.staff-nav')?.checkVisibility()");
+	admin('click', ".staff-nav a[href='#customer-orders']");
+	const row = `a[href="#customer-orders/${id}"]`;
+	const visible = `document.querySelector(${JSON.stringify(row)})?.checkVisibility()`;
+	admin('wait', '--fn', visible);
+	capture(admin, '03-orders-list');
+	const hitsLink = `(() => { const a = document.querySelector(${JSON.stringify(row)}); const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && r.height < 30; })()`;
+	assert.equal(admin('eval', hitsLink).trim(), 'true', 'the order number is one line that can be clicked in its middle');
+	admin('set', 'viewport', '390', '844');
+	admin('wait', '--fn', visible);
+	assert.equal(admin('eval', hitsLink).trim(), 'true', 'the order number is one line on a phone');
+	assert.equal(admin('eval', `document.querySelector('#staff-content .staff-badge').getBoundingClientRect().height < 40 && document.documentElement.scrollWidth <= innerWidth`).trim(), 'true', 'the status stays whole and the page does not scroll sideways');
+	admin('set', 'viewport', '1366', '900');
+	admin('reload');
+	admin('wait', '--fn', visible);
+	admin('click', row);
+	admin('wait', '--fn', `document.querySelector('#staff-content h2')?.textContent === 'Order ${id}'`);
+	const details = admin('get', 'text', '#staff-content');
+	assert.match(details, /Ryzen 5 7600/);
+	assert.match(details, /HK\$ 1,399/);
+	assert.match(details, /Pending/);
+	assert.match(details, /Customer ID/);
+	capture(admin, '04-order-details');
+	admin('click', '[data-action="cancel-live-order"]');
+	admin('wait', '--fn', 'document.querySelector("#staff-confirm")?.open');
+	admin('click', '#staff-confirm-submit');
+	admin('wait', '--fn', 'document.querySelector("#staff-content .staff-badge")?.textContent === "Cancelled"');
+	admin('reload');
+	admin('wait', '--fn', 'document.querySelector("#staff-content .staff-badge")?.textContent === "Cancelled"');
+	capture(admin, '05-cancelled-after-refresh');
+	console.log(`Customer placed ${id}; admin viewed and cancelled it; both the order and cancellation survived refresh.`);
+} finally {
+	customer('close');
+	admin('close');
+}

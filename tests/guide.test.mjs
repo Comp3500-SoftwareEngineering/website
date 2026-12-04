@@ -18,3 +18,8 @@ test('the guide has no link that only works inside the repository', () => {
 test('code blocks are not highlighted with inline styles, which the security policy blocks', () => {
 	expect(read('../astro.config.mjs')).toContain('syntaxHighlight: false');
 });
+
+test('every relative link in README.md points to a file that exists', () => {
+	const targets = [...read('../README.md').matchAll(/\]\(([^)#\s]+)/g)].map((match) => match[1]).filter((target) => !/^[a-z]+:/.test(target));
+	expect(targets.filter((target) => !exists(`../${target}`))).toEqual([]);
+});
