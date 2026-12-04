@@ -111,7 +111,14 @@ On `/login/`, **Clear synced builds** deletes the builds saved to your account. 
 
 ## Step 10: Staff accounts (Staff Portal)
 
-`/staff/` is only for `staff` or `admin` accounts. Have the account sign in on the site once, then set its role.
+`/staff/` is only for `staff` or `admin` accounts. The two roles are not the same:
+
+- `staff` can use the sample orders and stock.
+- `admin` can do everything `staff` can. It can also see and cancel customer orders, and add, change and delete products (API only, with the 6-digit code).
+
+Every signed-in account can save builds and place orders, with or without a role. An account has one role, and setting a role replaces the one before it. Running the `staff` query on an administrator takes customer orders away.
+
+Have the account sign in on the site once, then set its role.
 
 `https://supabase.com/dashboard/project/<ref>/sql/new`
 
@@ -130,7 +137,7 @@ After sign-in the site goes to `/staff/`. Email accounts enter the 6-digit code 
 
 ### Administrators
 
-`staff` works with the sample data. `admin` can do that too, and can also see and cancel customer orders. To make an administrator, run the same query with `admin`:
+To make an administrator, run the same query with `admin`:
 
 ```sql
 update auth.users
