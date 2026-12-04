@@ -68,6 +68,29 @@ try {
 	browser('reload');
 	wait(heading('Overview'));
 
+	tab('orders');
+	wait(heading('Orders'));
+	browser('click', 'a[href="#orders/SO-1046"]');
+	wait(heading('Order #SO-1046'));
+	for (const [width, height] of [[1366, 900], [320, 720]]) {
+		browser('set', 'viewport', String(width), String(height));
+		for (const trigger of ["[data-action='cancel']", '#staff-reset']) {
+			browser('click', trigger);
+			wait("document.querySelector('#staff-confirm:modal')");
+			check(`
+				const { left, right, top, bottom } = document.querySelector('#staff-confirm').getBoundingClientRect();
+				const gaps = [left, document.documentElement.clientWidth - right, top, document.documentElement.clientHeight - bottom];
+				if (Math.abs(gaps[0] - gaps[1]) > 1 || Math.abs(gaps[2] - gaps[3]) > 1 || Math.min(...gaps) < 16) {
+					throw Error(${JSON.stringify(`${trigger} at ${width} × ${height} has uneven or insufficient dialog margins: `)} + gaps.join(', '));
+				}
+			`);
+			browser('press', 'Escape');
+			wait("!document.querySelector('#staff-confirm').open");
+		}
+	}
+	console.log('Cancel order and Reset sample data are centered on desktop and mobile.');
+	browser('set', 'viewport', '1366', '900');
+
 	browser('open', `${baseUrl}/staff/#orders/SO-1048`);
 	badge('To reserve');
 	browser('focus', "[data-action='reserve']");
