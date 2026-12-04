@@ -3,20 +3,21 @@ import ProductGrid from '../../components/ProductGrid.astro';
 import CategoryNav from '../../components/CategoryNav.astro';
 import { categories, products } from '../../data/products';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { storefrontHome } from '../../lib/storefront-home';
 const sections = categories.map((category) => ({ ...category, products: products.filter((product) => product.category === category.id) }));
 ---
 <BaseLayout title="All components | Comp3500-SoftwareEngineering" description="Browse processors, graphics cards, motherboards, memory and other PC components.">
 	<div class="shell py-5 lg:py-8">
-		<nav aria-label="Breadcrumb" class="breadcrumbs mb-4 hidden p-0 text-xs text-muted sm:block"><ul><li><a href="/">Home</a></li><li id="catalogue-breadcrumb" aria-current="page">All components</li></ul></nav>
-		<div class="flex flex-wrap items-center justify-between gap-3"><h1 id="catalogue-heading" class="brand-heading m-0 text-2xl font-650 tracking-tight sm:text-3xl">All components</h1><span id="result-count" class="product-meta" aria-live="polite">Products: {products.length}</span></div>
+		<nav aria-label="Breadcrumb" class="breadcrumbs mb-4 hidden p-0 text-xs text-muted sm:block"><ul><li><a href={storefrontHome}>Home</a></li><li id="catalogue-breadcrumb" aria-current="page">All components</li></ul></nav>
+		<div class="flex flex-wrap items-center justify-between gap-3"><h1 id="catalogue-heading" class="brand-heading m-0 text-2xl font-[650] tracking-tight sm:text-3xl">All components</h1><span id="result-count" class="product-meta" aria-live="polite">Products: {products.length}</span></div>
 		<p class="mb-0 mt-2 text-sm text-muted">Prices are indicative project data. See the <a href="/terms/" class="underline underline-offset-4">Terms of Use</a>.</p>
 		<div id="search-state" hidden class="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted"><span id="search-summary" class="break-all"></span><a href="/products/" data-clear-search class="inline-flex min-h-11 items-center text-accent">Clear search ×</a></div>
 		<div class="mt-4 lg:sticky lg:top-0 z-10 bg-paper py-2"><CategoryNav horizontal /></div>
 		<div>
-			<div id="empty-results" hidden class="catalogue-panel empty-state">No matching components. <a href="/products/" data-clear-search class="text-brand underline">Clear search</a></div>
+			<div id="empty-results" hidden class="card card-border catalogue-panel empty-state">No matching components. <a href="/products/" data-clear-search class="text-brand underline">Clear search</a></div>
 			{sections.map((section) => (
-				<section id={section.id} class="catalogue-panel mb-6 scroll-mt-6" data-section>
-					<div class="catalogue-section-title"><h2 class="m-0 text-base font-600">{section.name}</h2><span class="product-meta" data-section-count>Items: {section.products.length}</span></div>
+				<section id={section.id} class="card card-border catalogue-panel mb-6 scroll-mt-6" data-section>
+					<div class="catalogue-section-title"><h2 class="m-0 text-base font-[600]">{section.name}</h2><span class="product-meta" data-section-count>Items: {section.products.length}</span></div>
 					<ProductGrid products={section.products} presentation="list" />
 				</section>
 			))}

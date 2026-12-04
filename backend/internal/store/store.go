@@ -9,6 +9,7 @@ import (
 )
 
 var ErrConflict = errors.New("store: version conflict")
+var ErrProductPrecondition = errors.New("store: product precondition failed")
 
 const NoVersion int64 = 0
 
@@ -24,8 +25,16 @@ type Store interface {
 	Ping(ctx context.Context) error
 }
 
+type ProductWriteMode uint8
+
+const (
+	ProductUpsert ProductWriteMode = iota
+	ProductCreate
+	ProductReplace
+)
+
 type ProductStore interface {
-	PutProduct(ctx context.Context, slug string, p product.Product) (created bool, err error)
+	PutProduct(ctx context.Context, slug string, p product.Product, mode ProductWriteMode) (created bool, err error)
 	DeleteProduct(ctx context.Context, slug string) (deleted bool, err error)
 	LoadProducts(ctx context.Context) (Products, error)
 	CountProducts(ctx context.Context) (int, error)

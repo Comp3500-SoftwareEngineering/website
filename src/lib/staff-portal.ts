@@ -1,21 +1,22 @@
 import { categories } from '../data/products';
 import { formatHkd } from './custom-build';
 import { accessToken, apiUrl } from './auth';
-import { orderApi, OrderRequestError, type Order } from './order-api';
+import { orderApi, OrderRequestError, type Order, orderStatusLabel } from './order-api';
 import {
 	createStaffDemo, filterInventory, filterOrders, movementTypes, orderLabels, orderSorts, orderTotal,
 	previewStockChange, staffMovements, type DemoOrder, type StaffData, type StaffDemo, type StockAction,
 } from './staff-demo';
 import { StaffConflict, type StaffStore } from './staff-store';
+import { mountStaffProducts } from './staff-products';
+import { escape, photo } from './staff-markup';
 
-const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-	.replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+export { photo } from './staff-markup';
 const dates = new Intl.DateTimeFormat('en-HK', {
 	day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong',
 });
 const dateText = (date: string) => dates.format(new Date(date));
 const movementQuantity = (quantity: number) => quantity > 0 ? `+${quantity}` : String(quantity);
-const badge = (order: DemoOrder) => `<span class="staff-badge">${orderLabels[order.state.status]}</span>`;
+const badge = (order: DemoOrder) => `<span class="badge badge-lg badge-ghost staff-badge">${orderLabels[order.state.status]}</span>`;
 
 const stockActions = {
 	receive: { label: 'Receive stock', verb: 'Receive' },
@@ -23,37 +24,46 @@ const stockActions = {
 	decrease: { label: 'Decrease count', verb: 'Remove' },
 } satisfies Record<StockAction, { label: string; verb: string }>;
 
-export function photo(product: { image?: string; name?: string }) {
-	if (!product.image) return '<span class="staff-photo" aria-hidden="true"></span>';
-	return `<img class="staff-photo" src="${escape(product.image)}" alt="" width="52" height="52" loading="lazy">`;
-}
-
-function overview(demo: StaffDemo) {
+function overview(demo: StaffDemo, showCustomerOrders: boolean) {
 	const stages = ['pending', 'reserved', 'picked'] as const;
 	const shipped = demo.orders.filter((order) => order.state.status === 'shipped').length;
 	const cancelled = demo.orders.filter((order) => order.state.status === 'cancelled').length;
-	return `<div class="staff-section-heading">
-		<h2 tabindex="-1">Overview</h2>
-		<p class="staff-muted staff-summary">
-			<a class="staff-link" href="#orders">${demo.orders.length} total orders</a> ·
-			<a class="staff-link" href="#orders?status=shipped">${shipped} shipped</a> ·
-			<a class="staff-link" href="#orders?status=cancelled">${cancelled} cancelled</a>
-		</p>
-	</div>
-		<div class="staff-metrics">${stages.map((stage) => `
-			<a class="staff-panel staff-metric" href="#orders?status=${stage}">
-				<span>${orderLabels[stage]}</span>
-				<strong>${demo.orders.filter((order) => order.state.status === stage).length}</strong>
-			</a>`).join('')}</div>
-		<section class="staff-panel">
+	const summary = `<p class="staff-muted staff-summary">
+		<a class="staff-link" href="#orders">${demo.orders.length} total orders</a> ·
+		<a class="staff-link" href="#orders?status=shipped">${shipped} shipped</a> ·
+		<a class="staff-link" href="#orders?status=cancelled">${cancelled} cancelled</a>
+	</p>`;
+	const metrics = `<div class="staff-metrics">${stages.map((stage) => `
+		<a class="card card-border staff-panel staff-metric" href="#orders?status=${stage}">
+			<span>${orderLabels[stage]}</span>
+			<strong>${demo.orders.filter((order) => order.state.status === stage).length}</strong>
+		</a>`).join('')}</div>`;
+	const table = orderTable(demo.orders.slice(0, 4));
+	if (!showCustomerOrders) return `<div class="staff-section-heading"><h2 tabindex="-1">Overview</h2>${summary}</div>
+		${metrics}
+		<section class="card card-border staff-panel">
 			<div class="staff-section-heading"><h3>Recent orders</h3><a class="staff-link" href="#orders">View all orders</a></div>
-			${orderTable(demo.orders.slice(0, 4))}
+			${table}
 		</section>`;
+
+	return `<div class="staff-stack">
+		<h2 tabindex="-1">Overview</h2>
+		<section aria-labelledby="staff-recent-orders-title">
+			<div class="staff-section-heading"><h3 id="staff-recent-orders-title">Recent customer orders</h3>
+				<a class="btn staff-button" href="#customer-orders" aria-label="View all customer orders">View all</a></div>
+			<div id="staff-recent-orders" class="card card-border staff-panel"></div>
+		</section>
+		<section aria-labelledby="staff-sample-orders-title">
+			<div class="staff-section-heading"><h3 id="staff-sample-orders-title">Sample orders</h3>${summary}</div>
+			${metrics}
+			<div class="card card-border staff-panel">${table}</div>
+		</section>
+	</div>`;
 }
 
 export function orderTable(orders: DemoOrder[]) {
 	if (orders.length === 0) return '<p class="staff-empty" role="status">No orders match your filters. Clear the filters to see all orders.</p>';
-	return `<table class="staff-table staff-orders">
+	return `<table class="table staff-table staff-orders">
 		<thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col" class="staff-secondary-column">Created (HKT)</th><th scope="col" class="staff-secondary-column">Units</th><th scope="col">Status</th></tr></thead>
 		<tbody>${orders.map((order) => `
 			<tr>
@@ -66,54 +76,67 @@ export function orderTable(orders: DemoOrder[]) {
 	</table>`;
 }
 
-const liveOrderLabels = { pending: 'Pending', cancelled: 'Cancelled', accepted: 'Accepted' } satisfies Record<Order['status'], string>;
 const liveOrderDates = new Intl.DateTimeFormat('en-HK', {
 	year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong',
 });
 
 function liveOrderTable(orders: Order[]) {
-  if (!orders.length) return '<p class="staff-empty">No orders have been placed yet.</p>';
-  return `<table class="staff-table staff-orders staff-live-orders">
-    <thead><tr>
-      <th scope="col">Order</th>
-      <th scope="col" class="staff-secondary-column">Customer ID</th>
-      <th scope="col" class="staff-secondary-column">Created (HKT)</th>
-      <th scope="col">Total</th>
-      <th scope="col">Status</th>
-      <th scope="col">Action</th>
-    </tr></thead>
-    <tbody>${orders.map((order) => `<tr>
-      <th scope="row"><a class="staff-link staff-id" href="#customer-orders/${encodeURIComponent(order.orderId)}" title="${escape(order.orderId)}">${escape(order.orderId)}</a></th>
-      <td class="staff-id staff-secondary-column" title="${escape(order.userId)}">${escape(order.userId)}</td>
-      <td class="staff-secondary-column"><time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))}</time></td>
-      <td>${formatHkd(order.total)}</td>
-      <td><span class="staff-badge">${liveOrderLabels[order.status]}</span></td>
-      <td><button class="staff-button" data-action="delete-live-order" data-order-id="${escape(order.orderId)}">Delete</button></td>
-    </tr>`).join('')}</tbody>
-  </table>`;
+	if (!orders.length) return '<p class="staff-empty">No orders have been placed yet.</p>';
+	return `<table class="table staff-table staff-orders staff-live-orders">
+		<thead><tr><th scope="col">Order</th><th scope="col" class="staff-secondary-column">Customer ID</th><th scope="col" class="staff-secondary-column">Created (HKT)</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
+		<tbody>${orders.map((order) => `<tr>
+			<th scope="row"><a class="staff-link staff-id" href="#customer-orders/${encodeURIComponent(order.orderId)}" title="${escape(order.orderId)}">${escape(order.orderId)}</a></th>
+			<td class="staff-id staff-secondary-column" title="${escape(order.userId)}">${escape(order.userId)}</td>
+			<td class="staff-secondary-column"><time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))}</time></td>
+			<td>${formatHkd(order.total)}</td>
+			<td><span class="badge badge-lg badge-ghost staff-badge">${orderStatusLabel(order.status)}</span></td>
+		</tr>`).join('')}</tbody>
+	</table>`;
 }
 
+type OrderApi = ReturnType<typeof orderApi>;
+
+const liveOrderActions = {
+	'accept-live-order': {
+		verb: 'Accept', copy: 'This marks the order as accepted.', done: 'Order accepted.',
+		failed: 'Could not confirm acceptance. Try again.',
+		run: (api: OrderApi, id: string, signal: AbortSignal) => api.setStatus(id, 'accepted', signal),
+	},
+	'cancel-live-order': {
+		verb: 'Cancel', copy: 'This marks the order as cancelled.', done: 'Order cancelled.',
+		failed: 'Could not confirm cancellation. Try again.',
+		run: (api: OrderApi, id: string, signal: AbortSignal) => api.setStatus(id, 'cancelled', signal),
+	},
+	'delete-live-order': {
+		verb: 'Delete', copy: 'This permanently removes the order, also from the customer\'s history.', done: 'Order deleted.',
+		failed: 'Could not confirm the deletion. Try again.',
+		run: (api: OrderApi, id: string, signal: AbortSignal) => api.remove(id, signal),
+	},
+};
 
 function liveOrderDetails(order: Order) {
-  return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
-    <div class="staff-section-heading"><h2 class="staff-id" tabindex="-1">Order ${escape(order.orderId)}</h2><span class="staff-badge">${liveOrderLabels[order.status]}</span></div>
-    <p class="staff-muted staff-order-date">Created <time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))} HKT</time></p>
-    <section class="staff-panel">
-      <h3>Customer ID</h3><p class="staff-id">${escape(order.userId)}</p>
-      <h3>Items</h3>
-      <ul class="staff-parts">${order.items.map((item) => `<li>
-        <strong>${escape(item.name)}</strong>
-        <span>${item.quantity} × ${formatHkd(item.unitPrice)}</span>
-      </li>`).join('')}</ul>
-      <p class="staff-order-total">Order total <strong>${formatHkd(order.total)}</strong></p>
-      ${order.status === 'pending' ? `
-        <button type="button" class="staff-button staff-primary" data-action="accept-live-order">Accept order</button>
-        <button type="button" class="staff-button" data-action="cancel-live-order">Cancel order</button>
-      ` : ''}
-      <button type="button" class="staff-button" data-action="delete-live-order" data-order-id="${escape(order.orderId)}">Delete order</button>
-    </section>`;
+	return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
+		<div class="staff-section-heading"><h2 tabindex="-1">Order <span class="break-all">${escape(order.orderId)}</span></h2><span class="badge badge-lg badge-ghost staff-badge">${orderStatusLabel(order.status)}</span></div>
+		<p class="staff-muted staff-order-date">Created <time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))} HKT</time></p>
+		<div class="staff-stack">
+			<section class="card card-border staff-panel">
+				<h3>Customer ID</h3><p class="staff-id">${escape(order.userId)}</p>
+			</section>
+			<section class="card card-border staff-panel">
+				<h3>Parts</h3>
+				<ul class="staff-parts">${order.items.map((item) => `<li class="staff-part"><div>
+					<strong>${escape(item.name)}</strong>
+					<div class="staff-muted">${item.quantity} × ${formatHkd(item.unitPrice)}</div>
+				</div></li>`).join('')}</ul>
+				<p class="staff-order-total">Order total <strong>${formatHkd(order.total)}</strong></p>
+				${order.status === 'pending' ? `<div class="staff-actions">
+					<button type="button" class="btn btn-primary staff-button" data-action="accept-live-order">Accept order</button>
+					<button type="button" class="btn staff-button" data-action="cancel-live-order">Cancel order</button>
+				</div>` : ''}
+				${order.status === 'cancelled' ? '<div class="staff-actions"><button type="button" class="btn staff-button" data-action="delete-live-order">Delete order</button></div>' : ''}
+			</section>
+		</div>`;
 }
-
 
 function filterOption(value: string, label: string, selected: string) {
 	return `<option value="${escape(value)}"${selected === value ? ' selected' : ''}>${escape(label)}</option>`;
@@ -127,15 +150,15 @@ function orderList(demo: StaffDemo, filters: URLSearchParams) {
 	const sort = filters.get('sort') ?? 'newest';
 	const orders = filterOrders(demo.orders, filters);
 	return `<div class="staff-section-heading"><h2 tabindex="-1">Orders</h2><span class="staff-muted">${orders.length} ${orders.length === 1 ? 'order' : 'orders'}</span></div>
-		<section class="staff-panel">
+		<section class="card card-border staff-panel">
 			<form class="staff-filters" data-action="filter-orders">
-				<label>Order or customer<input name="q" type="search" placeholder="e.g. SO-1048 or Adrian Wong" value="${escape(query)}" maxlength="80"></label>
-				<label>Status<select name="status">${filterOption('', 'All statuses', status)}
+				<label>Order or customer<input class="input w-full" name="q" type="search" placeholder="e.g. SO-1048 or Adrian Wong" value="${escape(query)}" maxlength="80"></label>
+				<label>Status<select class="select w-full" name="status">${filterOption('', 'All statuses', status)}
 					${Object.entries(orderLabels).map(([key, label]) => filterOption(key, label, status)).join('')}</select></label>
-				<label>Placed from<input name="from" type="date" value="${escape(from)}"></label>
-				<label>Placed through<input name="to" type="date" value="${escape(to)}"></label>
-				<label>Sort by<select name="sort">${orderSorts.map(([value, label]) => filterOption(value, label, sort)).join('')}</select></label>
-				<button class="staff-button staff-primary">Apply filters</button>
+				<label>Placed from<input class="input w-full" name="from" type="date" value="${escape(from)}"></label>
+				<label>Placed through<input class="input w-full" name="to" type="date" value="${escape(to)}"></label>
+				<label>Sort by<select class="select w-full" name="sort">${orderSorts.map(([value, label]) => filterOption(value, label, sort)).join('')}</select></label>
+				<button class="btn staff-button btn-primary">Apply filters</button>
 				${filters.size ? '<a class="staff-link" href="#orders">Clear filters</a>' : ''}
 			</form>
 			${from && to && from > to
@@ -154,7 +177,7 @@ function orderDetails(demo: StaffDemo, order: DemoOrder) {
 		<p class="staff-muted staff-order-date">Created ${dateText(order.created)} HKT</p>
 		<div class="staff-detail">
 			<div class="staff-stack">
-				<section class="staff-panel">
+				<section class="card card-border staff-panel">
 					<h3>Customer and delivery</h3>
 					<dl class="staff-facts">
 						<div><dt>Customer</dt><dd>${escape(name)}</dd></div>
@@ -163,7 +186,7 @@ function orderDetails(demo: StaffDemo, order: DemoOrder) {
 						<div><dt>Delivery address</dt><dd>${escape(deliveryAddress)}</dd></div>
 					</dl>
 				</section>
-				<section class="staff-panel">
+				<section class="card card-border staff-panel">
 					<div class="staff-section-heading"><h3>Parts</h3>
 						${canPick ? `<span class="staff-muted">${order.lines.filter((line) => line.picked === line.quantity).length} of ${order.lines.length} lines picked</span>` : ''}
 					</div>
@@ -178,35 +201,35 @@ function orderDetails(demo: StaffDemo, order: DemoOrder) {
 								${missing ? `<div class="staff-warning">Short by ${missing} ${missing === 1 ? 'unit' : 'units'}</div>` : ''}
 							</div>
 							${canPick ? `<form class="staff-pick" data-action="pick" data-index="${index}">
-								<label>Picked<input type="number" name="quantity" min="0" max="${line.quantity}" value="${line.picked}" required aria-label="Picked quantity for ${escape(product?.name ?? line.slug)}"></label>
-								<button class="staff-button" aria-label="Save picked quantity for ${escape(product?.name ?? line.slug)}">Save</button>
+								<label>Picked<input class="input w-full" type="number" name="quantity" min="0" max="${line.quantity}" value="${line.picked}" required aria-label="Picked quantity for ${escape(product?.name ?? line.slug)}"></label>
+								<button class="btn staff-button" aria-label="Save picked quantity for ${escape(product?.name ?? line.slug)}">Save</button>
 							</form>` : ''}
 						</li>`;
 					}).join('')}</ul>
 					<p class="staff-order-total">Order total <strong>${formatHkd(orderTotal(order))}</strong></p>
 				</section>
-				<section class="staff-panel">
+				<section class="card card-border staff-panel">
 					<h3>Internal notes</h3>
 					${order.notes.length ? `<ul class="staff-movements">${order.notes.slice().reverse().map((note) =>
 						`<li><div><div class="staff-muted">Demo staff · ${dateText(note.date)} HKT</div>${escape(note.text)}</div></li>`).join('')}</ul>`
 						: '<p class="staff-empty">No internal notes yet.</p>'}
 					${closed ? '' : `<form class="staff-form" data-action="add-note">
-						<label>Add internal note<textarea name="note" rows="3" maxlength="500" required></textarea></label>
-						<button class="staff-button">Save note</button>
+						<label>Add internal note<textarea class="textarea w-full" name="note" rows="3" maxlength="500" required></textarea></label>
+						<button class="btn staff-button">Save note</button>
 						<p class="staff-warning" role="alert"></p>
 					</form>`}
 				</section>
 			</div>
 			<div class="staff-stack">
-				<section class="staff-panel staff-fulfilment">
+				<section class="card card-border staff-panel staff-fulfilment">
 					<h3>Fulfilment</h3>
 					${state.status === 'pending' ? `<p>Reserve stock for all the parts on this order.</p>
-						<button type="button" class="staff-button staff-primary" data-action="reserve">Reserve stock</button>` : ''}
+						<button type="button" class="btn staff-button btn-primary" data-action="reserve">Reserve stock</button>` : ''}
 					${state.status === 'reserved' ? '<p>Record the picked quantity for each part to unlock shipping.</p>' : ''}
 					${state.status === 'picked' ? `<form class="staff-form" data-action="ship">
-						<label>Carrier<input name="carrier" required maxlength="60" placeholder="e.g. SF Express"></label>
-						<label>Tracking number<input name="tracking" required maxlength="80" placeholder="Enter tracking number"></label>
-						<button class="staff-button staff-primary">Mark as shipped</button>
+						<label>Carrier<input class="input w-full" name="carrier" required maxlength="60" placeholder="e.g. SF Express"></label>
+						<label>Tracking number<input class="input w-full" name="tracking" required maxlength="80" placeholder="Enter tracking number"></label>
+						<button class="btn staff-button btn-primary">Mark as shipped</button>
 					</form>` : ''}
 					${state.status === 'shipped' ? `<dl class="staff-shipment">
 						<dt>Carrier</dt><dd>${escape(state.carrier)}</dd>
@@ -215,9 +238,9 @@ function orderDetails(demo: StaffDemo, order: DemoOrder) {
 					</dl>` : ''}
 					${closed ? '<p class="staff-muted">This order is closed and read-only.</p>' : ''}
 					<p id="staff-error" class="staff-warning" role="alert"></p>
-					${closed ? '' : '<button type="button" class="staff-button" data-action="cancel">Cancel order</button>'}
+					${closed ? '' : '<button type="button" class="btn staff-button" data-action="cancel">Cancel order</button>'}
 				</section>
-				<section class="staff-panel">
+				<section class="card card-border staff-panel">
 					<h3>Status history</h3>
 					<ol class="staff-movements">${order.history.slice().reverse().map(({ status, date }) => `
 						<li><strong>${orderLabels[status]}</strong><time class="staff-muted" datetime="${escape(date)}">${dateText(date)} HKT</time></li>
@@ -233,15 +256,15 @@ function inventoryList(demo: StaffDemo, filters: URLSearchParams) {
 	const items = filterInventory(demo, filters);
 	const includedCategories = categories.filter((entry) => demo.inventory.some(({ product }) => product.category === entry.id));
 	return `<div class="staff-section-heading"><h2 tabindex="-1">Inventory</h2><span class="staff-muted">${items.length} ${items.length === 1 ? 'part' : 'parts'}</span></div>
-		<section class="staff-panel">
+		<section class="card card-border staff-panel">
 			<form class="staff-filters" data-action="filter-inventory">
-				<label>Search parts<input type="search" name="q" placeholder="Search by model or code" value="${escape(query)}" maxlength="80"></label>
-				<label>Category<select name="category">${filterOption('', 'All categories', category)}
+				<label>Search parts<input class="input w-full" type="search" name="q" placeholder="Search by model or code" value="${escape(query)}" maxlength="80"></label>
+				<label>Category<select class="select w-full" name="category">${filterOption('', 'All categories', category)}
 					${includedCategories.map((entry) => filterOption(entry.id, entry.name, category)).join('')}</select></label>
-				<button class="staff-button staff-primary">Apply filters</button>
+				<button class="btn staff-button btn-primary">Apply filters</button>
 				${query || category ? '<a class="staff-link" href="#inventory">Clear filters</a>' : ''}
 			</form>
-			${items.length ? `<table class="staff-table staff-stock">
+			${items.length ? `<table class="table staff-table staff-stock">
 				<thead><tr><th scope="col">Part</th><th scope="col">On hand</th><th scope="col">Reserved</th><th scope="col">Available</th></tr></thead>
 				<tbody>${items.map(({ product, onHand, reserved }) => `
 					<tr><th scope="row"><a class="staff-product staff-link" href="#inventory/${escape(product.slug)}">
@@ -255,26 +278,26 @@ function inventoryDetails(item: StaffDemo['inventory'][number]) {
 	return `<a class="staff-link staff-back" href="#inventory">All inventory</a>
 		<div class="staff-product staff-inventory-title">${photo(item.product)}<h2 tabindex="-1">${escape(item.product.name)}</h2></div>
 		<dl class="staff-metrics">
-			<div class="staff-panel staff-metric"><dt>On hand</dt><dd>${item.onHand}</dd></div>
-			<div class="staff-panel staff-metric"><dt>Reserved</dt><dd>${item.reserved}</dd></div>
-			<div class="staff-panel staff-metric"><dt>Available</dt><dd>${item.onHand - item.reserved}</dd></div>
+			<div class="card card-border staff-panel staff-metric"><dt>On hand</dt><dd>${item.onHand}</dd></div>
+			<div class="card card-border staff-panel staff-metric"><dt>Reserved</dt><dd>${item.reserved}</dd></div>
+			<div class="card card-border staff-panel staff-metric"><dt>Available</dt><dd>${item.onHand - item.reserved}</dd></div>
 		</dl>
 		<div class="staff-detail staff-inventory-detail">
-			<section class="staff-panel">
+			<section class="card card-border staff-panel">
 				<h3>Update stock</h3>
 				<form class="staff-form" data-action="update-stock">
-					<label>Action<select id="stock-action" name="kind">
+					<label>Action<select class="select w-full" id="stock-action" name="kind">
 						${Object.entries(stockActions).map(([value, { label }]) => `<option value="${value}">${label}</option>`).join('')}
 					</select></label>
-					<label>Quantity<input type="number" id="stock-quantity" name="quantity" min="1" step="1" required aria-describedby="stock-preview"></label>
+					<label>Quantity<input class="input w-full" type="number" id="stock-quantity" name="quantity" min="1" step="1" required aria-describedby="stock-preview"></label>
 					<label><span data-stock-detail-label>Delivery note (optional)</span>
-						<input name="detail" maxlength="100" placeholder="e.g. DN-1048"></label>
+						<input class="input w-full" name="detail" maxlength="100" placeholder="e.g. DN-1048"></label>
 					<output class="staff-stock-preview" id="stock-preview" for="stock-action stock-quantity">Enter a quantity to preview the change.</output>
-					<button type="submit" class="staff-button staff-primary" disabled>Receive stock</button>
+					<button type="submit" class="btn staff-button btn-primary" disabled>Receive stock</button>
 				</form>
 				<p id="staff-error" class="staff-warning" role="alert"></p>
 			</section>
-			<section class="staff-panel">
+			<section class="card card-border staff-panel">
 				<h3>Stock movements</h3>
 				${item.movements.length ? `<ul class="staff-movements">${item.movements.map((movement) => `
 					<li>
@@ -293,16 +316,16 @@ function movementList(demo: StaffDemo, filters: URLSearchParams) {
 	const rows = staffMovements(demo, filters);
 	return `<div class="staff-section-heading"><h2 tabindex="-1">Stock movements</h2>
 		<span class="staff-muted">${rows.length} ${rows.length === 1 ? 'movement' : 'movements'}</span></div>
-		<section class="staff-panel">
+		<section class="card card-border staff-panel">
 			<form class="staff-filters" data-action="filter-movements">
-				<label>Part, order or staff<input type="search" name="q" value="${escape(query)}" maxlength="80"></label>
-				<label>Movement type<select name="type">${filterOption('', 'All types', type)}
+				<label>Part, order or staff<input class="input w-full" type="search" name="q" value="${escape(query)}" maxlength="80"></label>
+				<label>Movement type<select class="select w-full" name="type">${filterOption('', 'All types', type)}
 					${movementTypes.map((value) => filterOption(value, value, type)).join('')}</select></label>
-				<button class="staff-button staff-primary">Apply filters</button>
+				<button class="btn staff-button btn-primary">Apply filters</button>
 				${query || type ? '<a class="staff-link" href="#movements">Clear filters</a>' : ''}
 			</form>
 			${rows.length ? `<div class="staff-table-scroll" role="region" aria-label="Stock movements" tabindex="0">
-				<table class="staff-table staff-movement-table">
+				<table class="table staff-table staff-movement-table">
 					<thead><tr><th scope="col">Part</th><th scope="col">Movement</th><th scope="col">On hand</th><th scope="col">Reserved</th><th scope="col">Order</th></tr></thead>
 					<tbody>${rows.map(({ product, movement }) => `<tr>
 						<th scope="row"><a class="staff-product" href="#inventory/${escape(product.slug)}">
@@ -365,13 +388,13 @@ function currentRoute() {
 	const [section, id] = path.split('/');
 	const isCustomerOrder = section === 'customer-orders' || (section === 'orders' && /^ORD-[a-f0-9]{32}$/.test(id ?? ''));
 	return {
-		section: isCustomerOrder ? 'customer-orders' : section === 'orders' || section === 'inventory' || section === 'movements' ? section : 'overview',
+		section: isCustomerOrder ? 'customer-orders' : section === 'orders' || section === 'inventory' || section === 'movements' || section === 'products' ? section : 'overview',
 		id,
 		filters: new URLSearchParams(query),
 	};
 }
 
-export function mountStaffPortal(navigate: (href: string) => Promise<void>, store: StaffStore, data: StaffData) {
+export function mountStaffPortal(navigate: (href: string) => Promise<void>, store: StaffStore, data: StaffData, isAdmin: boolean) {
 	const root = document.querySelector<HTMLElement>('#staff-demo');
 	const content = root?.querySelector<HTMLElement>('#staff-content');
 	const nav = root?.querySelector<HTMLElement>('.staff-nav');
@@ -415,10 +438,13 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 		if (dialog.returnValue === 'apply' && action?.hash === location.hash) action.apply();
 	}, { signal: listeners.signal });
 
-	const showLiveOrders = async (baseUrl: string, id: string | undefined, focus: boolean, pending: AbortSignal) => {
-		const heading = 'Customer orders';
-		content.innerHTML = `<h2 tabindex="-1">${heading}</h2><p role="status">Loading orders…</p>`;
-		if (focus) content.querySelector<HTMLElement>('h2')?.focus();
+	const showLiveOrders = async (baseUrl: string, pending: AbortSignal, view:
+		{ kind: 'preview'; target: HTMLElement } | { kind: 'page'; id: string | undefined; focus: boolean }) => {
+		const target = view.kind === 'preview' ? view.target : content;
+		const heading = view.kind === 'page' ? '<h2 tabindex="-1">Customer orders</h2>' : '';
+		const focus = view.kind === 'page' && view.focus;
+		target.innerHTML = `${heading}<p role="status">Loading orders…</p>`;
+		if (focus) target.querySelector<HTMLElement>('h2')?.focus();
 		let token: string | null = null;
 		try {
 			token = await accessToken();
@@ -426,24 +452,27 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 			if (!token) throw new OrderRequestError(401, 'Sign in to view orders.');
 			const { orders } = await orderApi(baseUrl, token).listForAdmin(pending);
 			if (pending.aborted) return;
-			liveOrder = id ? orders.find((order) => order.orderId === id) : undefined;
-			if (id) {
-				content.innerHTML = liveOrder ? liveOrderDetails(liveOrder)
+			if (view.kind === 'preview') {
+				target.innerHTML = liveOrderTable(orders.slice(0, 4));
+			} else if (view.id) {
+				liveOrder = orders.find((order) => order.orderId === view.id);
+				target.innerHTML = liveOrder ? liveOrderDetails(liveOrder)
 					: '<h2 tabindex="-1">Order not found</h2><a class="staff-link" href="#customer-orders">All customer orders</a>';
 			} else {
-				content.innerHTML = `<div class="staff-section-heading"><h2 tabindex="-1">${heading}</h2>
-					<button type="button" class="staff-button" data-action="refresh-live-orders">Refresh orders</button></div>
-					<section class="staff-panel">${liveOrderTable(orders)}</section>`;
+				target.innerHTML = `<div class="staff-section-heading">${heading}
+					<button type="button" class="btn staff-button" data-action="refresh-live-orders">Refresh orders</button></div>
+					<section class="card card-border staff-panel">${liveOrderTable(orders)}</section>`;
 			}
 		} catch (error) {
 			if (pending.aborted) return;
 			const signIn = error instanceof OrderRequestError && error.status === 401;
 			const action = signIn ? '<a class="staff-link" href="/login/">Go to sign in</a>'
-				: '<button type="button" class="staff-button" data-action="refresh-live-orders">Try again</button>';
-			const message = error instanceof OrderRequestError ? error.message : 'Could not load orders.';
-			content.innerHTML = `<h2 tabindex="-1">${heading}</h2><p role="status">${escape(message)}</p>${action}`;
+				: '<button type="button" class="btn staff-button" data-action="refresh-live-orders">Try again</button>';
+			const message = error instanceof OrderRequestError ? error.message
+				: view.kind === 'preview' ? 'Could not load customer orders.' : 'Could not load orders.';
+			target.innerHTML = `${heading}<p role="status">${escape(message)}</p>${action}`;
 		}
-		if (focus) content.querySelector<HTMLElement>('h2')?.focus();
+		if (focus) target.querySelector<HTMLElement>('h2')?.focus();
 	};
 
 	const render = (focus = true) => {
@@ -454,9 +483,20 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 		}
 		liveRequest?.abort();
 		liveOrder = undefined;
+		reset.hidden = section === 'products';
+		if (apiUrl && section === 'products') {
+			if (!isAdmin) {
+				content.innerHTML = '<h2 tabindex="-1">Administrator access required</h2><a class="staff-link" href="#overview">Go to overview</a>';
+				if (focus) content.querySelector('h2')?.focus();
+				return;
+			}
+			liveRequest = new AbortController();
+			mountStaffProducts(content, apiUrl, liveRequest.signal, ask, focus);
+			return;
+		}
 		if (apiUrl && section === 'customer-orders') {
 			liveRequest = new AbortController();
-			void showLiveOrders(apiUrl, id, focus, liveRequest.signal);
+			void showLiveOrders(apiUrl, liveRequest.signal, { kind: 'page', id, focus });
 			return;
 		}
 		if (!id && section === 'orders') content.innerHTML = orderList(demo, filters);
@@ -468,7 +508,14 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 		} else if (id && section === 'inventory') {
 			const item = demo.stock(id);
 			content.innerHTML = item ? inventoryDetails(item) : '<h2 tabindex="-1">Part not found</h2><a class="staff-link" href="#inventory">All inventory</a>';
-		} else content.innerHTML = overview(demo);
+		} else {
+			content.innerHTML = overview(demo, Boolean(apiUrl && isAdmin));
+			const target = content.querySelector<HTMLElement>('#staff-recent-orders');
+			if (apiUrl && target) {
+				liveRequest = new AbortController();
+				void showLiveOrders(apiUrl, liveRequest.signal, { kind: 'preview', target });
+			}
+		}
 		if (focus) content.querySelector<HTMLElement>('h2[tabindex]')?.focus();
 	};
 
@@ -540,23 +587,26 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 			render();
 			return;
 		}
-		if (apiUrl && button?.dataset.action === 'cancel-live-order' && liveOrder) {
+		const action = button?.dataset.action;
+		if (apiUrl && button && liveOrder && action && Object.hasOwn(liveOrderActions, action)) {
 			const { orderId } = liveOrder;
 			const signal = liveRequest!.signal;
 			const baseUrl = apiUrl;
-			ask(`Cancel ${orderId}?`, 'This marks the order as cancelled.', 'Cancel order', () => {
+			const { verb, copy, done, failed, run } = liveOrderActions[action as keyof typeof liveOrderActions];
+			ask(`${verb} ${orderId}?`, copy, `${verb} order`, () => {
 				button.disabled = true;
 				void (async () => {
 					try {
 						const token = await accessToken();
-						if (!token) throw new OrderRequestError(401, 'Sign in again to cancel the order.');
-						await orderApi(baseUrl, token).cancel(orderId, signal);
+						if (!token) throw new OrderRequestError(401, `Sign in again to ${verb.toLowerCase()} the order.`);
+						await run(orderApi(baseUrl, token), orderId, signal);
 						if (signal.aborted) return;
-						announcement.textContent = 'Order cancelled.';
-						render();
+						if (action === 'delete-live-order') await go('#customer-orders');
+						else render();
+						announcement.textContent = done;
 					} catch (error) {
 						if (signal.aborted) return;
-						announcement.textContent = error instanceof OrderRequestError ? error.message : 'Could not confirm cancellation. Try again.';
+						announcement.textContent = error instanceof OrderRequestError ? error.message : failed;
 						button.disabled = false;
 						button.focus();
 					}
@@ -564,67 +614,6 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 			});
 			return;
 		}
-		if (apiUrl && button?.dataset.action === 'accept-live-order' && liveOrder) {
-            const { orderId } = liveOrder;
-            const signal = liveRequest!.signal;
-            const baseUrl = apiUrl;
-            ask(`Accept ${orderId}?`, 'This marks the order as accepted.', 'Accept order', () => {
-                button.disabled = true;
-                void (async () => {
-                    try {
-                        const token = await accessToken();
-                        if (!token) throw new OrderRequestError(401, 'Sign in again to accept the order.');
-                        await orderApi(baseUrl, token).accept(orderId, signal);
-                        if (signal.aborted) return;
-                        announcement.textContent = 'Order accepted.';
-                        render();
-                    } catch (error) {
-                        if (signal.aborted) return;
-                        announcement.textContent = error instanceof OrderRequestError ? error.message : 'Could not confirm acceptance. Try again.';
-                        button.disabled = false;
-                        button.focus();
-                    }
-                })();
-            });
-            return;
-        }
-        if (apiUrl && button?.dataset.action === 'delete-live-order') {
-            const orderId = button.dataset.orderId;
-            if (!orderId) return;
-            const signal = liveRequest!.signal;
-            const baseUrl = apiUrl;
-            ask(`Delete ${orderId}?`, 'This will permanently remove this customer order.', 'Delete order', () => {
-                button.disabled = true;
-                void (async () => {
-                    try {
-                        const token = await accessToken();
-                        if (!token) throw new OrderRequestError(401, 'Sign in again to delete the order.');
-                        const res = await fetch(`${baseUrl}/v1/admin/orders/${encodeURIComponent(orderId)}`, {
-                          method: 'DELETE',
-                          headers: {
-                            'Authorization': `Bearer ${token}`,
-                            'Content-Type': 'application/json'
-                         },
-                          signal
-                        });
-                        if (!res.ok) {
-                          const text = await res.text();
-                          throw new OrderRequestError(res.status, text || 'Delete failed');
-                        }
-                        if (signal.aborted) return;
-                        announcement.textContent = 'Order deleted.';
-                        render();
-                      } catch (error) {
-                        if (signal.aborted) return;
-                        announcement.textContent = error instanceof OrderRequestError ? error.message : 'Could not delete order. Try again.';
-                        button.disabled = false;
-                        button.focus();
-                      }
-                    })();
-                });
-            return;
-        }
-
 		if (button?.id === 'staff-reset') {
 			ask('Reset the sample data?', 'This replaces the saved orders and stock for everyone with the sample.', 'Reset', () => {
 				sync(async () => {
@@ -722,6 +711,5 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 	}, { signal: listeners.signal });
 
 	nav.hidden = false;
-	reset.hidden = false;
 	render(false);
 }

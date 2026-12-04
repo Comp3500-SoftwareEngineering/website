@@ -54,6 +54,8 @@ Deletes the caller's saved builds. `204`, and a second call does nothing. The us
 
 Order endpoints require `STORE=mongo`. The API stores orders in the `orders` collection. Order details include the catalogue name and price at the time of purchase. Prices and totals are integers in whole HKD. Clearing saved builds through `DELETE /v1/me` leaves the order history available.
 
+The staff portal manages sample orders and stock through `/v1/staff/data`. Placing a customer order reserves stock for each product that has a stock record there, and cancelling the order releases what it reserved, once. Products without a stock record can be ordered and are not counted. Accepted orders keep their reservation. Resetting the sample data preserves customer orders and puts the stock counts back to the sample.
+
 #### `POST /v1/orders`
 
 Headers `Content-Type: application/json` and `Idempotency-Key` (16–80 ASCII letters, digits, hyphens or underscores). Send 1–32 distinct catalogue slugs, each with an integer quantity from 1 to 9. The server reads the owner from the verified token and prices the items from its current catalogue. The body accepts only slugs and quantities.
@@ -64,7 +66,7 @@ Headers `Content-Type: application/json` and `Idempotency-Key` (16–80 ASCII le
 
 - `201` returns the new order and a `Location` header pointing to its owner detail endpoint. A new order starts as `pending`.
 - `200` returns the stored order for a retry with the same account, key and selections. The order of the submitted items can differ. Use a fresh key for each intentional new order.
-- `409` means the key was used by the same account with different selections, or, with code `order_limit`, that the account already has 50 orders. A retry of an accepted order still returns it.
+- `409` means the key was used by the same account with different selections, or, with code `order_limit`, that the account already has 50 orders, or, with code `insufficient_stock`, that a product with a stock record has too few available. A retry of an accepted order still returns it.
 - `422 invalid_items` covers unavailable products, duplicate slugs and quantities outside the allowed range. Malformed JSON, unknown fields and invalid keys return `400`. The body limit is 8 KiB.
 
 Example response:
@@ -94,7 +96,11 @@ Returns `200 {"orders":[...]}` with the newest 200 customer orders, newest first
 
 #### `PATCH /v1/admin/orders/{id}/status`
 
-Requires the same administrator role. Send `Content-Type: application/json` with `{"status":"cancelled"}`. The API atomically changes a pending order to cancelled and returns the order. Repeating the cancellation returns the same order. An unknown order returns `404`, an unsupported status returns `422 invalid_status`, and an incompatible current state returns `409`. Cancellation changes the order record only.
+Requires the same administrator role. Send `Content-Type: application/json` with `{"status":"accepted"}` or `{"status":"cancelled"}`. The API atomically changes a pending order to that status and returns the order. Repeating the same change returns the same order. An unknown order returns `404`, an unsupported status returns `422 invalid_status`, and an incompatible current state returns `409`. Cancelling releases the order's reserved stock; if that release fails the response is `500`, and sending the cancellation again retries it.
+
+#### `DELETE /v1/admin/orders/{id}`
+
+Requires the same administrator role. Permanently removes a cancelled order and returns `204`. A pending or accepted order returns `409`, and an unknown order returns `404`.
 
 ### Admin endpoints
 
@@ -102,9 +108,22 @@ Product admin endpoints need `Authorization: Bearer <token>` of an administrator
 
 #### `PUT /v1/admin/products/{slug}`
 Creates or replaces one product. Headers: `Content-Type: application/json`. Body: one product object. `{slug}` must be the product name lower-cased, with every run of characters other than `a-z` and `0-9` replaced by one `-` and leading and trailing `-` removed (the rule of `productSlug` in `src/data/products.ts`). A `slug` field in the body is optional and must equal the path.
+- Send `If-None-Match: *` to create only or `If-Match: *` to replace only. An unmet precondition returns `412 product_precondition`. Omitting both keeps the create-or-replace behavior.
 - `201 {"slug":"...","created":true}` for a new product.
 - `200 {"slug":"...","created":false}` when it replaced one. A replace drops fields that are no longer sent and keeps the product's place in the list.
-- `422 invalid_request` for a rule violation (the message names the field). `413` when the body is over 64 KiB. `415 unsupported_media_type` when the content type is not JSON. `400 invalid_request` for malformed JSON or unknown fields.
+- `422 invalid_request` for a rule violation (the message names the field). `413` when the body is over 64 KiB. `415 unsupported_media_type` for unsupported content types. `400 invalid_request` for malformed JSON or unknown fields. The multipart contract below has separate limits.
+
+#### Product images
+
+`PUT /v1/admin/products/{slug}` also accepts `multipart/form-data` with two parts in order: `product` (the existing product JSON object) and `image` (one file). The endpoint uses the existing product-admin gate for both Google and email sessions, with `app_metadata.role = admin` and `aal2` or `aal3`. Bearer tokens authorize writes. No cookies are used for these mutations.
+
+- Use `If-None-Match: *` to create or `If-Match: *` to replace. For a multipart replacement, also send `If-Product-Image` with the previous catalogue image path, or `-` for no previous image. JSON callers can opt into the same image precondition. A changed image returns `412`, and an omitted multipart replacement precondition returns `428`.
+- A JSON edit that retains the current image path retains its bytes. To remove it, save an empty `image` and `imageAlt` with the same preconditions. A reserved uploaded-image path cannot be reassigned to a different product through JSON. Existing bundled image paths remain supported.
+- If MongoDB saves an image operation but the live catalogue cannot refresh, the API returns `202` with the usual result and `"cataloguePending":true`. Reload the list to retry the refresh. While it is pending, `GET /v1/products` returns `503 catalogue_pending` if the refresh is still unavailable. An acknowledged write does not need to be sent again.
+- JPEG, PNG and WebP are accepted up to 5 MiB, 4096 pixels per side, and 8 million pixels total. The stored copy also has a 5 MiB limit. An upload has 90 seconds to arrive. Invalid files return `422`, excessive bytes return `413`, and concurrent image processing may return `429`. The single deployed API limits the catalogue to 128 uploaded product images.
+- The API checks the suffix, detected format, declared type when supplied, and decoded content. It encodes the decoded pixels into a fresh file: JPEG (quality 90) for JPEG and opaque WebP input, PNG otherwise. JPEG EXIF orientation is applied to the pixels first. The SHA-256 of that output determines its immutable filename. New bytes and product metadata are written in one MongoDB document operation. Replacement and deletion release that product’s embedded bytes. No separate uploaded file is shared with another product.
+- `GET /v1/products` reports `imageUploaded: true` for images held by the API. `GET /v1/products/{slug}/image/{name}` serves only that product’s current normalized image. It returns `404` for a mismatched name or a removed image. It sends the matching `Content-Type` (`image/png` or `image/jpeg`), `X-Content-Type-Options: nosniff`, and a five-minute public cache lifetime.
+- The design implements file limits and validation (ASVS 5.0 V5.1–V5.2), generated identifiers and non-executable storage (V5.3), and conditional operations behind the trusted API’s authorization checks (V8.2–V8.3). Normalization discards source metadata and other non-pixel data. The project does not run a separate malware scanner, so it does not claim ASVS V5.4.3 or full OWASP compliance. Content approval and photo rights remain operational responsibilities. [OWASP File Upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) · [ASVS V5](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x14-V5-File-Handling.md) · [ASVS V8](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x17-V8-Authorization.md)
 
 #### `DELETE /v1/admin/products/{slug}`
 `204`, and a second call also answers `204`. `400 invalid_request` for a malformed slug. `409 conflict` when it would delete the last product, because the API refuses to start with an empty catalogue.
@@ -160,7 +179,7 @@ Limits, enforced by `internal/state` (the server rejects, it does not silently r
 
 ## Errors
 
-All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `forbidden` (403), `invalid_request` (400, 422), `invalid_items` and `invalid_status` (422), `conflict` and `order_limit` (409), `unsupported_media_type` (415), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
+All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `forbidden` (403), `invalid_request` (400, 422), `invalid_items` and `invalid_status` (422), `conflict`, `order_limit` and `insufficient_stock` (409), `unsupported_media_type` (415), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
 
 ## CORS
 

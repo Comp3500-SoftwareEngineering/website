@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -34,7 +35,7 @@ func (m *Mongo) LoadProducts(ctx context.Context) (Products, error) {
 		return Products{}, fmt.Errorf("store: load categories: %w", err)
 	}
 	var products []bson.M
-	cur, err = db.Collection("products").Find(ctx, bson.D{}, byOrder)
+	cur, err = db.Collection("products").Find(ctx, bson.D{}, byOrder.SetProjection(bson.M{"imageBytes": 0}))
 	if err == nil {
 		err = cur.All(ctx, &products)
 	}
@@ -89,19 +90,59 @@ var _ ProductStore = (*Mongo)(nil)
 
 type productDoc struct {
 	ID              string `bson:"_id"`
+	ImageBytes      []byte `bson:"imageBytes,omitempty"`
+	ImageUploaded   bool   `bson:"imageUploaded,omitempty"`
 	Order           int64  `bson:"order"`
 	product.Product `bson:",inline"`
 }
 
-func (m *Mongo) PutProduct(ctx context.Context, slug string, p product.Product) (bool, error) {
+var ErrImageCapacity = errors.New("product image capacity reached")
+var ErrUnknownProductImage = errors.New("uploaded image does not belong to this product")
+
+type ProductMediaStore interface {
+	PutProductMedia(context.Context, string, product.Product, ProductWriteMode, []byte, *string) (bool, error)
+	GetProductMedia(context.Context, string, string) ([]byte, error)
+}
+
+func (m *Mongo) PutProduct(ctx context.Context, slug string, p product.Product, mode ProductWriteMode) (bool, error) {
+	return m.PutProductMedia(ctx, slug, p, mode, nil, nil)
+}
+
+func (m *Mongo) PutProductMedia(ctx context.Context, slug string, p product.Product, mode ProductWriteMode, image []byte, previous *string) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	products := m.users.Database().Collection("products")
+	filter := bson.D{{Key: "_id", Value: slug}}
 	var existing bson.M
-	err := products.FindOne(ctx, bson.D{{Key: "_id", Value: slug}}).Decode(&existing)
+	err := products.FindOne(ctx, filter).Decode(&existing)
 	created := errors.Is(err, mongo.ErrNoDocuments)
 	if err != nil && !created {
 		return false, fmt.Errorf("store: find product: %w", err)
+	}
+	if (mode == ProductCreate && !created) || (mode == ProductReplace && created) {
+		return false, ErrProductPrecondition
+	}
+	existingImage, _ := existing["image"].(string)
+	if previous != nil && (created || *previous != existingImage) {
+		return false, ErrProductPrecondition
+	}
+	uploaded, _ := existing["imageUploaded"].(bool)
+	if len(image) == 0 && p.Image != existingImage && product.ManagedImage(path.Base(p.Image)) {
+		return false, ErrUnknownProductImage
+	}
+	if len(image) > 0 && !uploaded {
+		count, err := products.CountDocuments(ctx, bson.M{"imageUploaded": true})
+		if err != nil {
+			return false, err
+		}
+		if count >= 128 {
+			return false, ErrImageCapacity
+		}
+	}
+	if len(image) == 0 && uploaded && p.Image == existingImage {
+		if data, ok := existing["imageBytes"].(bson.Binary); ok {
+			image = data.Data
+		}
 	}
 	order := orderOf(existing["order"])
 	if created {
@@ -116,9 +157,28 @@ func (m *Mongo) PutProduct(ctx context.Context, slug string, p product.Product) 
 			order = orderOf(last["order"]) + 1
 		}
 	}
-	doc := productDoc{ID: slug, Order: order, Product: p}
-	if _, err := products.ReplaceOne(ctx, bson.D{{Key: "_id", Value: slug}}, doc, options.Replace().SetUpsert(true)); err != nil {
+	doc := productDoc{ID: slug, Order: order, Product: p, ImageBytes: image, ImageUploaded: len(image) > 0}
+	if mode == ProductCreate || created {
+		if _, err := products.InsertOne(ctx, doc); err != nil {
+			if mongo.IsDuplicateKeyError(err) {
+				return false, ErrProductPrecondition
+			}
+			return false, fmt.Errorf("store: create product: %w", err)
+		}
+		return true, nil
+	}
+	// Prevent an overlapping image update from being overwritten after our read.
+	if existingImage == "" {
+		filter = append(filter, bson.E{Key: "$or", Value: bson.A{bson.M{"image": ""}, bson.M{"image": bson.M{"$exists": false}}}})
+	} else {
+		filter = append(filter, bson.E{Key: "image", Value: existingImage})
+	}
+	result, err := products.ReplaceOne(ctx, filter, doc)
+	if err != nil {
 		return false, fmt.Errorf("store: write product: %w", err)
+	}
+	if result.MatchedCount == 0 {
+		return false, ErrProductPrecondition
 	}
 	return created, nil
 }
@@ -153,4 +213,17 @@ func orderOf(value any) int64 {
 		return int64(n)
 	}
 	return 0
+}
+
+func (m *Mongo) GetProductMedia(ctx context.Context, slug, name string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	var doc productDoc
+	err := m.users.Database().Collection("products").FindOne(ctx,
+		bson.M{"_id": slug, "image": "/images/products/" + name, "imageUploaded": true},
+		options.FindOne().SetProjection(bson.M{"imageBytes": 1})).Decode(&doc)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, nil
+	}
+	return doc.ImageBytes, err
 }

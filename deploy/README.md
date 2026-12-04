@@ -94,3 +94,16 @@ The API refuses to start without a real `SUPABASE_ISSUER` and `ALLOWED_ORIGINS`.
 
 - The API caches the issuer's signing keys. A key that was rotated or revoked stays trusted until the cache refreshes (about an hour by default), so a revoked key is not cut off instantly.
 - Host disk space: the image build pulls `golang` and `distroless`, which needs a few hundred MB free.
+
+
+## Staff product images
+
+Use a development catalogue and an authorized administrator. In **Staff Portal → Products**, add or edit a test product, choose a JPEG, PNG or WebP, check the preview, enter alternative text, and save. Reopen the product after a browser refresh and after recreating the API container against the same MongoDB volume. Repeat with a second image, then use **Remove image** and save. Leaving an unsaved form discards its selected change. The existing product admin MFA requirement applies. Use images the team is authorized to publish.
+
+MongoDB holds the normalized image in the product document. The existing MongoDB volume is the only persistence requirement. Back up that database along with the rest of the catalogue. The image quota assumes a single API writer, as deployed by Compose. Staff screens use the configured API origin for live uploaded images. Backend-enabled Astro builds allow that origin and local blob previews in their image CSP. Frontend-only builds continue to use bundled assets.
+
+To publish live catalogue changes, run `PUBLIC_API_URL=https://your-api.example.com bun run sync:catalogue`. The script downloads current uploaded images, verifies their SHA-256 filenames, then writes the catalogue snapshots. It removes only generated files that the new snapshot no longer references. Review and commit the catalogue changes and generated assets together, then redeploy Astro. Existing deployments retain the assets bundled in their own builds. Seeded copies use the bundled copy until the image is uploaded again. See the [product image API](../backend/API.md#product-images) for limits and security controls.
+
+Browser evidence from a disposable catalogue is available for [the preview before saving](../docs/assets/product-images/selected.png) and [the saved image](../docs/assets/product-images/saved.png). Run `bun run test:staff-products` against the local issuer and MongoDB to repeat the preview, replacement, discard, reload and removal checks.
+
+Verification used a disposable catalogue. The browser checks covered selecting, previewing, saving, replacing and removing an image, retaining the current image after discarding an edit, and denying a customer access. The same normalized bytes were served by two successive read-only API containers connected to the same test database. Catalogue synchronization verified the downloaded asset against its SHA-256 filename. The frontend-only build served the catalogue and builder and kept product administration gated without an API.

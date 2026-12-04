@@ -1,6 +1,6 @@
 import { accessToken } from './auth';
 import { formatHkd } from './custom-build';
-import { orderApi, OrderRequestError, type OrderSelection } from './order-api';
+import { orderApi, orderDetailsHref, OrderRequestError, type OrderSelection } from './order-api';
 import { tokenClaims } from './token-claims';
 
 const pendingKeys = new Map<string, string>();
@@ -25,6 +25,7 @@ export function mountPlaceOrder(root: HTMLElement, baseUrl: string, getItems: ()
 	const button = root.querySelector<HTMLButtonElement>('#place-order')!;
 	const status = root.querySelector<HTMLElement>('#place-order-status')!;
 	const signIn = root.querySelector<HTMLAnchorElement>('#place-order-login')!;
+	const viewOrder = root.querySelector<HTMLAnchorElement>('#place-order-view')!;
 	let busy = false;
 	let submitted: string | undefined;
 
@@ -38,6 +39,7 @@ export function mountPlaceOrder(root: HTMLElement, baseUrl: string, getItems: ()
 		const items = getItems();
 		const selection = JSON.stringify(items);
 		signIn.hidden = true;
+		viewOrder.hidden = true;
 		busy = true;
 		refresh();
 		status.textContent = 'Submitting order…';
@@ -55,6 +57,8 @@ export function mountPlaceOrder(root: HTMLElement, baseUrl: string, getItems: ()
 			clearSubmission(id);
 			submitted = selection;
 			status.textContent = `Order ${order.orderId} placed. Total ${formatHkd(order.total)}.`;
+			viewOrder.href = orderDetailsHref(order.orderId);
+			viewOrder.hidden = false;
 		} catch (error) {
 			status.textContent = error instanceof OrderRequestError
 				? error.message : 'Could not confirm your order. Retry to check the same submission.';

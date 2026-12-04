@@ -1,0 +1,207 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PartIcon from '../components/PartIcon.astro';
+---
+
+<BaseLayout title="My Orders | COMP/3500" description="View your order history and order details." noindex>
+	<div id="my-orders" class="shell py-6 sm:py-8">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h1 id="orders-title" class="brand-heading m-0 text-2xl font-[650] tracking-tight sm:text-3xl">My Orders</h1>
+			<a id="orders-back" href="/orders/" class="btn btn-primary btn-action" hidden>Back to My Orders</a>
+		</div>
+		<div id="orders-state" class="card card-border catalogue-panel mt-6 px-4 py-8 text-center text-sm">
+			<p id="orders-status" class="m-0 text-muted" role="status">Loading your orders…</p>
+			<noscript>Enable JavaScript to view your orders.</noscript>
+			<a id="orders-login" href="/login/" class="btn btn-primary btn-action mt-3" hidden>Sign in</a>
+			<button id="orders-retry" type="button" class="btn btn-primary btn-action mt-3" hidden>Try again</button>
+		</div>
+
+		<ul id="orders-list" class="card card-border catalogue-panel orders-list mt-6 mb-0 list-none p-0" role="list" aria-label="Order history" hidden></ul>
+		<div id="order-details" class="card card-border catalogue-panel mt-6" hidden>
+			<div class="order-detail-header grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 px-4 py-4 sm:px-5">
+				<p class="order-id col-span-full m-0 text-sm font-[600]" data-order-id></p>
+				<time class="text-sm text-muted" data-order-date></time>
+				<span class="text-sm font-[600]" data-order-status></span>
+			</div>
+			<h2 class="m-0 px-4 py-4 text-base font-[600] sm:px-5">Items</h2>
+			<ul id="order-items" class="m-0 list-none p-0" role="list"></ul>
+			<p class="order-total m-0 px-4 font-[650] sm:px-5">Order total <strong class="product-price" data-order-total></strong></p>
+		</div>
+
+		<template id="order-summary">
+			<li class="order-row px-4 text-sm sm:px-5">
+				<a class="order-link flex min-w-0 items-center gap-3" data-order-link>
+					<span class="min-w-0">
+						<span class="block text-base font-[600]" data-order-preview></span>
+						<span class="order-id mt-1 block text-sm text-muted underline underline-offset-4" data-order-id></span>
+					</span>
+				</a>
+				<time class="text-muted" data-order-date></time>
+				<span class="font-[600]" data-order-status></span>
+				<strong class="product-price text-right" data-order-total></strong>
+			</li>
+		</template>
+		<template id="order-item">
+			<li class="order-line px-4 text-sm sm:px-5">
+				<div class="min-w-0">
+					<p class="m-0 text-base font-[600]" data-item-name></p>
+					<p class="mt-1 mb-0 text-muted" data-item-unit></p>
+				</div>
+				<span class="tabular-nums" data-item-subtotal></span>
+			</li>
+		</template>
+		<template id="order-photo">
+			<span class="product-media order-photo" aria-hidden="true">
+				<img alt="" width="64" height="64" loading="lazy" decoding="async" hidden />
+				<PartIcon />
+			</span>
+		</template>
+	</div>
+</BaseLayout>
+
+<script>
+	import { accessToken, apiUrl } from '../lib/auth';
+	import { products, productSlug } from '../data/products';
+	import { formatHkd } from '../lib/custom-build';
+	import { orderApi, orderDetailsHref, orderStatusLabel, OrderRequestError, type Order } from '../lib/order-api';
+
+	const dates = new Intl.DateTimeFormat('en-HK', { dateStyle: 'medium', timeZone: 'Asia/Hong_Kong' });
+	const productImages = new Map(products.map((product) => [productSlug(product), product.image]));
+
+	function fillOrder(container: ParentNode, order: Order) {
+		const date = container.querySelector<HTMLTimeElement>('[data-order-date]')!;
+		date.dateTime = order.createdAt;
+		date.textContent = dates.format(new Date(order.createdAt));
+		container.querySelector('[data-order-id]')!.textContent = order.orderId;
+		container.querySelector('[data-order-status]')!.textContent = orderStatusLabel(order.status);
+		container.querySelector('[data-order-total]')!.textContent = formatHkd(order.total);
+	}
+
+	document.addEventListener('astro:page-load', () => {
+		const root = document.querySelector('#my-orders');
+		if (!root) return;
+		const status = root.querySelector<HTMLElement>('#orders-status')!;
+		const back = root.querySelector<HTMLAnchorElement>('#orders-back')!;
+		const signIn = root.querySelector<HTMLAnchorElement>('#orders-login')!;
+		const retry = root.querySelector<HTMLButtonElement>('#orders-retry')!;
+		const list = root.querySelector<HTMLUListElement>('#orders-list')!;
+		const details = root.querySelector<HTMLElement>('#order-details')!;
+		const summary = root.querySelector<HTMLTemplateElement>('#order-summary')!;
+		const item = root.querySelector<HTMLTemplateElement>('#order-item')!;
+		const photo = root.querySelector<HTMLTemplateElement>('#order-photo')!;
+		const id = new URLSearchParams(location.search).get('id');
+		const lifetime = new AbortController();
+		const { signal } = lifetime;
+		document.addEventListener('astro:before-swap', () => lifetime.abort(), { once: true });
+
+		if (id !== null) {
+			back.hidden = false;
+			root.querySelector('#orders-title')!.textContent = 'Order details';
+		}
+
+		const orderPhoto = (slug: string) => {
+			const media = document.importNode(photo.content, true);
+			const src = productImages.get(slug);
+			if (src) {
+				const image = media.querySelector('img')!;
+				const tile = image.parentElement!;
+				image.addEventListener('error', () => {
+					image.hidden = true;
+					tile.classList.remove('has-photo');
+				}, { once: true });
+				image.src = src;
+				image.hidden = false;
+				tile.classList.add('has-photo');
+			}
+			return media;
+		};
+
+		const load = async () => {
+			if (!apiUrl) {
+				status.textContent = 'Orders are unavailable on this site.';
+				return;
+			}
+			retry.disabled = true;
+			status.textContent = id === null ? 'Loading your orders…' : 'Loading order details…';
+			try {
+				const token = await accessToken();
+				if (signal.aborted) return;
+				if (!token) throw new OrderRequestError(401, 'Sign in required');
+				const api = orderApi(apiUrl, token);
+				if (id === null) {
+					const orders = await api.listMine(signal);
+					if (signal.aborted) return;
+					list.replaceChildren(...orders.map((order) => {
+						const row = document.importNode(summary.content, true);
+						fillOrder(row, order);
+						const link = row.querySelector<HTMLAnchorElement>('[data-order-link]')!;
+						link.href = orderDetailsHref(order.orderId);
+						const first = order.items[0];
+						if (first) {
+							const remaining = order.items.length - 1;
+							link.prepend(orderPhoto(first.slug));
+							link.querySelector('[data-order-preview]')!.textContent = remaining ? `${first.name} + ${remaining} more` : first.name;
+						}
+						return row;
+					}));
+					list.hidden = orders.length === 0;
+					status.textContent = orders.length ? '' : 'You haven’t placed any orders yet.';
+				} else {
+					const order = await api.getMine(id, signal);
+					if (signal.aborted) return;
+					fillOrder(details, order);
+					details.querySelector('#order-items')!.replaceChildren(...order.items.map((line) => {
+						const row = document.importNode(item.content, true);
+						row.querySelector('li')!.prepend(orderPhoto(line.slug));
+						row.querySelector('[data-item-name]')!.textContent = line.name;
+						row.querySelector('[data-item-unit]')!.textContent = `${line.quantity} × ${formatHkd(line.unitPrice)}`;
+						row.querySelector('[data-item-subtotal]')!.textContent = formatHkd(line.quantity * line.unitPrice);
+						return row;
+					}));
+					details.hidden = false;
+					status.textContent = '';
+				}
+				retry.hidden = true;
+			} catch (error) {
+				if (signal.aborted) return;
+				const code = error instanceof OrderRequestError ? error.status : undefined;
+				if (code === 401 || code === 403) {
+					status.textContent = 'Sign in to view your orders.';
+					signIn.hidden = false;
+					retry.hidden = true;
+				} else if (id !== null && code === 404) {
+					status.textContent = 'Order not found.';
+					retry.hidden = true;
+				} else {
+					status.textContent = 'Could not load your orders.';
+					retry.hidden = false;
+				}
+			} finally {
+				retry.disabled = false;
+			}
+		};
+
+		retry.addEventListener('click', () => { void load(); });
+		void load();
+	});
+</script>
+
+<style>
+	#orders-state:has(#orders-status:empty) { display: none; }
+	.order-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.5rem; padding-block: 0.75rem; }
+	.order-row + .order-row, .order-line, .order-total { border-top: 1px solid var(--color-border); }
+	.order-detail-header { border-bottom: 1px solid var(--color-border); }
+	.order-id { word-break: break-all; }
+	.order-link, .order-line { overflow-wrap: anywhere; }
+	.order-link { grid-column: 1 / -1; justify-self: start; min-height: 44px; }
+	.order-link:hover .order-id { color: var(--color-brand); }
+	.order-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; padding-block: 0.75rem; }
+	.order-total { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem 0.75rem; padding-block: 0.75rem; }
+	.order-photo.product-media { width: 64px; height: 64px; flex: none; }
+	.order-photo.product-media.has-photo { padding: 6px; }
+	.order-photo.has-photo > :global(svg) { display: none; }
+	@media (min-width: 48rem) {
+		.order-row { grid-template-columns: minmax(16.5rem, 1.5fr) minmax(7rem, 1fr) minmax(6rem, 1fr) 6rem; gap: 0.75rem; padding-block: 0.5rem; }
+		.order-link { grid-column: auto; }
+	}
+</style>

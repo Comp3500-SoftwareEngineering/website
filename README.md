@@ -1,7 +1,7 @@
 # Comp3500-SoftwareEngineering
 
 [![Astro](https://img.shields.io/badge/Astro-BC52EE?style=flat-square&logo=astro&logoColor=white)](https://astro.build)
-[![UnoCSS](https://img.shields.io/badge/UnoCSS-333333?style=flat-square&logo=unocss&logoColor=white)](https://unocss.dev)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-333333?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com) [![daisyUI](https://img.shields.io/badge/daisyUI-333333?style=flat-square&logo=daisyui&logoColor=white)](https://daisyui.com)
 [![Bun](https://img.shields.io/badge/Bun-F9F1E1?style=flat-square&logo=bun&logoColor=black)](https://bun.sh)
 [![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
 
@@ -13,6 +13,7 @@
 - `/products/<slug>/` shows one part.
 - `/build/` picks parts, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link. A MongoDB-backed API enables order placement from the build summary.
 - `/login/` signs in with Google or an email link. Email accounts also enter a 6-digit authenticator code.
+- `/orders/` lists your own orders and shows the items of each one.
 - `/staff/` is the staff portal: sample orders and stock saved in MongoDB for staff accounts, plus real customer orders for administrators with MFA.
 
 ## Quick start

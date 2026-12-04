@@ -1,0 +1,54 @@
+@import "tailwindcss" source(none);
+@source "../";
+@plugin "daisyui" {
+	themes: false;
+}
+@plugin "daisyui/theme" {
+	name: "4rc";
+	default: true;
+	color-scheme: light;
+	--color-base-100: #ffffff;
+	--color-base-200: #f2f2f2;
+	--color-base-300: #e8e8e8;
+	--color-base-content: #171717;
+	--color-primary: #171717;
+	--color-primary-content: #fafafa;
+	--color-secondary: #034d32;
+	--color-secondary-content: #ffffff;
+	--color-accent: #034d32;
+	--color-accent-content: #ffffff;
+	--color-neutral: #171717;
+	--color-neutral-content: #fafafa;
+	--color-info: #0369a1;
+	--color-success: #034d32;
+	--color-warning: #eda618;
+	--color-error: #be123c;
+	--radius-selector: 0.375rem;
+	--radius-field: 0.5rem;
+	--radius-box: 0.75rem;
+	--size-selector: 0.25rem;
+	--size-field: 0.275rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
+}
+
+@theme reference inline {
+	--color-ink: var(--color-ink);
+	--color-paper: var(--color-paper);
+	--color-surface: var(--color-surface);
+	--color-raised: var(--color-surface-raised);
+	--color-muted: var(--color-muted);
+	--color-photo: var(--color-photo);
+	--color-brand: var(--color-brand);
+	--color-brand-hover: var(--color-brand-hover);
+	--color-brand-pressed: var(--color-brand-pressed);
+	--color-brand-accent: var(--color-brand-accent);
+}
+
+@utility shell { margin-inline: auto; width: 100%; max-width: 1280px; padding-inline: 1rem; @variant sm { padding-inline: 1.5rem; } }
+@utility bg-secondary { background-color: var(--color-surface); }
+@utility section-heading { margin: 0; font-size: var(--text-xl); line-height: var(--text-xl--line-height); font-weight: 650; letter-spacing: var(--tracking-tight); @variant sm { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); } }
+@utility catalogue-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: calc(var(--spacing) * 4); @variant sm { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: calc(var(--spacing) * 8); } @variant lg { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: calc(var(--spacing) * 6); } }
+@utility catalogue-list { display: flex; flex-direction: column; }
+@utility product-meta { margin: 0; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-muted); }

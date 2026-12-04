@@ -1,7 +1,8 @@
 ---
+import { storefrontHome } from '../lib/storefront-home';
 const path = Astro.url.pathname;
 const groups = [
-	{ label: 'Footer navigation', links: [['/', 'Home'], ['/products/', 'Components'], ['/build/', 'Build']] },
+	{ label: 'Footer navigation', links: [[storefrontHome, 'Home'], ['/products/', 'Components'], ['/build/', 'Build']] },
 	{ label: 'Project information', links: [
 		['/about/', 'About the Project'],
 		['/privacy/', 'Privacy Policy'],
@@ -16,7 +17,7 @@ const groups = [
 <footer class="mt-12 bg-surface py-8">
 	<div class="shell grid gap-4 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-8">
 		<p class="m-0 leading-6">
-			<strong class="block font-650">4RC · PC components</strong>
+			<strong class="block font-[650]">4RC · PC components</strong>
 			<span class="text-muted">Group 56 educational PC builder project</span>
 		</p>
 		<div class="min-w-0 sm:justify-self-end">

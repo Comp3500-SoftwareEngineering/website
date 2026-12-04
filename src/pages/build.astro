@@ -11,36 +11,36 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 <BaseLayout title="Custom build | Comp3500-SoftwareEngineering" description="Pick one part for each category, set quantities and see the total for your PC build.">
 	<noscript><p class="shell pt-6 text-sm text-muted">Custom build needs JavaScript.</p></noscript>
 	<div id="custom-build" class="shell py-6 sm:py-8" inert>
-		<h1 class="brand-heading m-0 text-2xl font-650 tracking-tight sm:text-3xl">Custom build</h1>
+		<h1 class="brand-heading m-0 text-2xl font-[650] tracking-tight sm:text-3xl">Custom build</h1>
 		<div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 			<div class="flex min-w-0 items-center gap-2">
 				<div id="build-tabs" class="build-tabs min-h-9" role="group" aria-label="Builds"></div>
-				<button id="build-add" type="button" class="btn-ghost build-text-button">New build</button>
+				<button id="build-add" type="button" class="btn btn-ghost build-text-button">New build</button>
 			</div>
 			<div id="build-actions" class="flex flex-wrap gap-1">
-				<button id="build-rename" type="button" class="btn-ghost build-text-button">Rename</button>
-				<button id="build-share" type="button" class="btn-ghost build-text-button">Share</button>
-				<button id="build-delete" type="button" class="btn-ghost build-text-button btn-danger">Delete</button>
+				<button id="build-rename" type="button" class="btn btn-ghost build-text-button">Rename</button>
+				<button id="build-share" type="button" class="btn btn-ghost build-text-button">Share</button>
+				<button id="build-delete" type="button" class="btn btn-ghost build-text-button text-error">Delete</button>
 			</div>
 			<div id="build-confirm" class="flex flex-wrap items-center gap-2" hidden>
 				<p id="build-confirm-text" class="m-0 text-sm"></p>
-				<button id="build-confirm-delete" type="button" class="btn-ghost build-text-button btn-danger">Delete</button>
-				<button id="build-confirm-cancel" type="button" class="btn-ghost build-text-button">Cancel</button>
+				<button id="build-confirm-delete" type="button" class="btn btn-ghost build-text-button text-error">Delete</button>
+				<button id="build-confirm-cancel" type="button" class="btn btn-ghost build-text-button">Cancel</button>
 			</div>
 		</div>
 		<p id="build-status" class="mb-0 mt-3 min-h-5 text-sm text-muted" aria-live="polite"></p>
 		<p id="build-save-status" class="mt-2 text-sm" role="status"></p>
 		<div id="build-match" class="mt-3" aria-live="polite">
-			<p id="build-match-status" class="m-0 min-h-5 text-sm font-600"></p>
+			<p id="build-match-status" class="m-0 min-h-5 text-sm font-[600]"></p>
 			<ul id="build-match-notes" class="m-0 mt-2 list-none p-0 text-sm"></ul>
 		</div>
 		<div id="build-share-fallback" class="mt-3 flex flex-wrap items-center gap-3" hidden>
 			<label class="text-sm" for="build-share-link">Copy this link</label>
-			<input id="build-share-link" class="build-field min-w-0 flex-1" type="text" readonly />
+			<input id="build-share-link" class="input build-field min-w-0 flex-1" type="text" readonly />
 		</div>
 
 		<div id="build-columns" class="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
-			<div class="catalogue-panel">
+			<div class="card card-border catalogue-panel">
 				{slots.map((slot, index) => (
 					<div class="build-slot" data-slot={slot.id} aria-current={index === 0 ? 'true' : undefined}>
 						<button type="button" class="build-slot-select" data-select-slot aria-label={`${slot.name}: Not selected`}>
@@ -49,33 +49,33 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 								<span data-icon><PartIcon kind={slot.kind} /></span>
 							</span>
 							<span class="min-w-0">
-								<span class="block text-sm font-600">{slot.name}</span>
+								<span class="block text-sm font-[600]">{slot.name}</span>
 								<span class="product-meta" data-slot-code hidden></span>
-								<span class="mt-1 block text-base font-600" data-slot-part>Not selected</span>
+								<span class="mt-1 block text-base font-[600]" data-slot-part>Not selected</span>
 								<span class="product-spec" data-slot-spec hidden></span>
 							</span>
 						</button>
 						<div class="build-slot-side">
 							<div class="build-quantity" data-quantity-controls hidden>
-								<button type="button" class="btn-ghost build-step" data-decrease disabled aria-label="Decrease quantity">−</button>
-								<span data-qty class="min-w-4 text-center text-sm font-650 tabular-nums">1</span>
-								<button type="button" class="btn-ghost build-step" data-increase aria-label="Increase quantity">+</button>
+								<button type="button" class="btn btn-ghost btn-square build-step" data-decrease disabled aria-label="Decrease quantity">−</button>
+								<span data-qty class="min-w-4 text-center text-sm font-[650] tabular-nums">1</span>
+								<button type="button" class="btn btn-ghost btn-square build-step" data-increase aria-label="Increase quantity">+</button>
 							</div>
 							<div class="text-right">
 								<p class="product-price" data-line></p>
 								<p class="product-meta" data-line-detail hidden></p>
 							</div>
-							<button type="button" class="btn-ghost build-step" data-remove hidden aria-label="Remove">×</button>
+							<button type="button" class="btn btn-ghost btn-square build-step" data-remove hidden aria-label="Remove">×</button>
 						</div>
 						<p class="build-slot-warning" data-slot-warning hidden></p>
 					</div>
 				))}
 			</div>
 
-			<section id="build-picker" class="build-picker catalogue-panel" aria-label="Part picker">
+			<section id="build-picker" class="build-picker card card-border catalogue-panel" aria-label="Part picker">
 				<div class="p-4">
 					<label class="sr-only" for="picker-slot">Slot</label>
-					<select id="picker-slot" class="build-field w-full">
+					<select id="picker-slot" class="select build-field w-full">
 						{slots.map((slot) => <option value={slot.id}>{slot.name}</option>)}
 					</select>
 					<details id="picker-filters" class="build-filters mt-4" open>
@@ -84,28 +84,28 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 							{slots.map((slot) => (
 								<div class="build-chips" data-chips={slot.id} hidden={slot.id !== 'processors'}>
 									{slotChips(partsIn(slot.id)).map((chip) => (
-										<button type="button" class="build-chip" data-chip={chip} aria-pressed="false">{chip}</button>
+										<button type="button" class="btn btn-sm rounded-full font-normal aria-pressed:btn-primary max-sm:min-h-11 build-chip" data-chip={chip} aria-pressed="false">{chip}</button>
 									))}
 								</div>
 							))}
-							<div class="build-match mt-3" role="group" aria-label="Match">
-								<button type="button" data-match="all" aria-pressed="true">Match all</button>
-								<button type="button" data-match="any" aria-pressed="false">Match any</button>
+							<div class="join build-match mt-3" role="group" aria-label="Match">
+								<button type="button" class="btn btn-sm join-item aria-pressed:btn-primary max-sm:min-h-11" data-match="all" aria-pressed="true">Match all</button>
+								<button type="button" class="btn btn-sm join-item aria-pressed:btn-primary max-sm:min-h-11" data-match="any" aria-pressed="false">Match any</button>
 							</div>
-							<div class="build-match mt-3" role="group" aria-label="Compatibility">
-								<button type="button" data-compat="on" aria-pressed="true">Compatible only</button>
-								<button type="button" data-compat="off" aria-pressed="false">Show all parts</button>
+							<div class="join build-match mt-3" role="group" aria-label="Compatibility">
+								<button type="button" class="btn btn-sm join-item aria-pressed:btn-primary max-sm:min-h-11" data-compat="on" aria-pressed="true">Compatible only</button>
+								<button type="button" class="btn btn-sm join-item aria-pressed:btn-primary max-sm:min-h-11" data-compat="off" aria-pressed="false">Show all parts</button>
 							</div>
 						</div>
 					</details>
 					<div class="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px]">
 						<div>
 							<label class="sr-only" for="picker-search">Search parts</label>
-							<input id="picker-search" class="build-field w-full" type="search" placeholder="Search parts" />
+							<input id="picker-search" class="input build-field w-full" type="search" placeholder="Search parts" />
 						</div>
 						<div>
 							<label class="sr-only" for="picker-sort">Sort</label>
-							<select id="picker-sort" class="build-field w-full">
+							<select id="picker-sort" class="select build-field w-full">
 								<option value="default">Default order</option>
 								<option value="price-asc">Price: low to high</option>
 								<option value="price-desc">Price: high to low</option>
@@ -126,7 +126,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 									</span>
 									<span class="min-w-0 flex-1 text-left">
 										<span class="product-meta">{product.code}</span>
-										<span class="mt-1 block text-base font-600">{product.name}</span>
+										<span class="mt-1 block text-base font-[600]">{product.name}</span>
 										<span class="product-spec">{product.spec}</span>
 									</span>
 									<span class="text-right">
@@ -138,18 +138,18 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 							))}
 						</div>
 					))}
-					<p id="picker-empty" class="empty-state" hidden>No matching parts. <button id="picker-clear" type="button" class="btn-ghost build-text-button">Show all parts</button></p>
+					<p id="picker-empty" class="empty-state" hidden>No matching parts. <button id="picker-clear" type="button" class="btn btn-ghost build-text-button">Show all parts</button></p>
 				</div>
 			</section>
 		</div>
 
-		<section id="build-summary" class="catalogue-panel mt-6" hidden>
-			<h2 class="m-0 px-4 py-4 text-base font-600 sm:px-5">Summary</h2>
+		<section id="build-summary" class="card card-border catalogue-panel mt-6" hidden>
+			<h2 class="m-0 px-4 py-4 text-base font-[600] sm:px-5">Summary</h2>
 			<div class="build-summary-table">
 				<div class="build-summary-head"><span>Slot</span><span>Part</span><span>Quantity</span><span>Unit price</span><span>Line total</span></div>
 				{slots.map((slot) => (
 					<div class="build-summary-row" data-summary-slot={slot.id}>
-						<span class="font-600">{slot.name}</span>
+						<span class="font-[600]">{slot.name}</span>
 						<span><span data-summary-part>Not selected</span><a data-summary-link class="underline" hidden></a></span>
 						<span class="build-summary-value"><span class="build-summary-label">Quantity</span><span data-summary-qty>—</span></span>
 						<span class="build-summary-value"><span class="build-summary-label">Unit price</span><span data-summary-unit>—</span></span>
@@ -159,16 +159,17 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 				<div class="build-summary-row build-summary-total"><span>Total</span><span id="build-summary-total">{formatHkd(0)}</span></div>
 			</div>
 			{import.meta.env.PUBLIC_API_URL && <div class="flex flex-wrap items-center gap-3 p-4">
-				<button id="place-order" type="button" class="btn-action" disabled>Place order</button>
-				<p id="place-order-status" class="m-0 break-all" role="status"></p>
-				<a id="place-order-login" href="/login/" class="underline" hidden>Go to sign in</a>
+				<button id="place-order" type="button" class="btn btn-primary btn-action" disabled>Place order</button>
+				<p id="place-order-status" class="m-0 text-sm [overflow-wrap:anywhere]" role="status"></p>
+				<a id="place-order-view" class="inline-flex min-h-11 items-center text-sm underline underline-offset-4" hidden>View order</a>
+				<a id="place-order-login" href="/login/" class="inline-flex min-h-11 items-center text-sm underline underline-offset-4" hidden>Go to sign in</a>
 			</div>}
 		</section>
 
 		<div id="build-bar" class="build-bar">
 			<p id="build-selected" class="m-0 text-sm text-muted">0 of {slots.length} selected</p>
-			<p class="m-0 text-sm">Total <span id="build-total" class="text-3xl font-650 tabular-nums">{formatHkd(0)}</span></p>
-			<a id="build-next" class="btn-action" href="/build/?view=summary"><span id="build-next-label">View summary</span></a>
+			<p class="m-0 text-sm">Total <span id="build-total" class="text-3xl leading-9 font-[650] tabular-nums">{formatHkd(0)}</span></p>
+			<a id="build-next" class="btn btn-primary btn-action" href="/build/?view=summary"><span id="build-next-label">View summary</span></a>
 		</div>
 	</div>
 </BaseLayout>
@@ -296,7 +297,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			for (const item of state.builds) {
 				const tab = document.createElement('button');
 				tab.type = 'button';
-				tab.className = 'build-tab';
+				tab.className = 'btn btn-ghost aria-pressed:btn-active shrink-0 build-tab';
 				tab.dataset.buildId = item.id;
 				tab.textContent = item.name;
 				tab.setAttribute('aria-pressed', String(item.id === build.id));
@@ -492,7 +493,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			input.type = 'text';
 			input.maxLength = MAX_NAME_LENGTH;
 			input.value = activeBuild(state).name;
-			input.className = 'build-field build-rename';
+			input.className = 'input build-field build-rename';
 			input.setAttribute('aria-label', 'Rename');
 			tab.replaceWith(input);
 			input.focus();
@@ -667,17 +668,11 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 
   .build-slot-side { padding: 0 14px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;}
   .build-quantity { display: flex; align-items: center; gap: 4px;}
-  .build-step { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; border-radius: 6px; transition: background 0.15s;}
 
   .build-result { width: 100%; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; background: var(--color-surface, #fff); border: none; border-bottom: 1px solid var(--color-border, #f3f4f6); cursor: pointer; transition: background 0.15s;}
   .build-result:hover { background: var(--color-paper, #f9fafb);}
   .build-result[aria-pressed="true"] { background: rgba(17, 24, 39, 0.04);}
   .build-result .build-media { width: 40px; height: 40px;}
-
-  .build-chip { padding: 6px 12px; margin: 0 6px 6px 0; font-size: 13px; border-radius: 999px; border: 1px solid var(--color-border, #e5e7eb); background: var(--color-surface, #fff); cursor: pointer; transition: all 0.15s;}
-  .build-chip[aria-pressed="true"] { background: var(--color-ink, #111827); color: var(--color-paper, #fff); border-color: var(--color-ink, #111827);}
-  .build-match button { padding: 6px 14px; margin-right: 6px; font-size: 13px; border-radius: 6px; border: 1px solid var(--color-border, #e5e7eb); background: var(--color-surface, #fff); cursor: pointer; transition: all 0.15s;}
-  .build-match button[aria-pressed="true"] { background: var(--color-ink, #111827); color: var(--color-paper, #fff); border-color: var(--color-ink, #111827);}
 
   .build-bar { position: sticky; bottom: 0; margin-top: 32px; padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: color-mix(in srgb, var(--color-surface, #fff) 85%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--color-border, #e5e7eb); z-index: 10;}
   .build-bar .btn-action { margin-left: auto; padding: 0 20px; height: 44px; border-radius: 8px; font-weight: 600;}
@@ -687,12 +682,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
   .build-summary-row > :nth-child(-n+2) { overflow-wrap: anywhere;}
   .build-summary-head { padding: 10px 16px; font-size: 12px; font-weight: 600; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.5px; background: var(--color-paper, #f9fafb);}
   .build-summary-total { font-size: 16px; font-weight: 700; background: var(--color-paper, #f9fafb);}
-
-  .build-field { min-height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-border, #d1d5db); background: var(--color-paper, #fff); font-size: 14px; transition: border-color 0.15s;}
-  .build-field:focus { border-color: var(--color-ink, #111827);}
-
-  .build-tab { padding: 8px 14px; min-height: 36px; border-radius: 6px; border: none; background: transparent; font-size: 14px; cursor: pointer; transition: all 0.15s;}
-  .build-tab[aria-pressed="true"] { background: var(--color-ink, #111827); color: var(--color-paper, #fff);}
 
 @media (width < 640px) {
   .build-summary-head { display: none;}
@@ -705,14 +694,10 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
   .build-slot-select { min-height: 60px; padding: 10px 12px; gap: 10px;}
   .build-media { width: 40px; height: 40px;}
   .build-slot-side { padding: 0 12px 10px;}
-  .build-step { min-width: 38px; min-height: 38px;}
   .build-results { grid-template-columns: 1fr !important;}
   .build-result { padding: 10px 12px; gap: 10px;}
   .build-bar { padding: 12px; gap: 8px;}
   #build-total { font-size: 20px !important;}
   .build-bar .btn-action { width: 100%; margin: 4px 0 0; height: 46px; border-radius: 8px;}
-  .build-chip { padding: 5px 10px; font-size: 12px; margin: 0 4px 4px 0;}
-  .build-match button { padding: 5px 12px; font-size: 12px;}
-  .build-field { min-height: 46px; font-size: 14px;}
 }
 </style>

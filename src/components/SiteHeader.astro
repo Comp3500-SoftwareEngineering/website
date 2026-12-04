@@ -1,33 +1,185 @@
 ---
 import Searchwindow from './Searchwindow.astro';
+import { storefrontHome } from '../lib/storefront-home';
+
 const path = Astro.url.pathname;
+const links = [
+	{ href: storefrontHome, label: 'Home' },
+	{ href: '/products/', label: 'Components' },
+	{ href: '/build/', label: 'PC Builder' },
+	{ href: '/login/', label: 'Account' },
+];
 ---
-<header class="bg-secondary">
-	<div class="shell grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-3 md:min-h-[84px] md:grid-cols-[184px_minmax(0,1fr)_auto] md:items-center md:gap-8">
-		<div class="flex items-center justify-between">
-			<a href="/" class="inline-flex min-h-11 flex-col justify-center" aria-label="4RC home"><img src="/images/4rc-logo.svg" width="90" height="30" alt="" class="block" /><span class="mt-1 hidden text-xs tracking-wide text-muted sm:block">PC components</span></a>
-		</div>
-		<form action="/products/" role="search" class="relative col-span-2 row-start-2 w-full md:col-span-1 md:row-start-auto">
-			<input id="search-category" name="category" type="hidden" disabled />
-			<label class="sr-only" for="site-search">Search components</label>
-			<input id="site-search" name="q" type="search" placeholder="Search components" class="h-12 rounded-lg w-full bg-raised pl-4 pr-14 text-base text-ink placeholder:text-muted" />
-			<button type="submit" aria-label="Search products" class="btn-ghost absolute inline-flex items-center justify-center rounded-lg right-0 top-0 z-2 h-12 w-12 text-accent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></button>
-		</form>
-		<nav class="col-start-2 row-start-1 flex items-center gap-2 text-sm md:col-start-auto md:row-start-auto md:gap-6" aria-label="Main navigation">
-			<a href="/" class="hidden min-h-11 items-center md:inline-flex" aria-current={path === '/' ? 'page' : undefined}>Home</a>
-			<a href="/products/" class="inline-flex min-h-11 items-center" aria-current={path === '/products/' ? 'page' : undefined}>Components</a>
-			<a href="/build/" class="inline-flex min-h-11 items-center" aria-current={path === '/build/' ? 'page' : undefined}>Build</a>
-			<a href="/login/" class="inline-flex min-h-11 items-center" aria-current={path === '/login/' ? 'page' : undefined}>Login</a>
+
+<header class="ac-header">
+	<div class="ac-header-row">
+		<a href={storefrontHome} class="ac-brand" aria-label="4RC home">
+			<img src="/images/4rc-logo.svg" width="102" height="34" alt="" />
+		</a>
+		<button type="button" class="ac-menu-toggle" aria-controls="storefront-nav" aria-expanded="false" hidden>
+			<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+			Menu
+		</button>
+		<nav id="storefront-nav" class="ac-nav" aria-label="Main navigation">
+			{links.map(({ href, label }) => (
+				<a href={href} class:list={{ 'ac-home-link': href === storefrontHome }} aria-current={path === href ? 'page' : undefined}>{label}</a>
+			))}
 		</nav>
+		<form action="/products/" role="search" class="ac-search">
+			<input id="search-category" name="category" type="hidden" disabled />
+			<label for="site-search" class="sr-only">Search components</label>
+			<input id="site-search" type="search" name="q" placeholder="Search components" />
+			<button type="submit" aria-label="Search products">
+				<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
+			</button>
+		</form>
 	</div>
+	<Searchwindow />
 </header>
 
 <style>
-	@media (width < 375px) {
-		.shell { grid-template-columns: minmax(0, 1fr); }
-		nav { grid-column: 1; grid-row: 2; }
-		form { grid-column: 1; grid-row: 3; }
+	.ac-header {
+		--header-ink: #182923;
+		--header-forest: #17352a;
+		--header-focus: #005a32;
+		--header-frame: max(clamp(1rem, 4vw, 3.75rem), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+		color: var(--header-ink);
+		background: #fff;
+		padding-top: env(safe-area-inset-top, 0px);
+	}
+
+	.ac-header-row {
+		width: min(100% - 2 * var(--header-frame), 82rem);
+		margin-inline: auto;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.5rem 1rem;
+		padding-block: 0.625rem 0.875rem;
+	}
+
+	.ac-brand {
+		display: inline-flex;
+		width: fit-content;
+		min-height: 3rem;
+		align-items: center;
+	}
+
+	.ac-brand img { display: block; }
+
+	.ac-menu-toggle {
+		display: none;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 3rem;
+		padding-inline: 0.75rem;
+		border: 0;
+		border-radius: 0.5rem;
+		background: #f3f4f0;
+		cursor: pointer;
+		font-weight: 600;
+	}
+
+	.ac-menu-toggle[aria-expanded="true"] { background: #e4ebe2; }
+
+	.ac-nav {
+		grid-column: 1 / -1;
+		display: grid;
+	}
+
+	.ac-nav a {
+		display: flex;
+		align-items: center;
+		min-height: 3rem;
+		padding-inline: 0.5rem;
+		font-weight: 580;
+	}
+
+	.ac-nav :is(a:hover, [aria-current="page"]) {
+		text-decoration: underline;
+		text-underline-offset: 0.25em;
+	}
+
+	.ac-header :where(a, button, input):focus-visible {
+		outline: 2px solid var(--header-focus);
+		outline-offset: 3px;
+	}
+
+	@media (width < 48rem) {
+		.ac-menu-toggle:not([hidden]) { display: flex; }
+		.ac-menu-toggle:not([hidden])[aria-expanded="false"] + .ac-nav,
+		.ac-nav .ac-home-link { display: none; }
+	}
+
+	.ac-search {
+		grid-column: 1 / -1;
+		display: flex;
+		min-width: 0;
+		border: 1px solid #787878;
+		border-radius: 0.5rem;
+		background: #f7f9f6;
+	}
+
+	.ac-search input {
+		flex: 1;
+		min-width: 0;
+		width: 100%;
+		padding-inline: 0.75rem;
+		border-radius: 0.5rem 0 0 0.5rem;
+		background: none;
+		color: var(--header-ink);
+	}
+
+	.ac-search button {
+		display: grid;
+		flex: 0 0 3rem;
+		height: 3rem;
+		place-items: center;
+		border: 0;
+		border-radius: 0 0.5rem 0.5rem 0;
+		background: transparent;
+		color: var(--header-forest);
+	}
+
+	.ac-search button:hover { background: #e7eee7; }
+	.ac-search :is(input, button):focus-visible { outline-offset: -3px; }
+
+	@media (min-width: 48rem) {
+		.ac-header-row {
+			grid-template-columns: max-content minmax(0, 1fr) clamp(12rem, 25vw, 17rem);
+			gap: clamp(1rem, 3vw, 4rem);
+			min-height: 5rem;
+			padding-block: 0.75rem;
+		}
+		.ac-nav { grid-column: auto; display: flex; gap: clamp(0rem, calc(3vw - 1.5rem), 1.5rem); }
+		.ac-nav a { white-space: nowrap; }
+		.ac-search { grid-column: auto; }
 	}
 </style>
 
-<Searchwindow />
+<script>
+	const desktop = matchMedia('(min-width: 48rem)');
+
+	document.addEventListener('astro:page-load', () => {
+		const button = document.querySelector<HTMLButtonElement>('.ac-menu-toggle');
+		const nav = document.getElementById('storefront-nav');
+		if (!button || !nav) return;
+
+		const isOpen = () => button.getAttribute('aria-expanded') === 'true';
+		const close = () => button.setAttribute('aria-expanded', 'false');
+
+		button.hidden = false;
+		button.onclick = () => button.setAttribute('aria-expanded', String(!isOpen()));
+
+		const onEscape = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape' || desktop.matches || !isOpen()) return;
+			close();
+			button.focus();
+		};
+		button.onkeydown = onEscape;
+		nav.onkeydown = onEscape;
+
+		desktop.addEventListener('change', close);
+		document.addEventListener('astro:before-swap', () => desktop.removeEventListener('change', close), { once: true });
+	});
+</script>

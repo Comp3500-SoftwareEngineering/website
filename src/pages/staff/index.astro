@@ -1,42 +1,44 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { storefrontHome } from '../../lib/storefront-home';
 import '../../styles/staff.css';
 ---
 
 <BaseLayout title="Staff Portal | Comp3500-SoftwareEngineering" noindex>
 	<div class="shell staff" id="staff-demo">
 		<nav class="breadcrumbs text-sm text-muted" aria-label="Breadcrumb">
-			<ul><li><a href="/">Home</a></li><li aria-current="page">Staff Portal</li></ul>
+			<ul><li><a href={storefrontHome}>Home</a></li><li aria-current="page">Staff Portal</li></ul>
 		</nav>
 		<div class="staff-header">
 			<div class="staff-brand">
 				<h1 class="staff-title">Staff Portal</h1>
 				<p class="staff-muted">Sample orders and stock are saved. Administrators can also manage customer orders.</p>
 			</div>
-			<button type="button" class="staff-button" id="staff-reset" hidden>Reset sample data</button>
+			<button type="button" class="btn staff-button" id="staff-reset" hidden>Reset sample data</button>
 		</div>
 		<nav class="staff-nav" aria-label="Staff navigation" hidden>
-			<a href="#overview">Overview</a>
-			<a href="#orders">Sample orders</a>
-			<a href="#customer-orders">Customer orders</a>
-			<a href="#inventory">Inventory</a>
-			<a href="#movements">Movements</a>
+			<a class="btn btn-ghost aria-[current]:btn-primary" href="#overview">Overview</a>
+			<a class="btn btn-ghost aria-[current]:btn-primary" href="#orders">Sample orders</a>
+			<a class="btn btn-ghost aria-[current]:btn-primary" href="#customer-orders">Customer orders</a>
+			<a class="btn btn-ghost aria-[current]:btn-primary" href="#inventory">Inventory</a>
+			<a class="btn btn-ghost aria-[current]:btn-primary" href="#movements">Movements</a>
+			<a class="btn btn-ghost aria-[current]:btn-primary" href="#products">Products</a>
 		</nav>
 		<p class="staff-feedback" id="staff-announcement" role="status"></p>
 		<div id="staff-content">
-			<section class="staff-panel staff-access">
+			<section class="card card-border staff-panel staff-access">
 				<h2>Staff sign-in required</h2>
 				<p>Sign in with a staff account to use the portal.</p>
 				<a class="staff-link" href="/login/">Go to sign in</a>
 			</section>
 		</div>
-		<dialog class="staff-dialog" id="staff-confirm" aria-labelledby="staff-confirm-title" aria-describedby="staff-confirm-copy">
-			<form method="dialog">
+		<dialog class="modal staff-dialog" id="staff-confirm" aria-labelledby="staff-confirm-title" aria-describedby="staff-confirm-copy">
+			<form method="dialog" class="modal-box">
 				<h2 id="staff-confirm-title">Confirm action</h2>
 				<p id="staff-confirm-copy"></p>
 				<div class="staff-actions">
-					<button class="staff-button" value="dismiss" autofocus>Go back</button>
-					<button class="staff-button staff-primary" id="staff-confirm-submit" value="apply">Confirm</button>
+					<button class="btn staff-button" value="dismiss" autofocus>Go back</button>
+					<button class="btn staff-button btn-primary" id="staff-confirm-submit" value="apply">Confirm</button>
 				</div>
 			</form>
 		</dialog>
@@ -57,7 +59,11 @@ import '../../styles/staff.css';
 		if (!page) return;
 		const token = await accessToken().catch(() => null);
 		if (!page.isConnected || !hasStaffAccess(token)) return;
-		if (tokenClaims(token)?.app_metadata?.role !== 'admin') page.querySelector('[href="#customer-orders"]')?.remove();
+		const isAdmin = tokenClaims(token)?.app_metadata?.role === 'admin';
+		if (!isAdmin) {
+			page.querySelector('[href="#customer-orders"]')?.remove();
+			page.querySelector('[href="#products"]')?.remove();
+		}
 		const notice = (title: string, text: string) => {
 			const content = page.querySelector('#staff-content');
 			if (!content) return;
@@ -70,7 +76,7 @@ import '../../styles/staff.css';
 		const store = staffStore({ baseUrl: apiUrl, getToken: accessToken });
 		try {
 			const data = await store.load();
-			if (page.isConnected) mountStaffPortal(navigate, store, data);
+			if (page.isConnected) mountStaffPortal(navigate, store, data, isAdmin);
 		} catch (error) {
 			notice('Staff data could not be loaded', error instanceof Error ? error.message : 'Please try again.');
 		}

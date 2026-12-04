@@ -13,12 +13,12 @@ import (
 type OrderStore interface {
 	InsertOrder(ctx context.Context, value order.Order) error
 	GetOrder(ctx context.Context, id, owner string) (order.Order, error)
-	GetOrderByID(ctx context.Context, id string) (order.Order, error) 
 	ListOrders(ctx context.Context, owner string) ([]order.Order, error)
 	CountOrders(ctx context.Context, owner string) (int64, error)
 	UpdateOrderStatus(ctx context.Context, id, from, to string) (order.Order, error)
-	DeleteOrder(ctx context.Context, id string) error 
-	
+	ClaimHold(ctx context.Context, id string) ([]order.Selection, error)
+	RestoreHold(ctx context.Context, id string, held []order.Selection) error
+	DeleteCancelledOrder(ctx context.Context, id string) error
 }
 
 var ErrOrderNotFound = errors.New("store: order not found")
@@ -108,28 +108,42 @@ func (m *Mongo) UpdateOrderStatus(ctx context.Context, id, from, to string) (ord
 		return order.Order{}, ErrConflict
 	}
 }
-func (m *Mongo) DeleteOrder(ctx context.Context, id string) error {
+
+func (m *Mongo) ClaimHold(ctx context.Context, id string) ([]order.Selection, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 
-	res, err := m.orders().DeleteOne(ctx, bson.M{"_id": id})
-	if err != nil {
+	var before order.Order
+	err := m.orders().FindOneAndUpdate(ctx,
+		bson.M{"_id": id, "status": order.Cancelled, "held": bson.M{"$exists": true}},
+		bson.M{"$unset": bson.M{"held": ""}}).Decode(&before)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, nil
+	}
+	return before.Held, err
+}
+
+func (m *Mongo) RestoreHold(ctx context.Context, id string, held []order.Selection) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), opTimeout)
+	defer cancel()
+
+	_, err := m.orders().UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"held": held}})
+	return err
+}
+
+func (m *Mongo) DeleteCancelledOrder(ctx context.Context, id string) error {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+
+	res, err := m.orders().DeleteOne(ctx, bson.M{"_id": id, "status": order.Cancelled})
+	if err != nil || res.DeletedCount == 1 {
 		return err
 	}
-	if res.DeletedCount == 0 {
+	switch n, err := m.orders().CountDocuments(ctx, bson.M{"_id": id}); {
+	case err != nil:
+		return err
+	case n == 0:
 		return ErrOrderNotFound
 	}
-	return nil
+	return ErrConflict
 }
-func (m *Mongo) GetOrderByID(ctx context.Context, id string) (order.Order, error) {
-	ctx, cancel := context.WithTimeout(ctx, opTimeout)
-	defer cancel()
-	var value order.Order
-	err := m.orders().FindOne(ctx, bson.M{"_id": id}).Decode(&value)
-	if errors.Is(err, mongo.ErrNoDocuments) {
-		return order.Order{}, ErrOrderNotFound
-	}
-	return value, err
-}
-
-
