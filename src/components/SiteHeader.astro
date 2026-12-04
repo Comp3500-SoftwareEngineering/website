@@ -170,7 +170,10 @@ const links = [
 		const close = () => button.setAttribute('aria-expanded', 'false');
 
 		button.hidden = false;
-		button.onclick = () => button.setAttribute('aria-expanded', String(!isOpen()));
+		button.onclick = () => {
+			button.focus();
+			button.setAttribute('aria-expanded', String(!isOpen()));
+		};
 
 		const onEscape = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape' || desktop.matches || !isOpen()) return;
