@@ -180,6 +180,40 @@ console.log(c ? { role: c.app_metadata.role, aal: c.aal, how: c.amr.map(x => x.m
 
 An account can place up to 50 orders. The list shows the newest 200.
 
+### More SQL editor commands
+
+Run these at `https://supabase.com/dashboard/project/<ref>/sql/new`. Replace `you@example.com` with the account's email address. Local and online share the accounts, so a change applies to both.
+
+List every account with its role, last sign-in and whether the 6-digit code is set up:
+
+```sql
+select u.email,
+       u.raw_app_meta_data->>'role' as role,
+       u.last_sign_in_at,
+       exists (select 1 from auth.mfa_factors f where f.user_id = u.id and f.status = 'verified') as has_code
+from auth.users u
+order by u.created_at;
+```
+
+Remove a role. Then sign out and sign in again:
+
+```sql
+update auth.users
+set raw_app_meta_data = raw_app_meta_data - 'role'
+where email = 'you@example.com'
+returning email, raw_app_meta_data->>'role' as role;
+```
+
+Reset the 6-digit code, for example when the authenticator entry is lost. Make sure the request really comes from the account's owner. The next email sign-in shows a new QR code. The account, its role and its data stay:
+
+```sql
+delete from auth.mfa_factors
+where user_id = (select id from auth.users where email = 'you@example.com')
+returning friendly_name, status;
+```
+
+`No rows returned` means the email address is mistyped or the account has no code set up.
+
 ## Step 11: Send mail from your own address (Resend)
 
 This step is optional. Without it, sign-in mail comes from Supabase's built-in sender (`mail.app.supabase.io`) and only a few messages can be sent. With it, [Resend](https://resend.com/) sends the mail.
@@ -351,3 +385,4 @@ The backups are on the same disk as the database, so copy one to another compute
 - No mail arrives: Supabase's built-in sender allows only a few messages, so wait an hour or do step 11. If step 11 is done and mail still does not arrive, check `.../logs/auth-logs` and <https://resend.com/emails>.
 - The live login page says `Sign-in is unavailable on this site.`: the build variables in step 12 are missing, or the build was not retried after adding them.
 - GitHub says `Key is already in use`: that key is already on an account or a repository. Use the server's own key.
+- The site asks for a 6-digit code that you do not have: the account set it up earlier, possibly during local development. Sign in with Google, or reset the code with the query in step 10.
