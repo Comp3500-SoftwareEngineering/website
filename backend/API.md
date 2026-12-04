@@ -54,7 +54,7 @@ Deletes the caller's saved builds. `204`, and a second call does nothing. The us
 
 Order endpoints require `STORE=mongo`. The API stores orders in the `orders` collection. Order details include the catalogue name and price at the time of purchase. Prices and totals are integers in whole HKD. Clearing saved builds through `DELETE /v1/me` leaves the order history available.
 
-Placing or cancelling a customer order writes only to `orders`. The staff portal manages sample orders and stock through `/v1/staff/data`. Resetting the sample data preserves customer orders.
+The staff portal manages sample orders and stock through `/v1/staff/data`. Placing a customer order reserves stock for each product that has a stock record there, and cancelling the order releases what it reserved, once. Products without a stock record can be ordered and are not counted. Accepted orders keep their reservation. Resetting the sample data preserves customer orders, puts the stock counts back to the sample and forgets what existing orders had reserved, so cancelling one of them afterwards releases nothing.
 
 #### `POST /v1/orders`
 
@@ -66,7 +66,7 @@ Headers `Content-Type: application/json` and `Idempotency-Key` (16–80 ASCII le
 
 - `201` returns the new order and a `Location` header pointing to its owner detail endpoint. A new order starts as `pending`.
 - `200` returns the stored order for a retry with the same account, key and selections. The order of the submitted items can differ. Use a fresh key for each intentional new order.
-- `409` means the key was used by the same account with different selections, or, with code `order_limit`, that the account already has 50 orders. A retry of an accepted order still returns it.
+- `409` means the key was used by the same account with different selections, or, with code `order_limit`, that the account already has 50 orders, or, with code `insufficient_stock`, that a product with a stock record has too few available. A retry of an accepted order still returns it.
 - `422 invalid_items` covers unavailable products, duplicate slugs and quantities outside the allowed range. Malformed JSON, unknown fields and invalid keys return `400`. The body limit is 8 KiB.
 
 Example response:
@@ -96,7 +96,11 @@ Returns `200 {"orders":[...]}` with the newest 200 customer orders, newest first
 
 #### `PATCH /v1/admin/orders/{id}/status`
 
-Requires the same administrator role. Send `Content-Type: application/json` with `{"status":"cancelled"}`. The API atomically changes a pending order to cancelled and returns the order. Repeating the cancellation returns the same order. An unknown order returns `404`, an unsupported status returns `422 invalid_status`, and an incompatible current state returns `409`. Cancellation changes the order record only.
+Requires the same administrator role. Send `Content-Type: application/json` with `{"status":"accepted"}` or `{"status":"cancelled"}`. The API atomically changes a pending order to that status and returns the order. Repeating the same change returns the same order. An unknown order returns `404`, an unsupported status returns `422 invalid_status`, and an incompatible current state returns `409`. Cancelling releases the order's reserved stock; if that release fails the response is `500`, and sending the cancellation again retries it.
+
+#### `DELETE /v1/admin/orders/{id}`
+
+Requires the same administrator role. Permanently removes a cancelled order and returns `204`. A pending or accepted order returns `409`, and an unknown order returns `404`.
 
 ### Admin endpoints
 
@@ -175,7 +179,7 @@ Limits, enforced by `internal/state` (the server rejects, it does not silently r
 
 ## Errors
 
-All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `forbidden` (403), `invalid_request` (400, 422), `invalid_items` and `invalid_status` (422), `conflict` and `order_limit` (409), `unsupported_media_type` (415), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
+All errors are `{"error":"<code>","message":"<text>"}`. Codes: `unauthorized` (401), `mfa_required` (403), `forbidden` (403), `invalid_request` (400, 422), `invalid_items` and `invalid_status` (422), `conflict`, `order_limit` and `insufficient_stock` (409), `unsupported_media_type` (415), `not_ready` (503), `payload_too_large` (413), `version_conflict` (412), `precondition_required` (428), `not_found` (404), `method_not_allowed` (405), `internal` (500). Messages never echo secrets or the token.
 
 ## CORS
 

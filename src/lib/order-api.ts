@@ -3,7 +3,7 @@ export interface OrderSelection {
 	quantity: number;
 }
 
-const statusLabels = { pending: 'Pending', cancelled: 'Cancelled' };
+const statusLabels = { pending: 'Pending', cancelled: 'Cancelled', accepted: 'Accepted' };
 
 export function orderStatusLabel(status: string) {
 	return Object.hasOwn(statusLabels, status) ? statusLabels[status as keyof typeof statusLabels] : 'Unknown';
@@ -59,7 +59,7 @@ export function orderApi(baseUrl: string, token: string) {
 			const body = await response.json().catch(() => null);
 			throw new OrderRequestError(response.status, body?.message ?? 'The order service is unavailable. Try again.');
 		}
-		return response.json();
+		return response.status === 204 ? undefined as T : response.json();
 	};
 
 	return {
@@ -83,11 +83,12 @@ export function orderApi(baseUrl: string, token: string) {
 			return value;
 		},
 		listForAdmin: (signal: AbortSignal) => call<{ orders: Order[] }>('/v1/admin/orders', { signal }),
-		cancel: (id: string, signal: AbortSignal) => call<Order>(`/v1/admin/orders/${encodeURIComponent(id)}/status`, {
+		setStatus: (id: string, status: 'accepted' | 'cancelled', signal: AbortSignal) => call<Order>(`/v1/admin/orders/${encodeURIComponent(id)}/status`, {
 			method: 'PATCH',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ status: 'cancelled' }),
+			body: JSON.stringify({ status }),
 			signal,
 		}),
+		remove: (id: string, signal: AbortSignal) => call<void>(`/v1/admin/orders/${encodeURIComponent(id)}`, { method: 'DELETE', signal }),
 	};
 }

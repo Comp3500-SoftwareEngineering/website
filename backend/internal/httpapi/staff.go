@@ -82,6 +82,12 @@ func (s *Server) resetStaff(w http.ResponseWriter, r *http.Request, user string)
 		s.internal(w, r, "get staff data", err)
 		return
 	}
+	if s.Orders != nil {
+		if err := s.Orders.ClearHolds(r.Context()); err != nil {
+			s.internal(w, r, "clear order reservations", err)
+			return
+		}
+	}
 	s.saveStaff(w, r, user, doc.Version, seed, true)
 }
 

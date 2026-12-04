@@ -16,6 +16,10 @@ type OrderStore interface {
 	ListOrders(ctx context.Context, owner string) ([]order.Order, error)
 	CountOrders(ctx context.Context, owner string) (int64, error)
 	UpdateOrderStatus(ctx context.Context, id, from, to string) (order.Order, error)
+	ClaimHold(ctx context.Context, id string) ([]order.Selection, error)
+	RestoreHold(ctx context.Context, id string, held []order.Selection) error
+	DeleteCancelledOrder(ctx context.Context, id string) error
+	ClearHolds(ctx context.Context) error
 }
 
 var ErrOrderNotFound = errors.New("store: order not found")
@@ -104,4 +108,51 @@ func (m *Mongo) UpdateOrderStatus(ctx context.Context, id, from, to string) (ord
 	default:
 		return order.Order{}, ErrConflict
 	}
+}
+
+func (m *Mongo) ClaimHold(ctx context.Context, id string) ([]order.Selection, error) {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+
+	var before order.Order
+	err := m.orders().FindOneAndUpdate(ctx,
+		bson.M{"_id": id, "status": order.Cancelled, "held": bson.M{"$exists": true}},
+		bson.M{"$unset": bson.M{"held": ""}}).Decode(&before)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, nil
+	}
+	return before.Held, err
+}
+
+func (m *Mongo) RestoreHold(ctx context.Context, id string, held []order.Selection) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), opTimeout)
+	defer cancel()
+
+	_, err := m.orders().UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"held": held}})
+	return err
+}
+
+func (m *Mongo) DeleteCancelledOrder(ctx context.Context, id string) error {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+
+	res, err := m.orders().DeleteOne(ctx, bson.M{"_id": id, "status": order.Cancelled})
+	if err != nil || res.DeletedCount == 1 {
+		return err
+	}
+	switch n, err := m.orders().CountDocuments(ctx, bson.M{"_id": id}); {
+	case err != nil:
+		return err
+	case n == 0:
+		return ErrOrderNotFound
+	}
+	return ErrConflict
+}
+
+func (m *Mongo) ClearHolds(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+
+	_, err := m.orders().UpdateMany(ctx, bson.M{"held": bson.M{"$exists": true}}, bson.M{"$unset": bson.M{"held": ""}})
+	return err
 }

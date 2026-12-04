@@ -119,7 +119,7 @@ On `/login/`, **Clear synced builds** deletes the builds saved to your account. 
 `/staff/` is only for `staff` or `admin` accounts. The two roles are not the same:
 
 - `staff` can use the sample orders and stock.
-- `admin` can do everything `staff` can. It can also see and cancel customer orders, and add, change and delete products (API only, with the 6-digit code).
+- `admin` can do everything `staff` can. It can also see, accept, cancel and delete customer orders, and add, change and delete products (API only, with the 6-digit code).
 
 Every signed-in account can save builds and place orders, with or without a role. An account has one role, and setting a role replaces the one before it. Running the `staff` query on an administrator takes customer orders away.
 
@@ -176,7 +176,7 @@ console.log(c ? { role: c.app_metadata.role, aal: c.aal, how: c.amr.map(x => x.m
 ### The two kinds of orders
 
 - **Sample orders** and the stock are a few sample records in MongoDB. The API imports them from `backend/internal/staff/seed.json` the first time it starts. Your changes are saved. **Reset sample data** restores the samples.
-- **Customer orders**, for administrators only, are the orders placed from `/build/`. An administrator can cancel a pending one. They do not change the stock, and **Reset sample data** does not touch them.
+- **Customer orders**, for administrators only, are the orders placed from `/build/`. An administrator can accept or cancel a pending one, and delete a cancelled one. An order for a product that has a stock record reserves that stock, and cancelling it releases the reservation. **Reset sample data** keeps the orders and puts the stock back to the sample.
 
 An account can place up to 50 orders. The list shows the newest 200.
 

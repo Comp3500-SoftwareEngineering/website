@@ -116,7 +116,21 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request, user string
 		value.Items = append(value.Items, order.Item{Selection: selection, Name: p.Name, UnitPrice: price})
 		value.Total += price * int64(selection.Quantity)
 	}
-	switch err := s.Orders.InsertOrder(ctx, value); {
+	value.Held, err = s.moveStock(ctx, id, value.Items, reserveStock)
+	var short *shortStock
+	switch {
+	case errors.As(err, &short):
+		writeError(w, http.StatusConflict, "insufficient_stock", short.Error())
+		return
+	case err != nil:
+		s.internal(w, r, "reserve stock", err)
+		return
+	}
+	err = s.Orders.InsertOrder(ctx, value)
+	if err != nil {
+		s.undoReservation(ctx, value)
+	}
+	switch {
 	case errors.Is(err, store.ErrConflict):
 		existing, err := s.Orders.GetOrder(ctx, id, user)
 		s.replayOrder(w, r, existing, items, err)
@@ -173,11 +187,17 @@ func (s *Server) updateOrderStatus(w http.ResponseWriter, r *http.Request, _ str
 	if !readOrderBody(w, r, &body) {
 		return
 	}
-	if body.Status != order.Cancelled {
-		writeError(w, http.StatusUnprocessableEntity, "invalid_status", "A pending order can only be cancelled")
+	if body.Status != order.Cancelled && body.Status != order.Accepted {
+		writeError(w, http.StatusUnprocessableEntity, "invalid_status", "A pending order can only be accepted or cancelled")
 		return
 	}
 	value, err := s.Orders.UpdateOrderStatus(r.Context(), r.PathValue("id"), order.Pending, body.Status)
+	if err == nil && body.Status == order.Cancelled {
+		if err := s.releaseHold(r.Context(), value.ID); err != nil {
+			s.internal(w, r, "release stock", err)
+			return
+		}
+	}
 	s.writeOrderResult(w, r, value, err)
 }
 

@@ -7,7 +7,7 @@ afterEach(() => { globalThis.fetch = realFetch; });
 const order = (n, status) => ({ orderId: `ORD-${String(n).repeat(32)}`, userId: 'u', createdAt: '2026-12-04T00:00:00Z', status, total: 1, items: [] });
 
 test('an order with a status this page does not know does not hide the history', async () => {
-	globalThis.fetch = async () => Response.json({ orders: [order(1, 'accepted'), order(2, 'pending')] });
+	globalThis.fetch = async () => Response.json({ orders: [order(1, 'on-hold'), order(2, 'pending')] });
 	const orders = await orderApi('http://api.test', 't').listMine(new AbortController().signal);
 	expect(orders.map((value) => orderStatusLabel(value.status))).toEqual(['Unknown', 'Pending']);
 });

@@ -94,6 +94,26 @@ function liveOrderTable(orders: Order[]) {
 	</table>`;
 }
 
+type OrderApi = ReturnType<typeof orderApi>;
+
+const liveOrderActions = {
+	'accept-live-order': {
+		verb: 'Accept', copy: 'This marks the order as accepted.', done: 'Order accepted.',
+		failed: 'Could not confirm acceptance. Try again.',
+		run: (api: OrderApi, id: string, signal: AbortSignal) => api.setStatus(id, 'accepted', signal),
+	},
+	'cancel-live-order': {
+		verb: 'Cancel', copy: 'This marks the order as cancelled.', done: 'Order cancelled.',
+		failed: 'Could not confirm cancellation. Try again.',
+		run: (api: OrderApi, id: string, signal: AbortSignal) => api.setStatus(id, 'cancelled', signal),
+	},
+	'delete-live-order': {
+		verb: 'Delete', copy: 'This permanently removes the order, also from the customer\'s history.', done: 'Order deleted.',
+		failed: 'Could not confirm the deletion. Try again.',
+		run: (api: OrderApi, id: string, signal: AbortSignal) => api.remove(id, signal),
+	},
+};
+
 function liveOrderDetails(order: Order) {
 	return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
 		<div class="staff-section-heading"><h2 tabindex="-1">Order <span class="break-all">${escape(order.orderId)}</span></h2><span class="badge badge-lg badge-ghost staff-badge">${orderStatusLabel(order.status)}</span></div>
@@ -109,7 +129,11 @@ function liveOrderDetails(order: Order) {
 					<div class="staff-muted">${item.quantity} × ${formatHkd(item.unitPrice)}</div>
 				</div></li>`).join('')}</ul>
 				<p class="staff-order-total">Order total <strong>${formatHkd(order.total)}</strong></p>
-				${order.status === 'pending' ? '<div class="staff-actions"><button type="button" class="btn staff-button" data-action="cancel-live-order">Cancel order</button></div>' : ''}
+				${order.status === 'pending' ? `<div class="staff-actions">
+					<button type="button" class="btn btn-primary staff-button" data-action="accept-live-order">Accept order</button>
+					<button type="button" class="btn staff-button" data-action="cancel-live-order">Cancel order</button>
+				</div>` : ''}
+				${order.status === 'cancelled' ? '<div class="staff-actions"><button type="button" class="btn staff-button" data-action="delete-live-order">Delete order</button></div>' : ''}
 			</section>
 		</div>`;
 }
@@ -563,23 +587,26 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 			render();
 			return;
 		}
-		if (apiUrl && button?.dataset.action === 'cancel-live-order' && liveOrder) {
+		const action = button?.dataset.action;
+		if (apiUrl && button && liveOrder && action && Object.hasOwn(liveOrderActions, action)) {
 			const { orderId } = liveOrder;
 			const signal = liveRequest!.signal;
 			const baseUrl = apiUrl;
-			ask(`Cancel ${orderId}?`, 'This marks the order as cancelled.', 'Cancel order', () => {
+			const { verb, copy, done, failed, run } = liveOrderActions[action as keyof typeof liveOrderActions];
+			ask(`${verb} ${orderId}?`, copy, `${verb} order`, () => {
 				button.disabled = true;
 				void (async () => {
 					try {
 						const token = await accessToken();
-						if (!token) throw new OrderRequestError(401, 'Sign in again to cancel the order.');
-						await orderApi(baseUrl, token).cancel(orderId, signal);
+						if (!token) throw new OrderRequestError(401, `Sign in again to ${verb.toLowerCase()} the order.`);
+						await run(orderApi(baseUrl, token), orderId, signal);
 						if (signal.aborted) return;
-						announcement.textContent = 'Order cancelled.';
-						render();
+						if (action === 'delete-live-order') await go('#customer-orders');
+						else render();
+						announcement.textContent = done;
 					} catch (error) {
 						if (signal.aborted) return;
-						announcement.textContent = error instanceof OrderRequestError ? error.message : 'Could not confirm cancellation. Try again.';
+						announcement.textContent = error instanceof OrderRequestError ? error.message : failed;
 						button.disabled = false;
 						button.focus();
 					}

@@ -112,6 +112,7 @@ func (s *Server) Handler() http.Handler {
 		handle("GET /v1/orders/{id}", s.authenticated(s.getUserOrder))
 		handle("GET /v1/admin/orders", s.orderAdminOnly(s.listAdminOrders))
 		handle("PATCH /v1/admin/orders/{id}/status", s.orderAdminOnly(s.updateOrderStatus))
+		handle("DELETE /v1/admin/orders/{id}", s.orderAdminOnly(s.deleteOrder))
 	}
 	if s.Products != nil {
 		handle("PUT /v1/admin/products/{slug}", s.adminOnly(s.putProduct))

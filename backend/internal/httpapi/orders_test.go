@@ -3,8 +3,10 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +15,8 @@ import (
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/staff"
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/store"
 )
+
+type sampleData = staff.Data
 
 type testOrders struct {
 	mu     sync.Mutex
@@ -76,6 +80,52 @@ func (s *testOrders) UpdateOrderStatus(_ context.Context, id, from, to string) (
 	value.Status = to
 	s.values[id] = value
 	return value, nil
+}
+
+func (s *testOrders) ClaimHold(_ context.Context, id string) ([]order.Selection, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	value, ok := s.values[id]
+	if !ok || value.Status != order.Cancelled {
+		return nil, nil
+	}
+	held := value.Held
+	value.Held = nil
+	s.values[id] = value
+	return held, nil
+}
+
+func (s *testOrders) RestoreHold(_ context.Context, id string, held []order.Selection) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	value := s.values[id]
+	value.Held = held
+	s.values[id] = value
+	return nil
+}
+
+func (s *testOrders) ClearHolds(context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, value := range s.values {
+		value.Held = nil
+		s.values[id] = value
+	}
+	return nil
+}
+
+func (s *testOrders) DeleteCancelledOrder(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	value, ok := s.values[id]
+	switch {
+	case !ok:
+		return store.ErrOrderNotFound
+	case value.Status != order.Cancelled:
+		return store.ErrConflict
+	}
+	delete(s.values, id)
+	return nil
 }
 
 func TestOrderWorkflow(t *testing.T) {
@@ -142,17 +192,30 @@ func TestOrderWorkflow(t *testing.T) {
 	const staffPath = "/v1/staff/data"
 	before := e.do("GET", staffPath, staff, "", nil)
 	wantStatus(before, http.StatusOK)
-	checkStaffData := func(action string) {
+	checkStaffData := func(action string, held int) {
 		t.Helper()
 		after := e.do("GET", staffPath, staff, "", nil)
 		wantStatus(after, http.StatusOK)
-		if after.body != before.body {
-			t.Fatalf("%s changed sample orders or stock", action)
+		var was, now struct{ Data sampleData }
+		if err := errors.Join(json.Unmarshal([]byte(before.body), &was), json.Unmarshal([]byte(after.body), &now)); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(was.Data.Orders, now.Data.Orders) {
+			t.Fatalf("%s changed sample orders", action)
+		}
+		for i, item := range now.Data.Stock {
+			want := was.Data.Stock[i].Reserved
+			if item.Slug == "amd-ryzen-7-7800x3d" {
+				want += held
+			}
+			if item.Reserved != want || item.OnHand != was.Data.Stock[i].OnHand {
+				t.Fatalf("%s left %s with %d reserved of %d, want %d reserved", action, item.Slug, item.Reserved, item.OnHand, want)
+			}
 		}
 	}
 	r := e.do("POST", "/v1/orders", user, body, headers)
 	wantStatus(r, http.StatusCreated)
-	checkStaffData("placing a customer order")
+	checkStaffData("placing a customer order", 2)
 	var created order.Order
 	if err := json.Unmarshal([]byte(r.body), &created); err != nil {
 		t.Fatal(err)
@@ -202,7 +265,7 @@ func TestOrderWorkflow(t *testing.T) {
 	cancelled := e.do("PATCH", statusPath, googleAdmin, cancel, headers)
 	wantStatus(cancelled, http.StatusOK)
 	wantStatus(e.do("PATCH", statusPath, admin, cancel, headers), http.StatusOK)
-	checkStaffData("cancelling a customer order")
+	checkStaffData("cancelling a customer order", 0)
 	wantStatus(e.do("DELETE", staffPath, staff, "", nil), http.StatusOK)
 	afterReset := e.do("GET", path, user, "", nil)
 	wantStatus(afterReset, http.StatusOK)
