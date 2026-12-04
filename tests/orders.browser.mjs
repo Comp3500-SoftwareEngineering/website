@@ -94,9 +94,18 @@ try {
 
 	signIn(admin, process.env.ADMIN_EMAIL ?? 'admin@example.com');
 	admin('wait', '--fn', "location.pathname === '/staff/' && document.querySelector('.staff-nav')?.checkVisibility()");
-	admin('click', ".staff-nav a[href='#customer-orders']");
 	const row = `a[href="#customer-orders/${id}"]`;
 	const visible = `document.querySelector(${JSON.stringify(row)})?.checkVisibility()`;
+	const recent = '#staff-recent-orders';
+	admin('wait', '--fn', `document.querySelector(${JSON.stringify(`${recent} tbody tr:first-child ${row}`)})?.checkVisibility()`);
+	assert.match(admin('get', 'text', `${recent} tbody tr:first-child`), /HK\$ 1,399/);
+	capture(admin, '03-overview');
+	admin('click', `${recent} ${row}`);
+	const detailHeading = `document.querySelector('#staff-content h2')?.textContent === 'Order ${id}'`;
+	admin('wait', '--fn', detailHeading);
+	admin('back');
+	admin('wait', '--fn', `document.querySelector(${JSON.stringify(`${recent} ${row}`)})?.checkVisibility()`);
+	admin('click', 'section[aria-labelledby="staff-recent-orders-title"] a[href="#customer-orders"]');
 	admin('wait', '--fn', visible);
 	capture(admin, '03-orders-list');
 	const hitsLink = `(() => { const a = document.querySelector(${JSON.stringify(row)}); const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && r.height < 30; })()`;
@@ -109,13 +118,29 @@ try {
 	admin('reload');
 	admin('wait', '--fn', visible);
 	admin('click', row);
-	admin('wait', '--fn', `document.querySelector('#staff-content h2')?.textContent === 'Order ${id}'`);
+	admin('wait', '--fn', detailHeading);
 	const details = admin('get', 'text', '#staff-content');
 	assert.match(details, /Ryzen 5 7600/);
 	assert.match(details, /HK\$ 1,399/);
 	assert.match(details, /Pending/);
 	assert.match(details, /Customer ID/);
+	const orderDetailStyles = `JSON.stringify([
+		getComputedStyle(document.querySelector('#staff-content h2')).fontFamily,
+		getComputedStyle(document.querySelector('#staff-content h2')).fontSize,
+		getComputedStyle(document.querySelector('#staff-content .staff-parts li')).backgroundColor,
+	])`;
+	const customerOrderStyles = admin('eval', orderDetailStyles);
 	capture(admin, '04-order-details');
+	admin('click', '.staff-nav a[href="#orders"]');
+	admin('click', '#staff-content a[href="#orders/SO-1048"]');
+	admin('wait', '--fn', 'document.querySelector("#staff-content h2")?.textContent.includes("SO-1048")');
+	assert.equal(admin('eval', orderDetailStyles), customerOrderStyles, 'sample and customer order details share heading typography and part-row backgrounds');
+	admin('set', 'viewport', '390', '844');
+	admin('click', '.staff-nav a[href="#customer-orders"]');
+	admin('click', row);
+	admin('wait', '--fn', detailHeading);
+	assert.equal(admin('eval', 'document.querySelector("#staff-content h2").scrollWidth <= document.querySelector("#staff-content").clientWidth').trim(), 'true', 'the full customer order number fits the staff detail view on a phone');
+	capture(admin, '04a-order-details-phone');
 	admin('click', '[data-action="cancel-live-order"]');
 	admin('wait', '--fn', 'document.querySelector("#staff-confirm")?.open');
 	admin('click', '#staff-confirm-submit');
