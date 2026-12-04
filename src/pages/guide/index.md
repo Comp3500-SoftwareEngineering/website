@@ -110,7 +110,7 @@ Open <http://localhost:4321/login/>.
 2. Sign out and use email instead. The first time, you get a "Confirm your email address" message. Open its link in the same browser.
 3. Scan the QR code and enter the 6 digits.
 4. Open `/build/` and add a part. While you are signed in, it is saved to your account.
-5. Press **View summary**, then **Place order**. The page shows `Order ORD-... placed.` with the total. This is a demonstration order: no payment is taken and nothing is shipped.
+5. Press **View summary**, then **Place order**. The page shows `Order ORD-... placed.` with the total. This is a demonstration order: no payment is taken and nothing is shipped. Press **View order** to open it, or **My Orders** on `/login/` to see all your orders at `/orders/`.
 
 On `/login/`, **Clear synced builds** deletes the builds saved to your account. It does not delete orders, and copies in your browsers may remain.
 

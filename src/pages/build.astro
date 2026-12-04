@@ -160,8 +160,9 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			</div>
 			{import.meta.env.PUBLIC_API_URL && <div class="flex flex-wrap items-center gap-3 p-4">
 				<button id="place-order" type="button" class="btn-action" disabled>Place order</button>
-				<p id="place-order-status" class="m-0 break-all" role="status"></p>
-				<a id="place-order-login" href="/login/" class="underline" hidden>Go to sign in</a>
+				<p id="place-order-status" class="m-0 text-sm [overflow-wrap:anywhere]" role="status"></p>
+				<a id="place-order-view" class="inline-flex min-h-11 items-center text-sm underline underline-offset-4" hidden>View order</a>
+				<a id="place-order-login" href="/login/" class="inline-flex min-h-11 items-center text-sm underline underline-offset-4" hidden>Go to sign in</a>
 			</div>}
 		</section>
 
