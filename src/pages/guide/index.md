@@ -139,7 +139,7 @@ where email in ('first-address')
 returning email, raw_app_meta_data->>'role' as role;
 ```
 
-Sign out and sign in again. Customer orders always need the 6-digit code, also for a Google account. If the **Customer orders** tab asks for it, press **Verify two-factor authentication** and finish the code.
+Sign out and sign in again. A Google account needs no code. An email account enters the 6-digit code when it signs in, as before.
 
 ### Check that your sign-in carries the role
 
@@ -157,7 +157,7 @@ console.log(c ? { role: c.app_metadata.role, aal: c.aal, how: c.amr.map(x => x.m
 | `role: 'staff'` and `aal: 'aal2'` (email and code) | You can open `/staff/` |
 | `role: 'staff'`, `aal: 'aal1'` and no `oauth` | Finish the 6-digit code first |
 | `role: 'admin'` and `aal: 'aal2'` | You can open `/staff/`, including **Customer orders** |
-| `role: 'admin'`, `aal: 'aal1'` and `how` includes `oauth` | You can open `/staff/`. **Customer orders** asks for the 6-digit code |
+| `role: 'admin'`, `aal: 'aal1'` and `how` includes `oauth` | You can open `/staff/`, including **Customer orders** |
 | `role: 'admin'`, `aal: 'aal1'` and no `oauth` | Finish the 6-digit code first |
 | `role: undefined` | Old sign-in. Sign out and sign in again |
 

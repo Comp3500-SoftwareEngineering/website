@@ -20,7 +20,7 @@ Every endpoint except `GET /healthz`, `GET /readyz` and `GET /v1/products` needs
 
 Authorization uses `sub` only, except for the admin endpoints. `user_metadata` is never read (users can edit it).
 
-A user is an administrator only when `app_metadata.role` is the exact string `admin` and the token is `aal2` or `aal3`. Any other shape of `app_metadata` means not an administrator. The `oauth` exception above does not apply: a Google sign-in that stayed at `aal1` is not an administrator, so every administrator must enrol TOTP. The default is deny.
+A user is an administrator only when `app_metadata.role` is the exact string `admin`. Any other shape of `app_metadata` means not an administrator. The default is deny. The product admin endpoints also need `aal2` or `aal3`: a Google sign-in that stayed at `aal1` is refused there, so it has to enrol TOTP first (`/login/?mfa=admin`). The customer order admin endpoints accept every sign-in this service accepts, so a Google-only administrator needs no code.
 
 ## Endpoints
 
@@ -90,11 +90,11 @@ Returns `200` with one order. A missing order or one owned by another account re
 
 #### `GET /v1/admin/orders`
 
-Returns `200 {"orders":[...]}` with the newest 200 customer orders, newest first. The verified token must carry `app_metadata.role = "admin"` and `aal2` or `aal3`.
+Returns `200 {"orders":[...]}` with the newest 200 customer orders, newest first. The verified token must carry `app_metadata.role = "admin"`. A Google-only sign-in is enough.
 
 #### `PATCH /v1/admin/orders/{id}/status`
 
-Requires the same administrator role and assurance. Send `Content-Type: application/json` with `{"status":"cancelled"}`. The API atomically changes a pending order to cancelled and returns the order. Repeating the cancellation returns the same order. An unknown order returns `404`, an unsupported status returns `422 invalid_status`, and an incompatible current state returns `409`. Cancellation changes the order record only.
+Requires the same administrator role. Send `Content-Type: application/json` with `{"status":"cancelled"}`. The API atomically changes a pending order to cancelled and returns the order. Repeating the cancellation returns the same order. An unknown order returns `404`, an unsupported status returns `422 invalid_status`, and an incompatible current state returns `409`. Cancellation changes the order record only.
 
 ### Admin endpoints
 
@@ -187,7 +187,7 @@ Use a separate project for development.
 2. Auth, Sign In / Providers: disable anonymous sign-ins. Keep email (magic link) and Google.
 3. Auth, URL Configuration: add `http://localhost:4321/login/` for development. Production: the exact `https://store.4realcomputer.com/login/`, no wildcard.
 4. Auth, Multi-Factor: enable TOTP enrolment and verification. Email sign-ins must finish a TOTP step before this service accepts them; Google sign-ins do not. Enable no other OAuth provider, because every `oauth` sign-in skips the second factor.
-5. To make someone an administrator, set `app_metadata.role` to `admin` on their user (dashboard, or SQL on `auth.users.raw_app_meta_data`), never `user_metadata`. They must also have a verified TOTP factor, even if they sign in with Google.
+5. To make someone an administrator, set `app_metadata.role` to `admin` on their user (dashboard, or SQL on `auth.users.raw_app_meta_data`), never `user_metadata`. The product admin endpoints also need a verified TOTP factor, even for a Google sign-in; the customer order endpoints do not.
 6. Do not give this service the `service_role` key. It only needs the public JWKS.
 
 ## Staff portal data

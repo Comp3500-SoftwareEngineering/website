@@ -109,8 +109,8 @@ func (s *Server) Handler() http.Handler {
 		handle("POST /v1/orders", s.authenticated(s.createOrder))
 		handle("GET /v1/orders", s.authenticated(s.listUserOrders))
 		handle("GET /v1/orders/{id}", s.authenticated(s.getUserOrder))
-		handle("GET /v1/admin/orders", s.adminOnly(s.listAdminOrders))
-		handle("PATCH /v1/admin/orders/{id}/status", s.adminOnly(s.updateOrderStatus))
+		handle("GET /v1/admin/orders", s.orderAdminOnly(s.listAdminOrders))
+		handle("PATCH /v1/admin/orders/{id}/status", s.orderAdminOnly(s.updateOrderStatus))
 	}
 	if s.Products != nil {
 		handle("PUT /v1/admin/products/{slug}", s.adminOnly(s.putProduct))
@@ -166,6 +166,16 @@ func (s *Server) adminOnly(next func(http.ResponseWriter, *http.Request, string)
 	return s.withClaims(func(w http.ResponseWriter, r *http.Request, claims auth.Claims) {
 		if !claims.Admin {
 			writeError(w, http.StatusForbidden, "forbidden", "This needs an administrator who has finished two-factor authentication")
+			return
+		}
+		next(w, r, claims.Sub)
+	})
+}
+
+func (s *Server) orderAdminOnly(next func(http.ResponseWriter, *http.Request, string)) http.Handler {
+	return s.withClaims(func(w http.ResponseWriter, r *http.Request, claims auth.Claims) {
+		if !claims.OrderAdmin {
+			writeError(w, http.StatusForbidden, "forbidden", "This needs an administrator")
 			return
 		}
 		next(w, r, claims.Sub)

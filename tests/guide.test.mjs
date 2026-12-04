@@ -28,5 +28,6 @@ test('step 10, which the README points to for administrators, explains the admin
 	expect(read('../README.md')).toContain('step 10 with the role changed to `admin`');
 	const step = read('../src/pages/guide/index.md').split(/^## /m).find((part) => part.startsWith('Step 10:'));
 	expect(step).toContain('"role":"admin"');
-	expect(step).toContain('Verify two-factor authentication');
+	expect(step).toContain('A Google account needs no code');
+	expect(step).not.toContain('Verify two-factor authentication');
 });
