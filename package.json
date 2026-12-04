@@ -1,7 +1,7 @@
 {
   "name": "comp3500-pc-storefront",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "engines": {
     "node": ">=22.23.4"
   },

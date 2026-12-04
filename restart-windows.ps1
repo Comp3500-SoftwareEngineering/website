@@ -63,7 +63,7 @@ if ($Supabase) {
 	if (-not ($SupabaseUrl -and $SupabaseKey)) { throw 'set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or neither' }
 	if (-not $SupabaseKey.StartsWith('sb_publishable_')) { throw 'SUPABASE_PUBLISHABLE_KEY must be the publishable key (sb_publishable_...), never a secret key' }
 } elseif (-not (Test-Path deploy/docker-compose.override.yml)) {
-	throw 'no sign-in is set up yet. For real sign-in, put SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in deploy/.env (see setup.md). For local test sign-in, copy deploy/docker-compose.override.example.yml to deploy/docker-compose.override.yml and set DEV_ALLOWED_EMAILS.'
+	throw 'no sign-in is set up yet. For real sign-in, put SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in deploy/.env (see src/pages/guide/index.md). For local test sign-in, copy deploy/docker-compose.override.example.yml to deploy/docker-compose.override.yml and set DEV_ALLOWED_EMAILS.'
 }
 
 function Wait-For([string]$Url, [string]$Label) {
