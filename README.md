@@ -34,7 +34,7 @@ Everything (site, API, MongoDB), also needs Docker:
 
 On Windows use `.\restart-windows.ps1`. The first run writes `deploy/.env` with random database passwords. Then choose how to sign in:
 
-- **Real accounts (Supabase).** Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `deploy/.env`. Step-by-step guide in Traditional Chinese: [`setup.md`](setup.md).
+- **Real accounts (Supabase).** Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `deploy/.env`. Step-by-step guide: [`src/pages/guide/index.md`](src/pages/guide/index.md), shown on the site at `/guide/`.
 - **Local test sign-in.** Copy `deploy/docker-compose.override.example.yml` to `deploy/docker-compose.override.yml` and set `DEV_ALLOWED_EMAILS`. No Supabase or email needed. See [`deploy/README.md`](deploy/README.md).
 
 The site is at <http://localhost:4321>. `deploy/.env` and the override file are gitignored.
@@ -43,7 +43,7 @@ The site is at <http://localhost:4321>. `deploy/.env` and the override file are 
 
 Roles come from `app_metadata.role`, which users cannot change themselves.
 
-- `staff` can use the staff portal. [`setup.md`](setup.md) shows how to set it.
+- `staff` can use the staff portal. [The guide](src/pages/guide/index.md) shows how to set it.
 - `admin` can use the staff portal too, and can also add, replace and delete products through `/v1/admin/products/<slug>` (needs the authenticator code, Google sign-ins included). There is no admin page.
 - With the local test sign-in, list an email in `DEV_ADMIN_EMAILS` to make it `admin`.
 
@@ -89,7 +89,7 @@ Cloudflare Workers Builds deploys `main` and builds a preview for every other br
 
 ### Previews
 
-Each branch is also served at `https://<name>-dev-store.4realcomputer.com`, and a new pull request gets that address as a comment.
+Each branch is also served at `https://<name>-dev-store.4realcomputer.com`, and each pull request has one comment with that address and its latest head.
 
 - `<name>` is the branch in lower case with other characters turned into `-`, so `feat/new-thing` is `feat-new-thing`.
 - Previews are public and stay up after the pull request closes. Pull requests from forks have none.

@@ -84,7 +84,8 @@ a.staff-metric:hover { background: var(--color-hover); }
 .staff-pick input, .staff-pick .staff-button { background: var(--color-surface); }
 .staff-pick input { width: 62px; }
 .staff-product { display: flex; gap: 10px; align-items: center; overflow-wrap: anywhere; }
-.staff-stock .staff-photo { width: 40px; height: 40px; }
+:is(.staff-stock, .staff-movement-table) .staff-photo { width: 40px; height: 40px; }
+.staff-movement-table .staff-product .staff-id { display: block; }
 .staff-form { display: grid; gap: 12px; margin-top: 12px; }
 .staff-form button { justify-self: start; }
 .staff-stock-preview { padding: 10px; border-radius: 8px; background: var(--color-surface-raised); font-size: .875rem; }
@@ -117,5 +118,5 @@ a.staff-metric:hover { background: var(--color-hover); }
 	.staff-part { grid-template-columns: auto minmax(0, 1fr); }
 	.staff-pick { grid-column: 2; }
 	.staff-stock th, .staff-stock td { padding-inline: 4px; }
-	.staff-stock .staff-photo { display: none; }
+	:is(.staff-stock, .staff-movement-table) .staff-photo { display: none; }
 }

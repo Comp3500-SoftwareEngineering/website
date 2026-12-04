@@ -75,6 +75,7 @@ for (const [width, device] of [[1440, 'desktop'], [390, 'mobile'], [320, 'narrow
 		if (path === '/privacy/') {
 			assert.equal(browser('get', 'text', `article a[href="${contact}"]`).trim(), 'admin@4realcomputer.com');
 			assert.match(browser('get', 'text', 'article'), /Supabase Auth stores the authenticator enrolment/);
+			assert.match(browser('get', 'text', 'article'), /Clear synced builds/);
 		}
 		if (path === '/cookie-storage/') {
 			assert.match(browser('get', 'text', 'article'), /Supabase Auth stores the authenticator enrolment/);

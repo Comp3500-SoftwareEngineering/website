@@ -21,8 +21,9 @@ export function syncedBuildStorage(local: LocalBuildStorage, server: ServerBuild
 				await mirrorBestEffort(remote, account);
 				return remote;
 			}
+			if (!server.canImport()) return null;
 			const own = await local.read();
-			if (own === null || !(await ownsLocal(account)) || server.account() !== account) return null;
+			if (own === null || !(await ownsLocal(account)) || server.account() !== account || !server.canImport()) return null;
 			if (await server.compareAndSet(null, own)) return own;
 			return server.read();
 		},
