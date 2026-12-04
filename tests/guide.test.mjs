@@ -39,3 +39,13 @@ test('step 10 shows what each role can do before the first role query, and warns
 	expect(beforeQuery).toContain('- `admin` can do everything `staff` can.');
 	expect(beforeQuery).toContain('replaces the one before it');
 });
+
+test('the local and online setups are two sections that start closed, with troubleshooting outside them', () => {
+	const guide = read('../src/pages/guide/index.md');
+	const sections = [...guide.matchAll(/<details>\n<summary>(.*?)<\/summary>\n\n([\s\S]*?)\n\n<\/details>/g)];
+	expect(sections.map((section) => section[1])).toEqual(['Local: run it on your computer', 'Remote: put it online']);
+	expect(sections[0][2]).toContain('## Step 1: Google project');
+	expect(sections[0][2]).toContain('## Step 11:');
+	expect(sections[1][2]).toContain('## Step 12: Put it online');
+	expect(guide.slice(guide.lastIndexOf('</details>'))).toContain('## If something goes wrong');
+});
