@@ -63,10 +63,9 @@ import PartIcon from '../components/PartIcon.astro';
 	import { accessToken, apiUrl } from '../lib/auth';
 	import { products, productSlug } from '../data/products';
 	import { formatHkd } from '../lib/custom-build';
-	import { orderApi, orderDetailsHref, OrderRequestError, type Order } from '../lib/order-api';
+	import { orderApi, orderDetailsHref, orderStatusLabel, OrderRequestError, type Order } from '../lib/order-api';
 
 	const dates = new Intl.DateTimeFormat('en-HK', { dateStyle: 'medium', timeZone: 'Asia/Hong_Kong' });
-	const labels = { pending: 'Pending', cancelled: 'Cancelled' } satisfies Record<Order['status'], string>;
 	const productImages = new Map(products.map((product) => [productSlug(product), product.image]));
 
 	function fillOrder(container: ParentNode, order: Order) {
@@ -74,7 +73,7 @@ import PartIcon from '../components/PartIcon.astro';
 		date.dateTime = order.createdAt;
 		date.textContent = dates.format(new Date(order.createdAt));
 		container.querySelector('[data-order-id]')!.textContent = order.orderId;
-		container.querySelector('[data-order-status]')!.textContent = labels[order.status];
+		container.querySelector('[data-order-status]')!.textContent = orderStatusLabel(order.status);
 		container.querySelector('[data-order-total]')!.textContent = formatHkd(order.total);
 	}
 
