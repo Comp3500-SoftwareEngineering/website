@@ -162,18 +162,22 @@ func TestOrderWorkflow(t *testing.T) {
 	adminPath := "/v1/admin/orders"
 	statusPath := adminPath + "/" + created.ID + "/status"
 	cancel := `{"status":"cancelled"}`
-	for _, token := range []string{user, staff, selfAssigned, googleAdmin} {
+	otpAdmin := e.tokenClaims("admin", "aal1", []map[string]any{{"method": "otp"}}, map[string]any{"app_metadata": map[string]any{"role": "admin"}})
+	for _, token := range []string{user, staff, selfAssigned} {
 		wantStatus(e.do("GET", adminPath, token, "", nil), http.StatusForbidden)
 		wantStatus(e.do("PATCH", statusPath, token, cancel, headers), http.StatusForbidden)
 	}
 	wantStatus(e.do("GET", adminPath, "", "", nil), http.StatusUnauthorized)
+	wantStatus(e.do("GET", adminPath, otpAdmin, "", nil), http.StatusForbidden)
+	wantStatus(e.do("PATCH", statusPath, otpAdmin, cancel, headers), http.StatusForbidden)
+	wantStatus(e.do("GET", adminPath, googleAdmin, "", nil), http.StatusOK)
 	r = e.do("GET", adminPath, admin, "", nil)
 	wantStatus(r, http.StatusOK)
 	if !strings.Contains(r.body, created.ID) {
 		t.Fatalf("admin cannot see order: %s", r.body)
 	}
 	wantStatus(e.do("PATCH", statusPath, admin, `{"status":"reserved"}`, headers), http.StatusUnprocessableEntity)
-	wantStatus(e.do("PATCH", statusPath, admin, cancel, headers), http.StatusOK)
+	wantStatus(e.do("PATCH", statusPath, googleAdmin, cancel, headers), http.StatusOK)
 	wantStatus(e.do("PATCH", statusPath, admin, cancel, headers), http.StatusOK)
 	if r := e.do("GET", path, user, "", nil); !strings.Contains(r.body, `"status":"cancelled"`) {
 		t.Fatalf("customer should see updated status: %s", r.body)

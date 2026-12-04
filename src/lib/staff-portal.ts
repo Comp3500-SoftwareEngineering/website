@@ -1,9 +1,7 @@
 import { categories } from '../data/products';
 import { formatHkd } from './custom-build';
 import { accessToken, apiUrl } from './auth';
-import { hasStrongAssurance } from './mfa';
 import { orderApi, OrderRequestError, type Order } from './order-api';
-import { tokenClaims } from './token-claims';
 import {
 	createStaffDemo, filterInventory, filterOrders, movementTypes, orderLabels, orderSorts, orderTotal,
 	previewStockChange, staffMovements, type DemoOrder, type StaffData, type StaffDemo, type StockAction,
@@ -425,13 +423,9 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 			}
 		} catch (error) {
 			if (pending.aborted) return;
-			const claims = tokenClaims(token);
-			const needsMfa = error instanceof OrderRequestError && error.status === 403 &&
-				claims?.app_metadata?.role === 'admin' && !hasStrongAssurance(claims.aal);
 			const signIn = error instanceof OrderRequestError && error.status === 401;
-			const action = needsMfa ? '<a class="staff-link" href="/login/?mfa=admin">Verify two-factor authentication</a>'
-				: signIn ? '<a class="staff-link" href="/login/">Go to sign in</a>'
-					: '<button type="button" class="staff-button" data-action="refresh-live-orders">Try again</button>';
+			const action = signIn ? '<a class="staff-link" href="/login/">Go to sign in</a>'
+				: '<button type="button" class="staff-button" data-action="refresh-live-orders">Try again</button>';
 			const message = error instanceof OrderRequestError ? error.message : 'Could not load orders.';
 			content.innerHTML = `<h2 tabindex="-1">${heading}</h2><p role="status">${escape(message)}</p>${action}`;
 		}

@@ -105,6 +105,9 @@ Open <http://localhost:4321/login/>.
 2. Sign out and use email instead. The first time, you get a "Confirm your email address" message. Open its link in the same browser.
 3. Scan the QR code and enter the 6 digits.
 4. Open `/build/` and add a part. While you are signed in, it is saved to your account.
+5. Press **View summary**, then **Place order**. The page shows `Order ORD-... placed.` with the total. This is a demonstration order: no payment is taken and nothing is shipped.
+
+On `/login/`, **Clear synced builds** deletes the builds saved to your account. It does not delete orders, and copies in your browsers may remain.
 
 ## Step 10: Staff accounts (Staff Portal)
 
@@ -125,6 +128,19 @@ returning email, raw_app_meta_data->>'role' as role;
 
 After sign-in the site goes to `/staff/`. Email accounts enter the 6-digit code first.
 
+### Administrators
+
+`staff` works with the sample data. `admin` can do that too, and can also see and cancel customer orders. To make an administrator, run the same query with `admin`:
+
+```sql
+update auth.users
+set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}'::jsonb
+where email in ('first-address')
+returning email, raw_app_meta_data->>'role' as role;
+```
+
+Sign out and sign in again. A Google account needs no code. An email account enters the 6-digit code when it signs in, as before.
+
 ### Check that your sign-in carries the role
 
 Sign in, press **F12**, open **Console**, paste the snippet below and press Enter. The browser may ask you to type `allow pasting` first. It reads only inside your browser. Do not send the whole token to anyone.
@@ -140,9 +156,17 @@ console.log(c ? { role: c.app_metadata.role, aal: c.aal, how: c.amr.map(x => x.m
 | `role: 'staff'` and `how` includes `oauth` (Google) | You can open `/staff/` |
 | `role: 'staff'` and `aal: 'aal2'` (email and code) | You can open `/staff/` |
 | `role: 'staff'`, `aal: 'aal1'` and no `oauth` | Finish the 6-digit code first |
+| `role: 'admin'` and `aal: 'aal2'` | You can open `/staff/`, including **Customer orders** |
+| `role: 'admin'`, `aal: 'aal1'` and `how` includes `oauth` | You can open `/staff/`, including **Customer orders** |
+| `role: 'admin'`, `aal: 'aal1'` and no `oauth` | Finish the 6-digit code first |
 | `role: undefined` | Old sign-in. Sign out and sign in again |
 
-The Staff Portal's orders and stock are a few sample records in MongoDB. The API imports them from `backend/internal/staff/seed.json` the first time it starts. Your changes are saved. **Reset sample data** restores the samples.
+### The two kinds of orders
+
+- **Sample orders** and the stock are a few sample records in MongoDB. The API imports them from `backend/internal/staff/seed.json` the first time it starts. Your changes are saved. **Reset sample data** restores the samples.
+- **Customer orders**, for administrators only, are the orders placed from `/build/`. An administrator can cancel a pending one. They do not change the stock, and **Reset sample data** does not touch them.
+
+An account can place up to 50 orders. The list shows the newest 200.
 
 ## Step 11: Send mail from your own address (Resend)
 
@@ -195,4 +219,6 @@ Open <http://localhost:4321/login/>, sign in by email and check the sender of th
 - Google says you have no access: the account is not in the test users from step 3.
 - `Could not complete sign-in`: the link in the message was opened in another browser, or the `/login/` address from step 7 is missing.
 - You are not sent to `/staff/` after signing in: usually an old sign-in. Sign out and sign in again. If the query returned `No rows returned`, the email address is mistyped.
+- There is no **Place order** button: it appears on the build summary only when the site runs with the backend. The scripts in step 8 start both.
+- There is no **Customer orders** tab: the sign-in does not carry the `admin` role. Run the query in step 10, then sign out and sign in again.
 - No mail arrives: Supabase's built-in sender allows only a few messages, so wait an hour or do step 11. If step 11 is done and mail still does not arrive, check `.../logs/auth-logs` and <https://resend.com/emails>.

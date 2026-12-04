@@ -289,6 +289,31 @@ func TestAdminComesOnlyFromAppMetadataAndNeedsASecondFactor(t *testing.T) {
 	}
 }
 
+func TestOrderAdminIsTheAdminRoleOnAnyAcceptedSignIn(t *testing.T) {
+	f := newFixture(t)
+	admin := map[string]any{"role": "admin"}
+	for _, tt := range []struct {
+		name, aal, method, key string
+		meta                   map[string]any
+		want                   bool
+	}{
+		{"Google only", "aal1", "oauth", "app_metadata", admin, true},
+		{"with a second factor", "aal2", "totp", "app_metadata", admin, true},
+		{"staff is not an administrator", "aal2", "totp", "app_metadata", map[string]any{"role": "staff"}, false},
+		{"user_metadata is ignored", "aal1", "oauth", "user_metadata", admin, false},
+		{"role must match exactly", "aal1", "oauth", "app_metadata", map[string]any{"role": "Admin"}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := f.v.Verify(sign(t, jwt.SigningMethodES256, f.ec, "ec1", claims(func(c jwt.MapClaims) {
+				c["aal"], c["amr"], c[tt.key] = tt.aal, methods(tt.method), tt.meta
+			})))
+			if err != nil || got.OrderAdmin != tt.want {
+				t.Fatalf("OrderAdmin = %v, want %v (%v)", got.OrderAdmin, tt.want, err)
+			}
+		})
+	}
+}
+
 func TestNewRequiresSettings(t *testing.T) {
 	kf := func(*jwt.Token) (any, error) { return nil, nil }
 	for name, c := range map[string]Config{"no issuer": {Audience: audience}, "no audience": {Issuer: issuer}} {

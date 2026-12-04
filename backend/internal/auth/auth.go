@@ -27,9 +27,10 @@ type Config struct {
 }
 
 type Claims struct {
-	Sub   string
-	Admin bool
-	Staff bool
+	Sub        string
+	Admin      bool
+	OrderAdmin bool
+	Staff      bool
 }
 
 // authMethods reads the amr claim, which Supabase sends as a list of {method, timestamp} objects
@@ -72,9 +73,10 @@ type tokenClaims struct {
 }
 
 func isAdmin(c tokenClaims) bool {
-	if c.AAL != "aal2" && c.AAL != "aal3" {
-		return false
-	}
+	return (c.AAL == "aal2" || c.AAL == "aal3") && hasAdminRole(c)
+}
+
+func hasAdminRole(c tokenClaims) bool {
 	var meta map[string]json.RawMessage
 	if json.Unmarshal(c.AppMetadata, &meta) != nil {
 		return false
@@ -152,7 +154,7 @@ func (v *Verifier) Verify(token string) (Claims, error) {
 	case !secondFactorSatisfied(c.AAL, c.AMR):
 		return Claims{}, ErrMFARequired
 	}
-	return Claims{Sub: c.Subject, Admin: isAdmin(c), Staff: isStaff(c)}, nil
+	return Claims{Sub: c.Subject, Admin: isAdmin(c), OrderAdmin: hasAdminRole(c), Staff: isStaff(c)}, nil
 }
 
 func requireKid(next jwt.Keyfunc) jwt.Keyfunc {

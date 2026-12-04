@@ -23,3 +23,11 @@ test('every relative link in README.md points to a file that exists', () => {
 	const targets = [...read('../README.md').matchAll(/\]\(([^)#\s]+)/g)].map((match) => match[1]).filter((target) => !/^[a-z]+:/.test(target));
 	expect(targets.filter((target) => !exists(`../${target}`))).toEqual([]);
 });
+
+test('step 10, which the README points to for administrators, explains the admin role', () => {
+	expect(read('../README.md')).toContain('step 10 with the role changed to `admin`');
+	const step = read('../src/pages/guide/index.md').split(/^## /m).find((part) => part.startsWith('Step 10:'));
+	expect(step).toContain('"role":"admin"');
+	expect(step).toContain('A Google account needs no code');
+	expect(step).not.toContain('Verify two-factor authentication');
+});
