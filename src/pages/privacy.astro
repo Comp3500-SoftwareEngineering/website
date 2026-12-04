@@ -10,7 +10,8 @@ import InformationLayout from '../layouts/InformationLayout.astro';
 
 	<h2>Saved builds and account sync</h2>
 	<p>Builds are saved in this browser. When you are signed in and account sync is enabled, the Go API verifies your access token and stores your build names, selected parts and quantities in MongoDB under your account ID.</p>
-	<p>The browser’s copy belongs to the first account that syncs it. An account with no saved builds receives the copy only if it owns it or no account does yet. An account with saved builds sees its own, and they replace the browser copy only on the same condition. The copy stays after you sign out, and other people using this browser can see it.</p>
+	<p>The browser’s copy belongs to the first account that syncs it. An account that has never saved or cleared builds receives the copy only if it owns it or no account does yet. An account with saved builds sees its own, and they replace the browser copy only on the same condition. The copy stays after you sign out, and other people using this browser can see it.</p>
+	<p>Clear synced builds on the sign-in page removes the builds stored for your account. This cannot be undone, and copies in your browsers may remain.</p>
 
 	<h2>Share links</h2>
 	<p>A share link puts the selected part identifiers and quantities in the URL. Anyone with the link can see those selections. The link omits the saved build name and account ID.</p>

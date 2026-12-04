@@ -37,7 +37,7 @@ No auth. The catalogue as stored in MongoDB: `{"categories":[{"id","name"}],"pro
 `200 {"id":"<sub>"}`.
 
 ### `GET /v1/state`
-`200 {"version":<int>,"state":<State|null>}` with `ETag: "<version>"`. A user with no saved state gets `version: 0` and `state: null`.
+`200 {"version":<int>,"state":<State|null>}` with `ETag: "<version>"`. A user who has never saved or cleared builds gets `version: 0` and `state: null`. A cleared account returns `state: null` with a positive version.
 
 ### `PUT /v1/state`
 Headers: `If-Match: "<version>"` (required; `"0"` creates the first document), `Content-Type: application/json`.
@@ -48,7 +48,7 @@ Body: `{"state": <State>}`.
 - `422` when the state is invalid (see limits). `413` when the body is over 64 KiB. `400` for malformed JSON or unknown fields.
 
 ### `DELETE /v1/me`
-Deletes the caller's saved builds. `204`, and a second call does nothing. The user id and the version number stay behind as a tombstone: the version keeps counting up, so a tab that read an earlier version cannot overwrite data saved after the delete. A later `GET /v1/state` returns `state: null` with the next version (for a user who had saved once, `version: 2`), and the next `PUT` must send that version in `If-Match`. A user who never saved still reads `version: 0`.
+Deletes the caller's saved builds. `204`, and a second call does nothing. The user id and the version number stay behind as a tombstone: the version keeps counting up, so a tab that read an earlier version cannot overwrite data saved after the delete. A later `GET /v1/state` returns `state: null` with the next version (for a user who had saved once, `version: 2`), and the next `PUT` must send that version in `If-Match`. Clearing before the first save records `version: 1`, so a pending first save with `If-Match: "0"` is refused. The storefront only imports a browser copy when the account is at version 0.
 
 ### Admin endpoints
 
