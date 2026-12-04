@@ -107,7 +107,7 @@ func (s *Server) Handler() http.Handler {
 		handle("DELETE /v1/staff/data", s.staffOnly(s.resetStaff))
 	}
 	if s.Orders != nil {
-		handle("POST /v1/orders", s.authenticated(s.createOrder))
+		handle("POST /v1/orders", s.customerOnly(s.createOrder))
 		handle("GET /v1/orders", s.authenticated(s.listUserOrders))
 		handle("GET /v1/orders/{id}", s.authenticated(s.getUserOrder))
 		handle("GET /v1/admin/orders", s.orderAdminOnly(s.listAdminOrders))
@@ -197,6 +197,15 @@ func (s *Server) orderAdminOnly(next func(http.ResponseWriter, *http.Request, st
 		}
 		next(w, r, claims.Sub)
 	})
+}
+func (s *Server) customerOnly(next func(http.ResponseWriter, *http.Request, string)) http.Handler {
+    return s.withClaims(func(w http.ResponseWriter, r *http.Request, claims auth.Claims) {
+        if claims.Admin || claims.OrderAdmin {
+            writeError(w, http.StatusForbidden, "forbidden", "Administrators cannot place orders")
+            return
+        }
+        next(w, r, claims.Sub)
+    })
 }
 
 func (s *Server) withClaims(next func(http.ResponseWriter, *http.Request, auth.Claims)) http.Handler {
