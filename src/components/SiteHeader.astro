@@ -107,8 +107,9 @@ const links = [
 
 	@media (width < 48rem) {
 		.ac-menu-toggle:not([hidden]) { display: flex; }
-		.ac-menu-toggle:not([hidden])[aria-expanded="false"] + .ac-nav,
-		.ac-nav .ac-home-link { display: none; }
+		/* Keep the focused link visible until the breakpoint handler moves focus. */
+		.ac-menu-toggle:not([hidden])[aria-expanded="false"] + .ac-nav:not(:focus-within),
+		.ac-nav .ac-home-link:not(:focus) { display: none; }
 	}
 
 	.ac-search {
@@ -173,13 +174,18 @@ const links = [
 
 		const onEscape = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape' || desktop.matches || !isOpen()) return;
+			event.stopPropagation();
 			close();
 			button.focus();
 		};
 		button.onkeydown = onEscape;
 		nav.onkeydown = onEscape;
 
-		desktop.addEventListener('change', close);
-		document.addEventListener('astro:before-swap', () => desktop.removeEventListener('change', close), { once: true });
+		const onBreakpoint = () => {
+			if (!desktop.matches && nav.contains(document.activeElement)) button.focus();
+			close();
+		};
+		desktop.addEventListener('change', onBreakpoint);
+		document.addEventListener('astro:before-swap', () => desktop.removeEventListener('change', onBreakpoint), { once: true });
 	});
 </script>

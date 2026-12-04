@@ -79,8 +79,14 @@ try {
 	openMenu('Space');
 	browser('set', 'viewport', '768', '844');
 	wait(`!(${menuOpen}) && document.querySelector('${nav}').checkVisibility()`);
-	browser('set', 'viewport', '390', '844');
-	wait(`!document.querySelector('${nav}').checkVisibility()`);
+	for (const href of ['/products/', '/', '/products/']) {
+		browser('set', 'viewport', '768', '844');
+		wait(`document.querySelector('${nav}').checkVisibility()`);
+		browser('focus', `${nav} a[href="${href}"]`);
+		browser('set', 'viewport', '390', '844');
+		wait(`!document.querySelector('${nav}').checkVisibility()`);
+		check(`if (!document.activeElement.matches('${menu}') || ${menuOpen}) throw Error('Breakpoint did not transfer focus to the closed Menu');`);
+	}
 	for (const [path, ready] of [['/login/', '#login-card'], ['/build/', '#custom-build:not([inert])'], ['/products/', '#result-count']]) {
 		openMenu();
 		browser('click', `${nav} a[href="${path}"]`);
@@ -101,6 +107,23 @@ try {
 	browser('click', 'nav[aria-label="Breadcrumb"] a[href="/"]');
 	wait(homeReady);
 	check();
+	browser('set', 'viewport', '390', '844');
+	browser('click', '.ac-secondary');
+	wait("location.pathname === '/products/' && document.querySelector('#result-count')");
+	browser('click', '.category-browser summary');
+	openMenu();
+	browser('focus', `${nav} a[href="/products/"]`);
+	browser('press', 'Escape');
+	check(`
+		if (${menuOpen} || !document.activeElement.matches('${menu}')) throw Error('Catalogue overrode the header Menu focus');
+		if (!document.querySelector('.category-browser').open) throw Error('The header Escape also closed Browse categories');
+	`);
+	browser('focus', '.category-browser summary');
+	browser('press', 'Escape');
+	check("if (document.querySelector('.category-browser').open || !document.activeElement.matches('.category-browser summary')) throw Error('Catalogue Escape no longer restores its own focus');");
+	browser('click', 'header a[aria-label="4RC home"]');
+	wait(homeReady);
+	browser('set', 'viewport', '1440', '1000');
 	console.log('Shared navigation smoke passed (keyboard, resizing, current-page links, legacy URLs and return to Home).');
 
 	stage = 'catalogue layout';
