@@ -1,6 +1,6 @@
 ---
 name: verify-storefront
-description: Drive the COMP/3500 Astro PC storefront (catalogue, search, categories, product pages, /build/ custom PC builder, closed /staff/ page) in a real browser through agent-browser and capture proof. Use to prove a UI change works before calling it done, or to reproduce a UI bug.
+description: Drive the COMP/3500 Astro PC storefront (catalogue, search, categories, product pages, /build/ custom PC builder, information pages, closed /staff/ page) in a real browser through agent-browser and capture proof. Use to prove a UI change works before calling it done, or to reproduce a UI bug.
 ---
 
 # Verify the storefront
@@ -42,9 +42,10 @@ Define `B` as a function. In zsh, `B="agent-browser --session x"; $B open` fails
 - `B dblclick` delivers a single click to the page. For two clicks run `B click` twice.
 - `B eval "<js>"` reads state. Read it, do not set it. Driving through `eval` (calling `click()` or writing `localStorage`) is not a user path.
 - `B set viewport 390 844` for mobile. The layout changes at 640 and 1024 px.
+- Headless `agent-browser` reports no hover (`matchMedia('(hover: hover)')` is false), so hover styles inside that query do not apply. Add `--headed` to the session to check them, and do not type into that window.
 - Client navigation does not reload the page. To prove that, run `B eval "window.probe = performance.timeOrigin"` before you navigate and check that it is unchanged after.
 
-Stable handles: `#site-search`, `#search-modal`, `#search-modal-input`, `#search-result-summary`, `.search-item`, `#staff-content`, `.staff-nav`, `.page-progress`, the button named `Search products`, `#result-count`, `[data-product]`, `.category-browser` (the mobile drawer), `.category-nav` (the desktop sidebar and the home strip), `#empty-results`, `#search-state`, `[data-clear-search]`, `[data-catalogue-return]` (the back link on a product page), `#product-specifications`, `#custom-build` (ready when it has no `inert` attribute), `[data-slot="<id>"]`, `[data-part="<slug>"]`, `#build-total`, `#build-selected`, `#build-match-status`, `#build-save-status`, `#build-bar`, `#build-next`, `#build-tabs`, `#build-confirm`. Every `[data-category="<id>"]` exists twice (drawer and sidebar), so always scope it with `.category-nav` or `.category-browser`. Category ids: `processors graphics motherboards memory storage power cases cooling`. A product slug is its name lower-cased with runs of non-alphanumerics turned into `-`, for example `ryzen-5-7600`.
+Stable handles: `#site-search`, `#search-modal`, `#search-modal-input`, `#search-result-summary`, `.search-item`, `#staff-content`, `.staff-nav`, `.page-progress`, the button named `Search products`, `#result-count`, `[data-product]`, `.category-browser` (the mobile drawer), `.category-nav` (the desktop category row on `/products/` and the home strip), `#empty-results`, `#search-state`, `[data-clear-search]`, `[data-catalogue-return]` (the back link on a product page), `#product-specifications`, `#custom-build` (ready when it has no `inert` attribute), `[data-slot="<id>"]`, `[data-part="<slug>"]`, `#build-total`, `#build-selected`, `#build-match-status`, `#build-save-status`, `#build-bar`, `#build-next`, `#build-tabs`, `#build-confirm`. Every `[data-category="<id>"]` exists twice (drawer and desktop row), so always scope it with `.category-nav` or `.category-browser`. Category ids: `processors graphics motherboards memory storage power cases cooling`. A product slug is its name lower-cased with runs of non-alphanumerics turned into `-`, for example `ryzen-5-7600`.
 
 The feature recipes are in [features/README.md](features/README.md).
 

@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 const configured = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+const canClearBuilds = Boolean(import.meta.env.PUBLIC_API_URL);
 const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 ---
 
@@ -38,6 +39,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     <div id="auth-account" hidden>
       <p class="auth-desc" id="auth-user"></p>
       <button type="button" class="btn-login" id="auth-sign-out">Sign out</button>
+      {canClearBuilds && <button type="button" class="btn-link" id="auth-clear-builds" hidden>Clear synced builds</button>}
       <p class="mt-4 mb-0 text-sm" data-staff-link hidden><a class="underline text-brand" href="/staff/">Staff Portal</a></p>
     </div>
     {devConfigured && (
@@ -53,6 +55,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         <div id="dev-account" hidden>
           <p class="auth-desc" id="dev-user"></p>
           <button type="button" class="btn-login" id="dev-sign-out">Sign out</button>
+          {canClearBuilds && <button type="button" class="btn-link" id="dev-clear-builds" hidden>Clear synced builds</button>}
           <p class="mt-4 mb-0 text-sm" data-staff-link hidden><a class="underline text-brand" href="/staff/">Staff Portal</a></p>
         </div>
       </div>
@@ -85,6 +88,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
   import { navigate } from 'astro:transitions/client';
   import { hasStaffAccess } from '../lib/staff-access';
   import { runSecondFactor } from '../lib/mfa-panel';
+  import { bindClearBuilds } from '../lib/clear-builds';
   import { supabaseSecondFactor } from '../lib/supabase-mfa';
   import type { Session } from '@supabase/supabase-js';
 
@@ -102,6 +106,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     const email = field<HTMLInputElement>('#email');
     const emailButton = field<HTMLButtonElement>('#auth-form button[type="submit"]');
     const googleButton = field<HTMLButtonElement>('#google-login');
+    const clear = card.querySelector<HTMLButtonElement>('#auth-clear-builds');
     const signOut = field<HTMLButtonElement>('#auth-sign-out');
     const redirectTo = new URL('/login/', location.origin).href;
     const isCallback = [location.search, location.hash.slice(1)].some((value) => {
@@ -124,6 +129,8 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       options.hidden = true;
       account.hidden = false;
       const address = session.user.email;
+      if (clear) bindClearBuilds(clear, status, session.access_token, address, async () =>
+        (await auth.getSession()).data.session?.access_token);
       field('#auth-user').textContent = address ? `Signed in as ${address}.` : 'You are signed in.';
       field('#auth-account [data-staff-link]').hidden = !hasStaffAccess(session.access_token);
     };
@@ -140,6 +147,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     };
     const askForCode = async (ended: AbortSignal) => {
       options.hidden = account.hidden = true;
+      if (clear) clear.hidden = true;
       status.textContent = '';
       try {
         const factor = await supabaseSecondFactor(auth.mfa);
@@ -165,6 +173,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         endChallenge();
         options.hidden = false;
         account.hidden = true;
+        if (clear) clear.hidden = true;
         return;
       }
       const { data } = await auth.mfa.getAuthenticatorAssuranceLevel();
@@ -234,6 +243,8 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 </script>
 
 <script>
+  import { bindClearBuilds } from '../lib/clear-builds';
+
   const devUrl = import.meta.env.PUBLIC_DEV_ISSUER_URL;
 
   document.addEventListener('astro:page-load', async () => {
@@ -247,6 +258,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     const form = box.querySelector<HTMLFormElement>('#dev-form')!;
     const email = box.querySelector<HTMLInputElement>('#dev-email')!;
     const account = box.querySelector<HTMLElement>('#dev-account')!;
+    const clear = box.querySelector<HTMLButtonElement>('#dev-clear-builds');
     const user = box.querySelector<HTMLElement>('#dev-user')!;
     const status = document.querySelector<HTMLElement>('#auth-status')!;
 
@@ -254,6 +266,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       const session = devSession();
       form.hidden = Boolean(session);
       account.hidden = !session;
+      if (clear && session) bindClearBuilds(clear, status, session.accessToken, session.email, () => devSession()?.accessToken);
       user.textContent = session ? `Signed in locally as ${session.email}.` : '';
       box.querySelector<HTMLElement>('[data-staff-link]')!.hidden = !hasStaffAccess(session?.accessToken ?? null);
     };
@@ -315,6 +328,7 @@ input:focus { border-color: var(--color-focus, #034D32);}
 #mfa-secret { overflow-wrap: anywhere; font-family: var(--font-mono, monospace);}
 #mfa-code { letter-spacing: 0.3em; text-align: center; font-size: 18px;}
 .btn-link { margin-top: 16px; padding: 0; border: none; background: none; color: var(--color-muted, #6b7280); font-size: 14px; text-decoration: underline; cursor: pointer;}
+#auth-clear-builds:not([hidden]), #dev-clear-builds:not([hidden]) { display: block; }
 #auth-status { margin: 16px 0 0; font-size: 14px; }
 #auth-status:empty { margin: 0; }
 </style>

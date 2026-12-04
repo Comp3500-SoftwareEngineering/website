@@ -37,6 +37,21 @@ test('an account with nothing saved reads null, saves, and reads its own state b
 	assert.deepEqual(JSON.parse(await storage.read()), JSON.parse(state()));
 });
 
+test('a cleared account does not reimport its browser copy and can save a new build', async () => {
+	const api = fakeApi();
+	const local = memoryBuildStorage();
+	local.raw = state('Old browser copy');
+	await local.claim('a');
+	api.docs.set('a', { version: 2, state: null });
+
+	const storage = syncedBuildStorage(local, client(api));
+	assert.equal(await storage.read(), null);
+	assert.deepEqual(api.calls.map(call => call.method), ['GET']);
+	assert.equal(await storage.compareAndSet(null, state('New build')), true);
+	assert.equal(api.calls.at(-1).headers['If-Match'], '"2"');
+	assert.deepEqual(api.docs.get('a').state, JSON.parse(state('New build')));
+});
+
 test('a save needs a prior read and the current baseline, and makes no request otherwise', async () => {
 	const api = fakeApi();
 	const storage = client(api);

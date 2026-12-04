@@ -122,7 +122,7 @@ if [[ -n $supabase_url || -n $supabase_key ]]; then
 else
 	[[ -f deploy/docker-compose.override.yml ]] || die \
 	    'no sign-in is set up yet. For real sign-in, put SUPABASE_URL and' \
-	    'SUPABASE_PUBLISHABLE_KEY in deploy/.env (see setup.md).' \
+	    'SUPABASE_PUBLISHABLE_KEY in deploy/.env (see src/pages/guide/index.md).' \
 	    'For local test sign-in, copy' \
 	    'deploy/docker-compose.override.example.yml to' \
 	    'deploy/docker-compose.override.yml and set DEV_ALLOWED_EMAILS.'

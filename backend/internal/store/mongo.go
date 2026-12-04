@@ -135,12 +135,17 @@ func (m *Mongo) Put(ctx context.Context, userID string, expected int64, s state.
 func (m *Mongo) Delete(ctx context.Context, userID string) error {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
+	cleared := bson.D{{Key: "$eq", Value: bson.A{bson.D{{Key: "$type", Value: "$state"}}, "null"}}}
+	version := bson.D{{Key: "$ifNull", Value: bson.A{"$version", NoVersion}}}
+	next := bson.D{{Key: "$add", Value: bson.A{version, int64(1)}}}
 	_, err := m.users.UpdateOne(ctx,
-		bson.D{{Key: "_id", Value: userID}, {Key: "state", Value: bson.D{{Key: "$ne", Value: nil}}}},
-		bson.D{
-			{Key: "$set", Value: bson.D{{Key: "state", Value: nil}, {Key: "updatedAt", Value: time.Now().UTC()}}},
-			{Key: "$inc", Value: bson.D{{Key: "version", Value: int64(1)}}},
-		})
+		bson.D{{Key: "_id", Value: userID}},
+		mongo.Pipeline{bson.D{{Key: "$set", Value: bson.D{
+			{Key: "state", Value: nil},
+			{Key: "version", Value: bson.D{{Key: "$cond", Value: bson.A{cleared, "$version", next}}}},
+			{Key: "updatedAt", Value: bson.D{{Key: "$cond", Value: bson.A{cleared, "$updatedAt", "$$NOW"}}}},
+		}}}},
+		options.UpdateOne().SetUpsert(true))
 	if err != nil {
 		return fmt.Errorf("store: delete: %w", err)
 	}
