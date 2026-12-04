@@ -85,6 +85,7 @@ try {
 	capture(customer, '02b-customer-history');
 	customer('set', 'viewport', '320', '844');
 	assert.equal(customer('eval', 'document.documentElement.scrollWidth <= innerWidth').trim(), 'true');
+	customer('click', '.ac-menu-toggle');
 	customer('click', 'header nav a[href="/login/"]');
 	customer('wait', '--fn', 'document.querySelector("#dev-account")?.checkVisibility()');
 	customer('click', '#dev-account a[href="/orders/"]');
