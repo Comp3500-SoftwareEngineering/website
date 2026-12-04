@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path"
+	"strings"
 	"sync"
 	"testing"
 
@@ -241,4 +243,79 @@ func countProducts(t *testing.T, p Products) int {
 		t.Fatal(err)
 	}
 	return len(body.Products)
+}
+
+func TestMongoProductMediaLifecycle(t *testing.T) {
+	db := mongoFromEnv(t)
+	ctx := context.Background()
+	slug, p := testProduct(t)
+	otherSlug, other := testProduct(t)
+	t.Cleanup(func() { _, _ = db.DeleteProduct(ctx, slug); _, _ = db.DeleteProduct(ctx, otherSlug) })
+	if _, err := db.LoadProducts(ctx); err != nil {
+		t.Skip("needs seeded catalogue")
+	}
+	imgA := "/images/products/upload-" + strings.Repeat("a", 64) + ".png"
+	imgB := "/images/products/upload-" + strings.Repeat("b", 64) + ".png"
+	p.Image, other.Image = imgA, imgA
+	if _, err := db.PutProductMedia(ctx, slug, p, ProductCreate, []byte("A"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.PutProductMedia(ctx, otherSlug, other, ProductCreate, []byte("A"), nil); err != nil {
+		t.Fatal(err)
+	}
+	fresh := mongoFromEnv(t)
+	check := func(slug, image, want string) {
+		t.Helper()
+		got, err := fresh.GetProductMedia(ctx, slug, path.Base(image))
+		if err != nil || string(got) != want {
+			t.Fatalf("%s: got %q, want %q (%v)", slug, got, want, err)
+		}
+	}
+	if _, err := fresh.PutProduct(ctx, slug, p, ProductReplace); err != nil {
+		t.Fatal(err)
+	}
+	check(slug, imgA, "A")
+	stale := ""
+	p.Image = imgB
+	if _, err := fresh.PutProductMedia(ctx, slug, p, ProductReplace, []byte("B"), &stale); !errors.Is(err, ErrProductPrecondition) {
+		t.Fatalf("stale replacement: %v", err)
+	}
+	check(slug, imgA, "A")
+	if _, err := fresh.PutProductMedia(ctx, slug, p, ProductReplace, []byte("B"), &imgA); err != nil {
+		t.Fatal(err)
+	}
+	check(slug, imgA, "")
+	check(slug, imgB, "B")
+	check(otherSlug, imgA, "A")
+	type outcome struct {
+		name string
+		err  error
+	}
+	results := make(chan outcome, 2)
+	for _, char := range []string{"c", "d"} {
+		go func() {
+			next := p
+			next.Image = "/images/products/upload-" + strings.Repeat(char, 64) + ".png"
+			_, err := fresh.PutProductMedia(ctx, slug, next, ProductReplace, []byte("winner"), &imgB)
+			results <- outcome{next.Image, err}
+		}()
+	}
+	first, second := <-results, <-results
+	if first.err != nil {
+		first, second = second, first
+	}
+	if first.err != nil || !errors.Is(second.err, ErrProductPrecondition) {
+		t.Fatalf("exactly one competing image edit should win: %v / %v", first.err, second.err)
+	}
+	check(slug, first.name, "winner")
+	check(slug, second.name, "")
+	p.Image = ""
+	if _, err := fresh.PutProductMedia(ctx, slug, p, ProductReplace, nil, &first.name); err != nil {
+		t.Fatal(err)
+	}
+	check(slug, first.name, "")
+	if _, err := db.DeleteProduct(ctx, otherSlug); err != nil {
+		t.Fatal(err)
+	}
+	check(otherSlug, imgA, "")
 }

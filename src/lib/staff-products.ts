@@ -3,7 +3,7 @@ import { accessToken } from './auth';
 import { formatHkd, parsePrice } from './custom-build';
 import { escape, photo } from './staff-markup';
 
-type ListedProduct = Product & { slug: string };
+type ListedProduct = Product & { slug: string; imageUploaded?: boolean };
 type Specification = Product['specifications'][number];
 type Ask = (title: string, copy: string, label: string, apply: () => void) => void;
 const signInLink = '<a class="staff-link" data-product-mfa hidden></a>';
@@ -55,11 +55,11 @@ function specificationRow([label, value]: Specification = ['', '']) {
 	</div>`;
 }
 
-function productForm(product?: ListedProduct) {
+function productForm(product: ListedProduct | undefined, image: string) {
 	return `<button type="button" class="staff-link staff-back" data-product-action="back">Back to products</button>
 		<div class="staff-section-heading">
 			<div class="staff-product">
-				${product?.image ? photo(product) : ''}
+				${product?.image ? photo({ ...product, image }) : ''}
 				<div><h2 tabindex="-1">${product ? `Edit ${escape(product.name)}` : 'Add product'}</h2>
 					${product ? `<p class="staff-muted">${escape(categoryNames.get(product.category) ?? product.category)} · ${escape(product.code)}</p>` : ''}
 				</div>
@@ -77,6 +77,15 @@ function productForm(product?: ListedProduct) {
 						<label>Short specification<input name="spec" required maxlength="200" value="${escape(product?.spec ?? '')}"></label>
 					</div>
 					${product ? '' : '<div class="staff-facts" data-compatibility></div>'}
+				</section>
+				<section class="staff-stack">
+					<h3>Product image</h3>
+					<img class="staff-product-image" data-image-preview alt="${escape(product?.imageAlt || 'Product image preview')}" ${image ? `src="${escape(image)}"` : 'hidden'}>
+					<label>Choose image<input name="productImage" type="file" accept=".jpg,.jpeg,.png,.webp" aria-describedby="staff-image-hint"></label>
+					<p class="staff-muted" id="staff-image-hint">JPEG, PNG or WebP, up to 5 MiB. Maximum 4096 pixels per side and 8 million pixels total.</p>
+					<p data-image-status role="status"></p>
+					<label>Alternative text<input name="imageAlt" maxlength="120" value="${escape(product?.imageAlt ?? '')}"></label>
+					<button type="button" class="staff-button" data-product-action="remove-image" ${image ? '' : 'disabled'}>Remove image</button>
 				</section>
 				<section class="staff-product-specs">
 					<div class="staff-section-heading">
@@ -106,11 +115,15 @@ function productFromForm(form: HTMLFormElement, existing?: ListedProduct): Produ
 	const specifications: Product['specifications'] = [first, ...rest];
 	const price = formatHkd(Number(data.get('price')));
 	const spec = text('spec');
-	if (existing) return { ...existing, price, spec, specifications };
+	const imageAlt = text('imageAlt');
+	if (existing) {
+		const { imageUploaded: _uploaded, ...fields } = existing;
+		return { ...fields, price, spec, specifications, imageAlt };
+	}
 	const category = categories.find(({ id }) => id === text('category'));
 	if (!category) throw new Error('Choose a product category.');
 	const kind = kinds[category.id];
-	return { category: category.id, kind, name: text('name'), code: text('code'), price, spec, specifications, match: compatibility(data, kind) };
+	return { imageAlt, category: category.id, kind, name: text('name'), code: text('code'), price, spec, specifications, match: compatibility(data, kind) };
 }
 
 function isListedProduct(value: unknown): value is ListedProduct {
@@ -118,6 +131,7 @@ function isListedProduct(value: unknown): value is ListedProduct {
 	const fields = ['slug', 'category', 'name', 'code', 'price', 'spec'] as const;
 	return fields.every((field) => typeof Reflect.get(value, field) === 'string') &&
 		(!('image' in value) || typeof value.image === 'string') &&
+		(!('imageUploaded' in value) || typeof value.imageUploaded === 'boolean') &&
 		Array.isArray(value.specifications) && value.specifications.length > 0 &&
 		value.specifications.every((row) => Array.isArray(row) && row.length === 2 && row.every((cell) => typeof cell === 'string'));
 }
@@ -128,12 +142,12 @@ class ProductRequestError extends Error {
 	}
 }
 
-function productRow(product: ListedProduct) {
+function productRow(product: ListedProduct, image: string) {
 	const name = escape(product.name);
 	const category = escape(categoryNames.get(product.category) ?? product.category);
 	return `<tr data-product-slug="${escape(product.slug)}">
 		<th scope="row"><div class="staff-product">
-			${photo(product)}
+			${photo({ ...product, image })}
 			<div><strong>${name}</strong><span class="staff-id staff-muted">${escape(product.code)}</span>
 				<span class="staff-product-mobile-category staff-muted">${category}</span></div>
 		</div></th>
@@ -154,6 +168,18 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 	const heading = '<h2 tabindex="-1">Products</h2>';
 	let products: ListedProduct[] = [];
 	let editing: ListedProduct | undefined;
+	let removeImage = false;
+	let previewUrl: string | undefined;
+	const releasePreview = () => {
+		if (previewUrl) URL.revokeObjectURL(previewUrl);
+		previewUrl = undefined;
+	};
+	signal.addEventListener('abort', releasePreview, { once: true });
+	const productImage = (item?: ListedProduct) => {
+		if (!item?.image) return '';
+		if (!item.imageUploaded) return item.image;
+		return `${baseUrl.replace(/\/$/, '')}/v1/products/${encodeURIComponent(item.slug)}/image/${encodeURIComponent(item.image.split('/').pop()!)}`;
+	};
 
 	const call = async (path: string, init?: RequestInit) => {
 		const token = await accessToken();
@@ -183,6 +209,7 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 	const focusHeading = () => section.querySelector('h2')?.focus();
 
 	const load = async (message = '', moveFocus = true) => {
+		releasePreview();
 		section.innerHTML = `${heading}<p role="status">Loading products…</p>`;
 		if (moveFocus) focusHeading();
 		try {
@@ -204,7 +231,7 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 					<table class="staff-table staff-stock staff-products-table"><thead><tr><th scope="col">Product</th>
 					<th scope="col" class="staff-secondary-column">Category</th>
 					<th scope="col" class="staff-product-price">Price</th><th scope="col" class="staff-product-actions">Actions</th></tr></thead>
-					<tbody>${products.map(productRow).join('')}</tbody></table>
+					<tbody>${products.map((item) => productRow(item, productImage(item))).join('')}</tbody></table>
 				</div>`;
 		} catch (error) {
 			if (signal.aborted) return;
@@ -228,8 +255,10 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 		section.querySelector<HTMLButtonElement>('[data-product-action="add-spec"]')!.disabled = count >= 30;
 	};
 	const edit = (product?: ListedProduct) => {
+		releasePreview();
+		removeImage = false;
 		editing = product;
-		section.innerHTML = productForm(product);
+		section.innerHTML = productForm(product, productImage(product));
 		showCompatibility();
 		updateSpecButtons();
 		focusHeading();
@@ -237,6 +266,26 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 
 	section.addEventListener('change', (event) => {
 		if (event.target instanceof HTMLSelectElement && event.target.name === 'category') showCompatibility();
+		if (!(event.target instanceof HTMLInputElement) || event.target.name !== 'productImage') return;
+		const file = event.target.files?.[0];
+		const preview = section.querySelector<HTMLImageElement>('[data-image-preview]')!;
+		const message = section.querySelector('[data-image-status]')!;
+		const remove = section.querySelector<HTMLButtonElement>('[data-product-action="remove-image"]')!;
+		releasePreview();
+		if (file && (!/\.(jpe?g|png|webp)$/i.test(file.name) || file.size > 5 * 1024 * 1024 || file.size === 0)) {
+			event.target.value = '';
+			message.textContent = 'Choose a non-empty JPEG, PNG or WebP up to 5 MiB.';
+		} else if (file) {
+			removeImage = false;
+			previewUrl = URL.createObjectURL(file);
+			message.textContent = 'Image selected. Save the product to upload it.';
+		} else {
+			message.textContent = '';
+		}
+		const source = previewUrl ?? (removeImage ? '' : productImage(editing));
+		if (source) preview.src = source;
+		else preview.removeAttribute('src');
+		preview.hidden = remove.disabled = !source;
 	}, { signal });
 
 	section.addEventListener('click', (event) => {
@@ -248,6 +297,17 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 			case 'add': edit(); break;
 			case 'edit': if (product) edit(product); break;
 			case 'back': void load(); break;
+			case 'remove-image': {
+				releasePreview();
+				removeImage = true;
+				section.querySelector<HTMLInputElement>('[name="productImage"]')!.value = '';
+				const preview = section.querySelector<HTMLImageElement>('[data-image-preview]')!;
+				preview.hidden = true;
+				preview.removeAttribute('src');
+				section.querySelector('[data-image-status]')!.textContent = 'Image will be removed when you save.';
+				control.disabled = true;
+				break;
+			}
 			case 'add-spec': {
 				const rows = section.querySelector('[data-specifications]')!;
 				rows.insertAdjacentHTML('beforeend', specificationRow());
@@ -291,16 +351,37 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 			const slug = editing?.slug ?? productSlug(product);
 			if (!slug) throw new Error('The product name must contain a letter or digit.');
 			if (!editing && products.some((item) => item.slug === slug)) throw new Error('A product with this name already exists.');
+			const image = form.querySelector<HTMLInputElement>('[name="productImage"]')?.files?.[0];
+			if (removeImage) {
+				product.image = '';
+				product.imageAlt = '';
+			}
+			const headers: Record<string, string> = { [editing ? 'If-Match' : 'If-None-Match']: '*' };
+			if (editing) headers['If-Product-Image'] = editing.image || '-';
+			let body: string | FormData = JSON.stringify(product);
+			if (image) {
+				const upload = new FormData();
+				upload.append('product', body);
+				upload.append('image', image);
+				body = upload;
+				form.querySelector('[data-image-status]')!.textContent = 'Uploading image…';
+			} else {
+				headers['Content-Type'] = 'application/json';
+			}
 			fields.disabled = true;
 			back.disabled = true;
 			await call(`/v1/admin/products/${encodeURIComponent(slug)}`, {
 				method: 'PUT',
-				headers: { 'Content-Type': 'application/json', [editing ? 'If-Match' : 'If-None-Match']: '*' },
-				body: JSON.stringify(product),
+				headers,
+				body,
 			});
 			if (!signal.aborted) await load('Product saved.');
 		} catch (error) {
-			if (!signal.aborted) showError(error);
+			if (!signal.aborted) {
+				const message = form.querySelector('[data-image-status]');
+				if (message?.textContent === 'Uploading image…') message.textContent = '';
+				showError(error);
+			}
 		} finally {
 			fields.disabled = false;
 			back.disabled = false;

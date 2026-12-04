@@ -152,3 +152,8 @@ a.staff-metric:hover { background: var(--color-hover); }
 	.staff-product-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.staff-product-spec button { justify-self: start; }
 }
+
+.staff-product-image { display: block; width: 100%; max-width: 240px; height: 160px; object-fit: contain; border-radius: 6px; background: var(--color-surface-raised); }
+.staff-product-image[hidden] { display: none; }
+.staff-product-editor input[type="file"] { max-width: 100%; }
+.staff-product-editor [data-product-action="remove-image"] { justify-self: start; }
