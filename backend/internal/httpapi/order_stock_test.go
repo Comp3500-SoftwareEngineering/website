@@ -89,7 +89,7 @@ func TestOrderStockAcceptAndDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, item := range doc.Data.Stock {
-		if item.Slug == tracked && (item.Movements[0].OnHand != 0 || item.Movements[0].Reserved != 2) {
+		if item.Slug == tracked && (item.Movements[0].OnHand != 0 || item.Movements[0].Reserved != 2 || !strings.HasPrefix(item.Movements[0].Label, "Reserved for order · ORD-")) {
 			t.Fatalf("a movement records the change, not the totals: %+v", item.Movements[0])
 		}
 	}
