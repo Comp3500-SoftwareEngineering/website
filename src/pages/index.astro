@@ -1,23 +1,172 @@
 ---
+import { Image } from 'astro:assets';
+import BackToTop from '../components/BackToTop.astro';
+import Searchwindow from '../components/Searchwindow.astro';
+import { categories, products, productSlug } from '../data/products';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import ProductGrid from '../components/ProductGrid.astro';
-import CategoryNav from '../components/CategoryNav.astro';
-import { latestProducts, products } from '../data/products';
-const featuredProducts = products.filter((product) => product.featured);
+import { storefrontHome } from '../lib/storefront-home';
+import northImage from '../../public/images/products/north.webp';
+import '../styles/ac-prototype.css';
+
+const navigation = [
+	{ href: '/products/', name: 'Components' },
+	{ href: '/build/', name: 'PC Builder' },
+	{ href: '/login/', name: 'Account' },
+];
+
+const spotlight = products.find((product) => product.image === '/images/products/north.webp');
+
+const tiles = [
+	{ id: 'graphics', image: 'rtx4070-super-angle', tone: 'sage' },
+	{ id: 'processors', image: 'ryzen-7800x3d', tone: 'sand' },
+	{ id: 'cases', image: 'north', tone: 'stone' },
+	{ id: 'motherboards', image: 'b650-steel-legend-wifi', tone: 'mist' },
+	{ id: 'storage', image: '990-pro', tone: 'sand' },
+	{ id: 'power', image: 'corsair-rm850e', tone: 'stone' },
+	{ id: 'memory', image: 'flare-x5-32gb', tone: 'mist' },
+	{ id: 'cooling', image: 'arctic-liquid-freezer-iii-240', tone: 'sage' },
+];
+
+const featuredImages = new Set([
+	'/images/products/ryzen-7800x3d.webp',
+	'/images/products/rtx4070-super-angle.webp',
+	'/images/products/990-pro.webp',
+	'/images/products/north.webp',
+]);
+const featured = products.filter((product) => product.image && featuredImages.has(product.image));
+if (featured.length < featuredImages.size) {
+	const replacements = products.filter((product) => product.image && !featuredImages.has(product.image));
+	featured.push(...replacements.slice(0, featuredImages.size - featured.length));
+}
 ---
-<BaseLayout>
-	<div class="bg-secondary"><div class="shell py-2"><CategoryNav horizontal /></div></div>
-	<div class="shell py-6 sm:py-10">
-		<section id="latest">
-			<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
-				<div><h1 class="brand-heading m-0 text-3xl font-650 tracking-tight sm:text-4xl">PC components</h1><p class="mb-0 mt-3 text-sm text-muted">Browse processors, graphics cards and other parts. Prices are indicative project data.</p></div>
-				<a href="/products/" class="btn-action">Browse components<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></a>
+
+<BaseLayout
+	title="4RC | PC components and custom builds"
+	bodyClass="ac-page"
+	mainClass="ac-shell"
+	viewport="width=device-width, initial-scale=1, viewport-fit=cover"
+>
+	<header slot="header" class="ac-header">
+		<div class="ac-shell ac-header-row">
+			<a href={storefrontHome} class="ac-brand" aria-label="4RC home">
+				<img src="/images/4rc-logo.svg" width="102" height="34" alt="" />
+			</a>
+			<nav class="ac-desktop-nav" aria-label="Main navigation">
+				{navigation.map(({ href, name }) => <a href={href}>{name}</a>)}
+			</nav>
+			<details class="ac-disclosure">
+				<summary>
+					<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+					Menu
+				</summary>
+				<nav aria-label="Main navigation">
+					{navigation.map(({ href, name }) => <a href={href}>{name}</a>)}
+				</nav>
+			</details>
+			<form action="/products/" role="search" class="ac-search">
+				<label for="site-search" class="sr-only">Search components</label>
+				<input id="site-search" type="search" name="q" placeholder="Search components" />
+				<button type="submit" aria-label="Search products">
+					<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
+				</button>
+			</form>
+		</div>
+		<Searchwindow />
+	</header>
+	<section class="ac-hero" aria-labelledby="ac-title">
+		<div class="ac-hero-copy">
+			<p class="ac-eyebrow">PC components</p>
+			<h1 id="ac-title">Build your<br />next PC.</h1>
+			<p class="ac-intro">Browse hardware, check compatibility and plan your custom build.</p>
+			<div class="ac-actions">
+				<a href="/build/" class="ac-action ac-primary">
+					Open PC Builder
+					<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 18 18 6M9 6h9v9" /></svg>
+				</a>
+				<a href="/products/" class="ac-action ac-secondary">
+					Browse parts
+					<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
+				</a>
 			</div>
-			<ProductGrid products={latestProducts} />
-		</section>
-		<section class="mt-12">
-			<h2 class="brand-heading section-heading mb-5">Motherboards & cooling</h2>
-			<div class="catalogue-panel"><ProductGrid products={featuredProducts} presentation="list" /></div>
-		</section>
-	</div>
+		</div>
+		<a href={spotlight ? `/products/${productSlug(spotlight)}/` : '/products/?category=cases'} class="ac-spotlight">
+			<div class="ac-spotlight-image">
+				<Image
+					src={northImage}
+					widths={[360, 540, 800, 1000]}
+					sizes="(min-width: 85rem) 650px, (min-width: 48rem) 49vw, 92vw"
+					alt={spotlight ? 'Black PC case with a slatted wood front' : ''}
+					format="webp"
+					loading="eager"
+					fetchpriority="high"
+				/>
+			</div>
+			<span class="ac-spotlight-caption">
+				<span><small>{spotlight ? 'Featured case' : 'Components'}</small><strong>{spotlight?.name ?? 'Browse PC cases'}</strong></span>
+				<span class="ac-arrow" aria-hidden="true">↗</span>
+			</span>
+		</a>
+	</section>
+	<section class="ac-section ac-categories" aria-labelledby="ac-categories">
+		<div class="ac-section-head">
+			<h2 id="ac-categories">Browse by category</h2>
+			<a href="/products/" class="ac-text-link">
+				All components
+				<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
+			</a>
+		</div>
+		<ul class="ac-bento" role="list">
+			{tiles.map(({ id, image, tone }) => (
+				<li>
+					<a href={'/products/?category=' + id} class:list={['ac-tile', 'ac-' + tone]}>
+						<h3>{categories.find((category) => category.id === id)?.name}</h3>
+						<span class="ac-arrow" aria-hidden="true">↗</span>
+						<img src={'/images/products/' + image + '.webp'} alt="" loading="lazy" decoding="async" />
+					</a>
+				</li>
+			))}
+		</ul>
+	</section>
+	{featured.length > 0 && <section class="ac-section ac-featured" aria-labelledby="ac-featured">
+		<div class="ac-section-head">
+			<div>
+				<h2 id="ac-featured">Featured components</h2>
+				<p>Prices are indicative project data.</p>
+			</div>
+		</div>
+		<ul class="ac-products" role="list">
+			{featured.map((product) => (
+				<li>
+					<a href={'/products/' + productSlug(product) + '/'} class="ac-product">
+						<div class="ac-product-image">
+							<img src={product.image} alt="" loading="lazy" decoding="async" />
+						</div>
+						<div class="ac-product-copy">
+							<p>{categories.find((category) => category.id === product.category)?.name}</p>
+							<h3>{product.name}</h3>
+							<strong>{product.price}</strong>
+							<span class="ac-arrow" aria-hidden="true">↗</span>
+						</div>
+					</a>
+				</li>
+			))}
+		</ul>
+	</section>}
+	<BackToTop slot="after-footer" focusTarget="top" />
 </BaseLayout>
+
+<script>
+	document.addEventListener('astro:page-load', () => {
+		const disclosure = document.querySelector<HTMLDetailsElement>('.ac-disclosure');
+		if (!disclosure) return;
+		disclosure.onkeydown = (event) => {
+			if (event.key !== 'Escape' || !disclosure.open) return;
+			disclosure.open = false;
+			disclosure.querySelector('summary')?.focus();
+		};
+	});
+
+	matchMedia('(min-width: 48rem)').addEventListener('change', ({ matches }) => {
+		if (matches) document.querySelector('.ac-disclosure')?.removeAttribute('open');
+	});
+</script>
