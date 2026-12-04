@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/order"
+	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/staff"
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/store"
 )
 
@@ -79,9 +80,18 @@ func (s *testOrders) UpdateOrderStatus(_ context.Context, id, from, to string) (
 
 func TestOrderWorkflow(t *testing.T) {
 	db := &testOrders{values: make(map[string]order.Order)}
-	e := setupWith(t, store.NewMemory(), func(s *Server) {
+	mem := store.NewMemory()
+	sample, err := staff.Seed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mem.PutStaff(t.Context(), store.NoVersion, sample); err != nil {
+		t.Fatal(err)
+	}
+	e := setupWith(t, mem, func(s *Server) {
 		s.Orders = db
-		s.ProductsJSON = []byte(`{"products":[{"slug":"ryzen-5-7600","name":"Ryzen 5 7600","price":"HK$ 1,399"},{"slug":"ssd","name":"SSD","price":"HK$ 700"}]}`)
+		s.Staff = mem
+		s.ProductsJSON = []byte(`{"products":[{"slug":"amd-ryzen-7-7800x3d","name":"AMD Ryzen 7 7800X3D","price":"HK$ 2,799"},{"slug":"ssd","name":"SSD","price":"HK$ 700"}]}`)
 	})
 	user := e.tokenWith("customer", "aal1", []map[string]any{{"method": "oauth"}})
 	other := e.token("other")
@@ -90,7 +100,7 @@ func TestOrderWorkflow(t *testing.T) {
 	staff := e.tokenClaims("staff", "aal2", []map[string]any{{"method": "totp"}}, map[string]any{"app_metadata": map[string]any{"role": "staff"}})
 	selfAssigned := e.tokenClaims("pretender", "aal2", []map[string]any{{"method": "totp"}}, map[string]any{"user_metadata": map[string]any{"role": "admin"}})
 	headers := map[string]string{"Content-Type": "application/json", "Idempotency-Key": "new-order-for-tests"}
-	body := `{"items":[{"slug":"ssd","quantity":1},{"slug":"ryzen-5-7600","quantity":2}]}`
+	body := `{"items":[{"slug":"ssd","quantity":1},{"slug":"amd-ryzen-7-7800x3d","quantity":2}]}`
 	wantStatus := func(r resp, status int) {
 		t.Helper()
 		if r.status != status {
@@ -129,18 +139,30 @@ func TestOrderWorkflow(t *testing.T) {
 	}
 	wantStatus(e.do("POST", "/v1/orders", "", body, headers), http.StatusUnauthorized)
 	wantStatus(e.do("GET", "/v1/orders", "not-a-token", "", nil), http.StatusUnauthorized)
+	const staffPath = "/v1/staff/data"
+	before := e.do("GET", staffPath, staff, "", nil)
+	wantStatus(before, http.StatusOK)
+	checkStaffData := func(action string) {
+		t.Helper()
+		after := e.do("GET", staffPath, staff, "", nil)
+		wantStatus(after, http.StatusOK)
+		if after.body != before.body {
+			t.Fatalf("%s changed sample orders or stock", action)
+		}
+	}
 	r := e.do("POST", "/v1/orders", user, body, headers)
 	wantStatus(r, http.StatusCreated)
+	checkStaffData("placing a customer order")
 	var created order.Order
 	if err := json.Unmarshal([]byte(r.body), &created); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(created.ID, "ORD-") || r.header.Get("Location") != "/v1/orders/"+created.ID ||
-		created.UserID != "customer" || created.Total != 3498 || created.Status != order.Pending ||
-		created.CreatedAt.IsZero() || len(created.Items) != 2 || created.Items[0].UnitPrice != 1399 {
+		created.UserID != "customer" || created.Total != 6298 || created.Status != order.Pending ||
+		created.CreatedAt.IsZero() || len(created.Items) != 2 || created.Items[0].UnitPrice != 2799 {
 		t.Fatalf("unexpected order: %+v", created)
 	}
-	permuted := `{"items":[{"slug":"ryzen-5-7600","quantity":2},{"slug":"ssd","quantity":1}]}`
+	permuted := `{"items":[{"slug":"amd-ryzen-7-7800x3d","quantity":2},{"slug":"ssd","quantity":1}]}`
 	retry := e.do("POST", "/v1/orders", user, permuted, headers)
 	wantStatus(retry, http.StatusOK)
 	if retry.body != r.body {
@@ -177,10 +199,15 @@ func TestOrderWorkflow(t *testing.T) {
 		t.Fatalf("admin cannot see order: %s", r.body)
 	}
 	wantStatus(e.do("PATCH", statusPath, admin, `{"status":"reserved"}`, headers), http.StatusUnprocessableEntity)
-	wantStatus(e.do("PATCH", statusPath, googleAdmin, cancel, headers), http.StatusOK)
+	cancelled := e.do("PATCH", statusPath, googleAdmin, cancel, headers)
+	wantStatus(cancelled, http.StatusOK)
 	wantStatus(e.do("PATCH", statusPath, admin, cancel, headers), http.StatusOK)
-	if r := e.do("GET", path, user, "", nil); !strings.Contains(r.body, `"status":"cancelled"`) {
-		t.Fatalf("customer should see updated status: %s", r.body)
+	checkStaffData("cancelling a customer order")
+	wantStatus(e.do("DELETE", staffPath, staff, "", nil), http.StatusOK)
+	afterReset := e.do("GET", path, user, "", nil)
+	wantStatus(afterReset, http.StatusOK)
+	if afterReset.body != cancelled.body || !strings.Contains(afterReset.body, `"status":"cancelled"`) {
+		t.Fatalf("resetting sample data changed the cancelled customer order: %s", afterReset.body)
 	}
 	second := e.do("POST", "/v1/orders", other, body, headers)
 	wantStatus(second, http.StatusCreated)
