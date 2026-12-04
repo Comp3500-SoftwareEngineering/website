@@ -109,7 +109,7 @@ try {
 	admin('reload');
 	admin('wait', '--fn', 'document.querySelector("#staff-content .staff-badge")?.textContent === "Cancelled"');
 	capture(admin, '05-cancelled-after-refresh');
-	console.log(`Customer placed ${id}; admin found it in Overview, viewed and cancelled it; both the order and cancellation survived refresh.`);
+	console.log(`Customer placed ${id}; admin viewed and cancelled it; both the order and cancellation survived refresh.`);
 } finally {
 	customer('close');
 	admin('close');
