@@ -56,7 +56,7 @@ import '../../styles/staff.css';
 		const page = document.querySelector('#staff-demo');
 		if (!page) return;
 		const token = await accessToken().catch(() => null);
-		if (!page.isConnected || !hasStaffAccess(token)) return;
+		if (!page.isConnected || !hasStaffAccess(token)) {navigate('/404'); return;}
 		if (tokenClaims(token)?.app_metadata?.role !== 'admin') page.querySelector('[href="#customer-orders"]')?.remove();
 		const notice = (title: string, text: string) => {
 			const content = page.querySelector('#staff-content');
