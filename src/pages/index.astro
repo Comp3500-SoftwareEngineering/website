@@ -15,7 +15,6 @@ const navigation = [
 ];
 
 const spotlight = products.find((product) => product.image === '/images/products/north.webp');
-if (!spotlight) throw new Error('The homepage spotlight needs the Fractal Design North catalogue entry.');
 
 const tiles = [
 	{ id: 'graphics', image: 'rtx4070-super-angle', tone: 'sage' },
@@ -35,6 +34,10 @@ const featuredImages = new Set([
 	'/images/products/north.webp',
 ]);
 const featured = products.filter((product) => product.image && featuredImages.has(product.image));
+if (featured.length < featuredImages.size) {
+	const replacements = products.filter((product) => product.image && !featuredImages.has(product.image));
+	featured.push(...replacements.slice(0, featuredImages.size - featured.length));
+}
 ---
 
 <BaseLayout
@@ -86,20 +89,20 @@ const featured = products.filter((product) => product.image && featuredImages.ha
 				</a>
 			</div>
 		</div>
-		<a href={'/products/' + productSlug(spotlight) + '/'} class="ac-spotlight">
+		<a href={spotlight ? `/products/${productSlug(spotlight)}/` : '/products/?category=cases'} class="ac-spotlight">
 			<div class="ac-spotlight-image">
 				<Image
 					src={northImage}
 					widths={[360, 540, 800, 1000]}
 					sizes="(min-width: 85rem) 650px, (min-width: 48rem) 49vw, 92vw"
-					alt="Black PC case with a slatted wood front"
+					alt={spotlight ? 'Black PC case with a slatted wood front' : ''}
 					format="webp"
 					loading="eager"
 					fetchpriority="high"
 				/>
 			</div>
 			<span class="ac-spotlight-caption">
-				<span><small>Featured case</small><strong>{spotlight.name}</strong></span>
+				<span><small>{spotlight ? 'Featured case' : 'Components'}</small><strong>{spotlight?.name ?? 'Browse PC cases'}</strong></span>
 				<span class="ac-arrow" aria-hidden="true">↗</span>
 			</span>
 		</a>
@@ -124,7 +127,7 @@ const featured = products.filter((product) => product.image && featuredImages.ha
 			))}
 		</ul>
 	</section>
-	<section class="ac-section ac-featured" aria-labelledby="ac-featured">
+	{featured.length > 0 && <section class="ac-section ac-featured" aria-labelledby="ac-featured">
 		<div class="ac-section-head">
 			<div>
 				<h2 id="ac-featured">Featured components</h2>
@@ -148,7 +151,7 @@ const featured = products.filter((product) => product.image && featuredImages.ha
 				</li>
 			))}
 		</ul>
-	</section>
+	</section>}
 	<BackToTop slot="after-footer" focusTarget="top" />
 </BaseLayout>
 

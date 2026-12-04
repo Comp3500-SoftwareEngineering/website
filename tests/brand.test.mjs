@@ -37,6 +37,10 @@ test('storefront home links use the A+C root route', () => {
 test('the old prototype route redirects instead of rendering a second homepage', () => {
 	expect(existsSync(new URL('../src/pages/ac-prototype.astro', import.meta.url))).toBe(false);
 	expect(read('astro.config.mjs')).toContain("'/ac-prototype': '/'");
+	const redirects = read('public/_redirects').split(/\r?\n/);
+	for (const route of ['/ac-prototype', '/ac-prototype/']) {
+		expect(redirects.filter((rule) => rule.split(/\s+/)[0] === route)).toEqual([`${route} / 308`]);
+	}
 });
 
 test('the staff page does not repeat the logo the header already shows', () => {

@@ -9,6 +9,23 @@ const check = (source = '') => browser('eval', `(() => {
 	if (window.navigationProbe.document !== document || window.navigationProbe.time !== performance.timeOrigin) throw Error('Full-page reload');
 	${source}
 })()`);
+const clickInView = (selector) => {
+	check(`
+		const target = document.querySelector(${JSON.stringify(selector)});
+		if (!target) throw Error('Missing click target: ' + ${JSON.stringify(selector)});
+		target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+		const { left, right, top, bottom } = target.getBoundingClientRect();
+		const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+		if (!target.contains(hit)) throw Error('Click target is outside the viewport or covered: ' + ${JSON.stringify(selector)});
+	`);
+	browser('click', selector);
+};
+const homeReady = "location.pathname === '/' && document.querySelector('#ac-title')";
+const openHomeMenu = () => {
+	browser('focus', '.ac-disclosure summary');
+	browser('press', 'Enter');
+	wait("document.querySelector('.ac-disclosure').open");
+};
 const search = (query, count) => {
 	browser('fill', '#site-search', query);
 	browser('find', 'role', 'button', 'click', '--name', 'Search products');
@@ -16,10 +33,19 @@ const search = (query, count) => {
 	check(`if (document.querySelectorAll('[data-product]:not([hidden])').length !== ${count}) throw Error('Incorrect search results');`);
 };
 
+let stage = 'homepage navigation';
 try {
-	browser('open', `${baseUrl}/ac-prototype/`);
-	wait("location.pathname === '/' && document.readyState === 'complete' && document.querySelector('#ac-title')");
+	for (const route of ['/ac-prototype', '/ac-prototype/']) {
+		browser('open', baseUrl + route);
+		wait(`${homeReady} && document.readyState === 'complete'`);
+	}
 	browser('eval', 'window.navigationProbe = { document, time: performance.timeOrigin };');
+	const featuredCase = products.find((product) => product.image === '/images/products/north.webp');
+	if (featuredCase) check(`
+		const spotlight = document.querySelector('.ac-spotlight');
+		if (spotlight.getAttribute('href') !== ${JSON.stringify(`/products/${productSlug(featuredCase)}/`)}) throw Error('Wrong spotlight destination');
+		if (spotlight.querySelector('strong').textContent !== ${JSON.stringify(featuredCase.name)}) throw Error('Wrong spotlight product');
+	`);
 	for (const width of [320, 390, 768, 1440]) {
 		browser('set', 'viewport', String(width), '1000');
 		check(`
@@ -39,15 +65,29 @@ try {
 	browser('click', '.ac-desktop-nav a[href="/products/"]');
 	wait("location.pathname === '/products/'");
 	browser('click', 'header a[aria-label="4RC home"]');
-	wait("location.pathname === '/' && document.querySelector('#ac-title')");
+	wait(homeReady);
 	check();
 	browser('set', 'viewport', '390', '844');
-	browser('focus', '.ac-disclosure summary');
-	browser('press', 'Enter');
-	wait("document.querySelector('.ac-disclosure').open");
+	openHomeMenu();
 	browser('press', 'Escape');
 	check("if (document.querySelector('.ac-disclosure').open || !document.activeElement.matches('.ac-disclosure summary')) throw Error('Home menu did not close and restore focus');");
+	for (const [path, ready] of [['/login/', '#login-card'], ['/build/', '#custom-build:not([inert])']]) {
+		openHomeMenu();
+		browser('click', `.ac-disclosure nav a[href="${path}"]`);
+		wait(`location.pathname === ${JSON.stringify(path)} && document.querySelector(${JSON.stringify(ready)})`);
+		clickInView('footer nav[aria-label="Footer navigation"] a[href="/"]');
+		wait(homeReady);
+		check();
+	}
 	browser('set', 'viewport', '1440', '1000');
+	browser('click', '.ac-secondary');
+	wait("location.pathname === '/products/' && document.querySelector('#result-count')");
+	browser('click', 'nav[aria-label="Breadcrumb"] a[href="/"]');
+	wait(homeReady);
+	check();
+	console.log('Homepage navigation smoke passed (legacy URLs, desktop logo, mobile Account and PC Builder, footer Home and catalogue breadcrumb).');
+
+	stage = 'catalogue layout';
 	browser('click', '.ac-secondary');
 	wait("location.pathname === '/products/' && document.querySelector('#result-count')?.textContent === 'Products: 32'");
 	check(`
@@ -79,12 +119,13 @@ try {
 	browser('set', 'viewport', '1440', '1000');
 	browser('eval', 'scrollTo(0, 0)');
 	for (const product of products) {
+		const route = `/products/${productSlug(product)}/`;
+		stage = `catalogue sweep ${route}`;
 		// Chrome limits history updates (see ui.bombadil.sh), so space the clicks out.
 		browser('wait', '500');
 		browser('click', 'header nav a[href="/products/"]');
 		wait("!location.search && document.querySelector('#result-count')?.textContent === 'Products: 32'");
-		const route = `/products/${productSlug(product)}/`;
-		browser('click', `main .product-link[href="${route}"]`);
+		clickInView(`main .product-link[href="${route}"]`);
 		wait(`location.pathname === ${JSON.stringify(route)} && document.querySelector('main h1')?.textContent === ${JSON.stringify(product.name)}`);
 		check(`if (document.title !== ${JSON.stringify(`${product.name} | Comp3500-SoftwareEngineering`)}) throw Error('Stale page title');`);
 		for (const width of [320, 1440]) {
@@ -105,6 +146,8 @@ try {
 		wait(`location.pathname === '/products/' && new URLSearchParams(location.search).get('category') === '${product.category}' && document.querySelector('#result-count')?.textContent === 'Products: 4'`);
 		check();
 	}
+	console.log(`Catalogue sweep passed (all ${products.length} product routes).`);
+	stage = 'catalogue search, history and categories';
 	browser('click', '.category-nav [data-category=""]');
 	wait("!location.search && document.querySelector('#result-count')?.textContent === 'Products: 32'");
 	search('Intel', 2);
@@ -115,7 +158,7 @@ try {
 	browser('forward');
 	wait("document.querySelector('#site-search')?.value === 'NVIDIA' && document.querySelector('#result-count')?.textContent === 'Products: 2'");
 	check();
-	browser('click', 'main .product-link[href^="/products/geforce-rtx-4060-ti/"]');
+	clickInView('main .product-link[href^="/products/geforce-rtx-4060-ti/"]');
 	wait("document.querySelector('[data-catalogue-return]')?.textContent.includes('search results')");
 	browser('click', '[data-catalogue-return]');
 	wait("location.pathname === '/products/' && document.querySelector('#catalogue-heading')?.textContent === 'All components' && document.querySelector('#site-search')?.value === 'NVIDIA' && document.querySelector('#result-count')?.textContent === 'Products: 2'");
@@ -189,16 +232,17 @@ try {
 		browser('eval', 'window.navigationProbe = { document, time: performance.timeOrigin };');
 		check(`if (!document.querySelector('.category-browser [data-category="${category === 'unknown' ? '' : category}"]')?.hasAttribute('aria-current')) throw Error('Incorrect direct-load category');`);
 	}
+	stage = 'PC Builder and responsive summary';
 	browser('set', 'viewport', '390', '844');
 	browser('click', 'header nav a[href="/build/"]');
 	wait("document.querySelector('#build-match-status')?.textContent === 'Incomplete'");
 	browser('click', '[data-slot="processors"] [data-select-slot]');
 	check("if (document.activeElement.id !== 'picker-slot') throw Error('Picker did not receive focus');");
-	browser('click', '[data-part="ryzen-5-7600"]');
+	clickInView('[data-part="ryzen-5-7600"]');
 	wait("document.querySelector('#build-total')?.textContent === 'HK$ 1,399'");
 	browser('set', 'viewport', '1280', '600');
 	browser('click', '[data-slot="processors"] [data-select-slot]');
-	browser('click', '[data-part="amd-ryzen-7-7800x3d"]');
+	clickInView('[data-part="amd-ryzen-7-7800x3d"]');
 	wait("document.querySelector('#build-total')?.textContent === 'HK$ 2,799'");
 	browser('click', '#build-next');
 	wait("document.querySelector('#build-summary') && !document.querySelector('#build-summary').hidden");
@@ -219,8 +263,13 @@ try {
 	}
 	console.log(`Navigation passed for ${products.length} product routes, repeated search, history, mobile categories and responsive layouts.`);
 } catch (error) {
-	console.error(browser('eval', `({ url: location.href, category: document.querySelector('#catalogue-heading')?.textContent, count: document.querySelector('#result-count')?.textContent })`));
-	console.error(browser('console'));
-	console.error(browser('errors'));
+	console.error(`Navigation failed during ${stage}.`);
+	try {
+		console.error(browser('eval', `({ url: location.href, category: document.querySelector('#catalogue-heading')?.textContent, count: document.querySelector('#result-count')?.textContent })`));
+		console.error(browser('console'));
+		console.error(browser('errors'));
+	} catch (diagnosticsError) {
+		console.error(`Browser diagnostics unavailable: ${diagnosticsError.message}`);
+	}
 	throw error;
 }
