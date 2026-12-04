@@ -84,6 +84,15 @@ func TestOrderStockAcceptAndDelete(t *testing.T) {
 	first := placed(line(tracked, 2))
 	second := placed(line(tracked, 2))
 	check("two orders reserve stock", reserved(), start+4)
+	doc, err := stocks.GetStaff(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range doc.Data.Stock {
+		if item.Slug == tracked && (item.Movements[0].OnHand != 0 || item.Movements[0].Reserved != 2) {
+			t.Fatalf("a movement records the change, not the totals: %+v", item.Movements[0])
+		}
+	}
 
 	r := place(line(tracked, 9))
 	check("over the available stock is refused", r.status, http.StatusConflict)
@@ -111,4 +120,10 @@ func TestOrderStockAcceptAndDelete(t *testing.T) {
 	check("delete a cancelled order", remove(admin, first.ID), http.StatusNoContent)
 	check("delete it again", remove(admin, first.ID), http.StatusNotFound)
 	check("delete releases nothing twice", reserved(), start+2)
+
+	third := placed(line(tracked, 1))
+	check("reset the sample", e.do("DELETE", "/v1/staff/data", admin, "", nil).status, http.StatusOK)
+	check("the reset restores the sample count", reserved(), start)
+	check("cancel an order placed before the reset", patch(third.ID, order.Cancelled), http.StatusOK)
+	check("it releases none of the sample's reservations", reserved(), start)
 }

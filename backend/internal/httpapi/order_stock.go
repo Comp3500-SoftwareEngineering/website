@@ -50,14 +50,15 @@ func (s *Server) moveStock(ctx context.Context, orderID string, lines []order.It
 			if available := item.OnHand - item.Reserved; change == reserveStock && line.Quantity > available {
 				return nil, &shortStock{line.Name, max(available, 0)}
 			}
-			item.Reserved = max(item.Reserved+int(change)*line.Quantity, 0)
+			before := item.Reserved
+			item.Reserved = max(before+int(change)*line.Quantity, 0)
 			kind := "Reserved for order"
 			if change == releaseStock {
 				kind = "Reservation released"
 			}
 			item.Movements = slices.Insert(item.Movements, 0, staff.Movement{
 				Type: kind, Date: time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), Actor: "Customer order",
-				Label: fmt.Sprintf("%s: %d", orderID, line.Quantity), OnHand: item.OnHand, Reserved: item.Reserved,
+				Label: fmt.Sprintf("%s: %d", orderID, line.Quantity), Reserved: item.Reserved - before,
 			})
 			item.Movements = item.Movements[:min(len(item.Movements), maxStockMovements)]
 			tracked = append(tracked, line.Selection)

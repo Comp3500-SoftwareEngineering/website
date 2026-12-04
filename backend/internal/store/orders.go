@@ -19,6 +19,7 @@ type OrderStore interface {
 	ClaimHold(ctx context.Context, id string) ([]order.Selection, error)
 	RestoreHold(ctx context.Context, id string, held []order.Selection) error
 	DeleteCancelledOrder(ctx context.Context, id string) error
+	ClearHolds(ctx context.Context) error
 }
 
 var ErrOrderNotFound = errors.New("store: order not found")
@@ -146,4 +147,12 @@ func (m *Mongo) DeleteCancelledOrder(ctx context.Context, id string) error {
 		return ErrOrderNotFound
 	}
 	return ErrConflict
+}
+
+func (m *Mongo) ClearHolds(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+
+	_, err := m.orders().UpdateMany(ctx, bson.M{"held": bson.M{"$exists": true}}, bson.M{"$unset": bson.M{"held": ""}})
+	return err
 }

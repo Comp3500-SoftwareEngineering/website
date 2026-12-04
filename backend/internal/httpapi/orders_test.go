@@ -104,6 +104,16 @@ func (s *testOrders) RestoreHold(_ context.Context, id string, held []order.Sele
 	return nil
 }
 
+func (s *testOrders) ClearHolds(context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, value := range s.values {
+		value.Held = nil
+		s.values[id] = value
+	}
+	return nil
+}
+
 func (s *testOrders) DeleteCancelledOrder(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

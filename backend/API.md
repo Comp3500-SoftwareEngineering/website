@@ -54,7 +54,7 @@ Deletes the caller's saved builds. `204`, and a second call does nothing. The us
 
 Order endpoints require `STORE=mongo`. The API stores orders in the `orders` collection. Order details include the catalogue name and price at the time of purchase. Prices and totals are integers in whole HKD. Clearing saved builds through `DELETE /v1/me` leaves the order history available.
 
-The staff portal manages sample orders and stock through `/v1/staff/data`. Placing a customer order reserves stock for each product that has a stock record there, and cancelling the order releases what it reserved, once. Products without a stock record can be ordered and are not counted. Accepted orders keep their reservation. Resetting the sample data preserves customer orders and puts the stock counts back to the sample.
+The staff portal manages sample orders and stock through `/v1/staff/data`. Placing a customer order reserves stock for each product that has a stock record there, and cancelling the order releases what it reserved, once. Products without a stock record can be ordered and are not counted. Accepted orders keep their reservation. Resetting the sample data preserves customer orders, puts the stock counts back to the sample and forgets what existing orders had reserved, so cancelling one of them afterwards releases nothing.
 
 #### `POST /v1/orders`
 
