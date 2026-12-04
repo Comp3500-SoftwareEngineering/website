@@ -79,7 +79,7 @@ try {
 			wait("document.querySelector('#staff-confirm:modal')");
 			check(`
 				const { left, right, top, bottom } = document.querySelector('#staff-confirm').getBoundingClientRect();
-				const gaps = [left, innerWidth - right, top, innerHeight - bottom];
+				const gaps = [left, document.documentElement.clientWidth - right, top, document.documentElement.clientHeight - bottom];
 				if (Math.abs(gaps[0] - gaps[1]) > 1 || Math.abs(gaps[2] - gaps[3]) > 1 || Math.min(...gaps) < 16) {
 					throw Error(${JSON.stringify(`${trigger} at ${width} × ${height} has uneven or insufficient dialog margins: `)} + gaps.join(', '));
 				}
