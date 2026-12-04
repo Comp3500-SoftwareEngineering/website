@@ -27,6 +27,8 @@ function signIn(browser, email) {
 }
 
 try {
+	customer('open', `${site}/orders/`);
+	customer('wait', '--fn', 'document.querySelector("#orders-login")?.checkVisibility()');
 	signIn(customer, process.env.DEV_EMAIL ?? 'dev@example.com');
 	customer('wait', '--fn', 'document.querySelector("#dev-account")?.checkVisibility()');
 	customer('click', "header nav a[href='/build/']");
@@ -52,6 +54,43 @@ try {
 	assert.match(confirmation, /HK\$ 1,399/);
 	assert.equal(customer('eval', 'document.querySelector("#place-order").disabled').trim(), 'true');
 	capture(customer, '02-confirmation');
+
+	const detailsVisible = 'document.querySelector("#order-details")?.checkVisibility()';
+	customer('click', '#place-order-view');
+	customer('wait', '--fn', detailsVisible);
+	assert.equal(JSON.parse(customer('eval', 'new URLSearchParams(location.search).get("id")')), id);
+	const customerDetails = customer('get', 'text', '#order-details');
+	assert.match(customerDetails, /Ryzen 5 7600/);
+	assert.match(customerDetails, /1 × HK\$ 1,399/);
+	assert.match(customerDetails, /Order total\s+HK\$ 1,399/);
+	assert.match(customerDetails, /Pending/);
+	customer('wait', '--fn', 'document.querySelector("#order-items img")?.naturalWidth > 0');
+	assert.match(JSON.parse(customer('eval', 'document.querySelector("#order-items img").getAttribute("src")')), /ryzen-5-7600\.webp$/);
+	assert.equal(customer('eval', 'document.documentElement.scrollWidth <= innerWidth').trim(), 'true');
+	assert.equal(customer('eval', `(() => {
+		const rows = document.querySelectorAll('#order-details :is(.order-detail-header, h2, li, .order-total)');
+		return new Set(Array.from(rows, (row) => getComputedStyle(row).paddingInlineStart)).size === 1;
+	})()`).trim(), 'true', 'the detail header, heading, items and total share one inset');
+	capture(customer, '02a-customer-details');
+	customer('network', 'route', '**/v1/orders', '--abort');
+	customer('click', '#orders-back');
+	customer('wait', '--fn', 'document.querySelector("#orders-retry")?.checkVisibility()');
+	customer('network', 'unroute', '**/v1/orders');
+	customer('click', '#orders-retry');
+	const customerOrderLink = `#orders-list a[href="/orders/?id=${id}"]`;
+	const customerOrderVisible = `document.querySelector(${JSON.stringify(customerOrderLink)})?.checkVisibility()`;
+	customer('wait', '--fn', customerOrderVisible);
+	customer('wait', '--fn', `document.querySelector(${JSON.stringify(`${customerOrderLink} img`)})?.naturalWidth > 0`);
+	assert.match(customer('get', 'text', customerOrderLink), /Ryzen 5 7600/);
+	capture(customer, '02b-customer-history');
+	customer('set', 'viewport', '320', '844');
+	assert.equal(customer('eval', 'document.documentElement.scrollWidth <= innerWidth').trim(), 'true');
+	customer('click', 'header nav a[href="/login/"]');
+	customer('wait', '--fn', 'document.querySelector("#dev-account")?.checkVisibility()');
+	customer('click', '#dev-account a[href="/orders/"]');
+	customer('wait', '--fn', customerOrderVisible);
+	customer('click', customerOrderLink);
+	customer('wait', '--fn', detailsVisible);
 
 	signIn(admin, process.env.ADMIN_EMAIL ?? 'admin@example.com');
 	admin('wait', '--fn', "location.pathname === '/staff/' && document.querySelector('.staff-nav')?.checkVisibility()");
@@ -84,7 +123,16 @@ try {
 	admin('reload');
 	admin('wait', '--fn', 'document.querySelector("#staff-content .staff-badge")?.textContent === "Cancelled"');
 	capture(admin, '05-cancelled-after-refresh');
-	console.log(`Customer placed ${id}; admin viewed and cancelled it; both the order and cancellation survived refresh.`);
+	customer('reload');
+	customer('wait', '--fn', 'document.querySelector("#order-details:not([hidden]) [data-order-status]")?.textContent === "Cancelled"');
+	capture(customer, '06-customer-cancelled-after-refresh');
+	admin('open', `${site}/orders/`);
+	admin('wait', '--fn', `document.querySelector('#orders-list')?.checkVisibility() || document.querySelector('#orders-status')?.textContent.includes('placed any orders yet')`);
+	assert.equal(admin('eval', `document.querySelector(${JSON.stringify(customerOrderLink)}) === null`).trim(), 'true');
+	admin('open', `${site}/orders/?id=${id}`);
+	admin('wait', '--fn', 'document.querySelector("#orders-status")?.textContent === "Order not found."');
+	assert.equal(admin('eval', 'document.querySelector("#order-details").hidden').trim(), 'true');
+	console.log(`Customer placed and viewed ${id}; admin cancelled it through the staff portal; customer saw the cancellation after refresh and the admin’s customer view hid the order.`);
 } finally {
 	customer('close');
 	admin('close');
