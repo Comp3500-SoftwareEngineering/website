@@ -87,6 +87,10 @@ try {
 		wait(`!document.querySelector('${nav}').checkVisibility()`);
 		check(`if (!document.activeElement.matches('${menu}') || ${menuOpen}) throw Error('Breakpoint did not transfer focus to the closed Menu');`);
 	}
+	openMenu();
+	browser('focus', `${nav} a[href="/products/"]`);
+	check(`document.querySelector('${menu}').click()`);
+	check(`if (${menuOpen} || document.querySelector('${nav}').checkVisibility() || !document.activeElement.matches('${menu}')) throw Error('Closing Menu without moving focus first left the navigation showing');`);
 	for (const [path, ready] of [['/login/', '#login-card'], ['/build/', '#custom-build:not([inert])'], ['/products/', '#result-count']]) {
 		openMenu();
 		browser('click', `${nav} a[href="${path}"]`);
