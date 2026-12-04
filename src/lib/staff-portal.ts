@@ -66,40 +66,54 @@ export function orderTable(orders: DemoOrder[]) {
 	</table>`;
 }
 
-const liveOrderLabels = { pending: 'Pending', cancelled: 'Cancelled' } satisfies Record<Order['status'], string>;
+const liveOrderLabels = { pending: 'Pending', cancelled: 'Cancelled', accepted: 'Accepted' } satisfies Record<Order['status'], string>;
 const liveOrderDates = new Intl.DateTimeFormat('en-HK', {
 	year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong',
 });
 
 function liveOrderTable(orders: Order[]) {
-	if (!orders.length) return '<p class="staff-empty">No orders have been placed yet.</p>';
-	return `<table class="staff-table staff-orders staff-live-orders">
-		<thead><tr><th scope="col">Order</th><th scope="col" class="staff-secondary-column">Customer ID</th><th scope="col" class="staff-secondary-column">Created (HKT)</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
-		<tbody>${orders.map((order) => `<tr>
-			<th scope="row"><a class="staff-link staff-id" href="#customer-orders/${encodeURIComponent(order.orderId)}" title="${escape(order.orderId)}">${escape(order.orderId)}</a></th>
-			<td class="staff-id staff-secondary-column" title="${escape(order.userId)}">${escape(order.userId)}</td>
-			<td class="staff-secondary-column"><time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))}</time></td>
-			<td>${formatHkd(order.total)}</td>
-			<td><span class="staff-badge">${liveOrderLabels[order.status]}</span></td>
-		</tr>`).join('')}</tbody>
-	</table>`;
+  if (!orders.length) return '<p class="staff-empty">No orders have been placed yet.</p>';
+  return `<table class="staff-table staff-orders staff-live-orders">
+    <thead><tr>
+      <th scope="col">Order</th>
+      <th scope="col" class="staff-secondary-column">Customer ID</th>
+      <th scope="col" class="staff-secondary-column">Created (HKT)</th>
+      <th scope="col">Total</th>
+      <th scope="col">Status</th>
+      <th scope="col">Action</th>
+    </tr></thead>
+    <tbody>${orders.map((order) => `<tr>
+      <th scope="row"><a class="staff-link staff-id" href="#customer-orders/${encodeURIComponent(order.orderId)}" title="${escape(order.orderId)}">${escape(order.orderId)}</a></th>
+      <td class="staff-id staff-secondary-column" title="${escape(order.userId)}">${escape(order.userId)}</td>
+      <td class="staff-secondary-column"><time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))}</time></td>
+      <td>${formatHkd(order.total)}</td>
+      <td><span class="staff-badge">${liveOrderLabels[order.status]}</span></td>
+      <td><button class="staff-button" data-action="delete-live-order" data-order-id="${escape(order.orderId)}">Delete</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
 }
 
+
 function liveOrderDetails(order: Order) {
-	return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
-		<div class="staff-section-heading"><h2 class="staff-id" tabindex="-1">Order ${escape(order.orderId)}</h2><span class="staff-badge">${liveOrderLabels[order.status]}</span></div>
-		<p class="staff-muted staff-order-date">Created <time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))} HKT</time></p>
-		<section class="staff-panel">
-			<h3>Customer ID</h3><p class="staff-id">${escape(order.userId)}</p>
-			<h3>Items</h3>
-			<ul class="staff-parts">${order.items.map((item) => `<li>
-				<strong>${escape(item.name)}</strong>
-				<span>${item.quantity} × ${formatHkd(item.unitPrice)}</span>
-			</li>`).join('')}</ul>
-			<p class="staff-order-total">Order total <strong>${formatHkd(order.total)}</strong></p>
-			${order.status === 'pending' ? '<button type="button" class="staff-button" data-action="cancel-live-order">Cancel order</button>' : ''}
-		</section>`;
+  return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
+    <div class="staff-section-heading"><h2 class="staff-id" tabindex="-1">Order ${escape(order.orderId)}</h2><span class="staff-badge">${liveOrderLabels[order.status]}</span></div>
+    <p class="staff-muted staff-order-date">Created <time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))} HKT</time></p>
+    <section class="staff-panel">
+      <h3>Customer ID</h3><p class="staff-id">${escape(order.userId)}</p>
+      <h3>Items</h3>
+      <ul class="staff-parts">${order.items.map((item) => `<li>
+        <strong>${escape(item.name)}</strong>
+        <span>${item.quantity} × ${formatHkd(item.unitPrice)}</span>
+      </li>`).join('')}</ul>
+      <p class="staff-order-total">Order total <strong>${formatHkd(order.total)}</strong></p>
+      ${order.status === 'pending' ? `
+        <button type="button" class="staff-button staff-primary" data-action="accept-live-order">Accept order</button>
+        <button type="button" class="staff-button" data-action="cancel-live-order">Cancel order</button>
+      ` : ''}
+      <button type="button" class="staff-button" data-action="delete-live-order" data-order-id="${escape(order.orderId)}">Delete order</button>
+    </section>`;
 }
+
 
 function filterOption(value: string, label: string, selected: string) {
 	return `<option value="${escape(value)}"${selected === value ? ' selected' : ''}>${escape(label)}</option>`;
@@ -550,6 +564,67 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 			});
 			return;
 		}
+		if (apiUrl && button?.dataset.action === 'accept-live-order' && liveOrder) {
+            const { orderId } = liveOrder;
+            const signal = liveRequest!.signal;
+            const baseUrl = apiUrl;
+            ask(`Accept ${orderId}?`, 'This marks the order as accepted.', 'Accept order', () => {
+                button.disabled = true;
+                void (async () => {
+                    try {
+                        const token = await accessToken();
+                        if (!token) throw new OrderRequestError(401, 'Sign in again to accept the order.');
+                        await orderApi(baseUrl, token).accept(orderId, signal);
+                        if (signal.aborted) return;
+                        announcement.textContent = 'Order accepted.';
+                        render();
+                    } catch (error) {
+                        if (signal.aborted) return;
+                        announcement.textContent = error instanceof OrderRequestError ? error.message : 'Could not confirm acceptance. Try again.';
+                        button.disabled = false;
+                        button.focus();
+                    }
+                })();
+            });
+            return;
+        }
+        if (apiUrl && button?.dataset.action === 'delete-live-order') {
+            const orderId = button.dataset.orderId;
+            if (!orderId) return;
+            const signal = liveRequest!.signal;
+            const baseUrl = apiUrl;
+            ask(`Delete ${orderId}?`, 'This will permanently remove this customer order.', 'Delete order', () => {
+                button.disabled = true;
+                void (async () => {
+                    try {
+                        const token = await accessToken();
+                        if (!token) throw new OrderRequestError(401, 'Sign in again to delete the order.');
+                        const res = await fetch(`${baseUrl}/v1/admin/orders/${encodeURIComponent(orderId)}`, {
+                          method: 'DELETE',
+                          headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                         },
+                          signal
+                        });
+                        if (!res.ok) {
+                          const text = await res.text();
+                          throw new OrderRequestError(res.status, text || 'Delete failed');
+                        }
+                        if (signal.aborted) return;
+                        announcement.textContent = 'Order deleted.';
+                        render();
+                      } catch (error) {
+                        if (signal.aborted) return;
+                        announcement.textContent = error instanceof OrderRequestError ? error.message : 'Could not delete order. Try again.';
+                        button.disabled = false;
+                        button.focus();
+                      }
+                    })();
+                });
+            return;
+        }
+
 		if (button?.id === 'staff-reset') {
 			ask('Reset the sample data?', 'This replaces the saved orders and stock for everyone with the sample.', 'Reset', () => {
 				sync(async () => {

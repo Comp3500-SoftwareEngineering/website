@@ -8,7 +8,7 @@ export interface Order {
 	userId: string;
 	items: (OrderSelection & { name: string; unitPrice: number })[];
 	total: number;
-	status: 'pending' | 'cancelled';
+	status: 'pending' | 'cancelled' | 'accepted';
 	createdAt: string;
 }
 
@@ -45,5 +45,11 @@ export function orderApi(baseUrl: string, token: string) {
 			body: JSON.stringify({ status: 'cancelled' }),
 			signal,
 		}),
+		accept: (id: string, signal: AbortSignal) => call<Order>(`/v1/admin/orders/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'accepted' }),
+        signal,
+    }),
 	};
 }

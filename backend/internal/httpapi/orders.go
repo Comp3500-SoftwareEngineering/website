@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/order"
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/product"
+	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/staff"
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/state"
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/store"
 )
@@ -116,16 +118,22 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request, user string
 		value.Items = append(value.Items, order.Item{Selection: selection, Name: p.Name, UnitPrice: price})
 		value.Total += price * int64(selection.Quantity)
 	}
-	switch err := s.Orders.InsertOrder(ctx, value); {
-	case errors.Is(err, store.ErrConflict):
-		existing, err := s.Orders.GetOrder(ctx, id, user)
-		s.replayOrder(w, r, existing, items, err)
-	case err != nil:
-		s.internal(w, r, "insert order", err)
-	default:
-		w.Header().Set("Location", "/v1/orders/"+id)
-		writeJSON(w, http.StatusCreated, value)
-	}
+	if err := s.updateReserved(ctx, value.Items, true); err != nil {
+    writeError(w, http.StatusConflict, "insufficient_stock", err.Error())
+    return
+    }
+    switch err := s.Orders.InsertOrder(ctx, value); {
+    case errors.Is(err, store.ErrConflict):
+	    _ = s.updateReserved(ctx, value.Items, false)
+	    existing, err := s.Orders.GetOrder(ctx, id, user)
+	    s.replayOrder(w, r, existing, items, err) 
+	    case err != nil:
+	    _ = s.updateReserved(ctx, value.Items, false)
+	    s.internal(w, r, "insert order", err)
+    default:
+	    w.Header().Set("Location", "/v1/orders/"+id)
+	    writeJSON(w, http.StatusCreated, value)
+    }
 }
 
 func (s *Server) replayOrder(w http.ResponseWriter, r *http.Request, existing order.Order, items []order.Selection, err error) {
@@ -173,13 +181,20 @@ func (s *Server) updateOrderStatus(w http.ResponseWriter, r *http.Request, _ str
 	if !readOrderBody(w, r, &body) {
 		return
 	}
-	if body.Status != order.Cancelled {
-		writeError(w, http.StatusUnprocessableEntity, "invalid_status", "A pending order can only be cancelled")
+	if body.Status != order.Cancelled && body.Status != order.Accepted {
+		writeError(w, http.StatusUnprocessableEntity, "invalid_status", "A pending order can only be cancelled or accepted")
 		return
 	}
 	value, err := s.Orders.UpdateOrderStatus(r.Context(), r.PathValue("id"), order.Pending, body.Status)
+	if err == nil && body.Status == order.Cancelled {
+		if relErr := s.updateReserved(r.Context(), value.Items, false); relErr != nil {
+			s.internal(w, r, "release stock", relErr)
+			return
+		}
+	}
 	s.writeOrderResult(w, r, value, err)
 }
+
 
 func (s *Server) writeOrderResult(w http.ResponseWriter, r *http.Request, value order.Order, err error) {
 	switch {
@@ -193,3 +208,99 @@ func (s *Server) writeOrderResult(w http.ResponseWriter, r *http.Request, value 
 		writeJSON(w, http.StatusOK, value)
 	}
 }
+func (s *Server) updateReserved(ctx context.Context, items []order.Item, add bool) error {
+	now := time.Now().UTC().Format(time.RFC3339)
+	for try := 0; try < 3; try++ {
+		doc, err := s.Staff.GetStaff(ctx)
+		if err != nil {
+			return err
+		}
+		data := doc.Data
+		need := make(map[string]int)
+		for _, it := range items {
+			slug := it.Selection.Slug
+			qty := it.Selection.Quantity
+			need[slug] += qty
+		}
+
+		for slug, delta := range need {
+			var stock *staff.Stock
+			for i := range data.Stock {
+				if data.Stock[i].Slug == slug {
+					stock = &data.Stock[i]
+					break
+				}
+			}
+			if stock == nil {
+				return fmt.Errorf("product not found: %s", slug)
+			}
+
+			if add {
+				available := stock.OnHand - stock.Reserved
+				if delta > available {
+					return fmt.Errorf("%s: only %d available", slug, available)
+				}
+				stock.Reserved += delta
+			} else {
+				stock.Reserved -= delta
+				if stock.Reserved < 0 {
+					stock.Reserved = 0
+				}
+			}
+
+			moveType := "Reserved for order"
+			if !add {
+				moveType = "Reservation released"
+			}
+			stock.Movements = append(stock.Movements, staff.Movement{
+				Type:     moveType,
+				Date:     now,
+				Actor:    "api",
+				Label:    fmt.Sprintf("%s: %d", moveType, delta),
+				OnHand:   stock.OnHand,
+				Reserved: stock.Reserved,
+			})
+			// 直接寫 1000，對應 staff.go 嘅 maxMovements，避開 private 問題
+			if len(stock.Movements) > 1000 {
+				stock.Movements = stock.Movements[1:]
+			}
+		}
+
+		_, err = s.Staff.PutStaff(ctx, doc.Version, *data)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, store.ErrConflict) {
+			return err
+		}
+	}
+	return fmt.Errorf("conflict after 3 retries")
+}
+func (s *Server) deleteOrder(w http.ResponseWriter, r *http.Request, _ string) {
+	id := r.PathValue("id")
+	ctx := r.Context()
+
+	orderVal, err := s.Orders.GetOrderByID(ctx, id)
+	if err != nil {
+		s.writeOrderResult(w, r, orderVal, err)
+		return
+	}
+	if orderVal.Status != order.Cancelled {
+		if err := s.updateReserved(ctx, orderVal.Items, false); err != nil {
+			s.internal(w, r, "release stock before delete", err)
+			return
+		}
+	}
+	if err := s.Orders.DeleteOrder(ctx, id); err != nil {
+		s.internal(w, r, "delete order", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+
+
+
+
+
+

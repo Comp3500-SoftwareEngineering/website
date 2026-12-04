@@ -13,9 +13,12 @@ import (
 type OrderStore interface {
 	InsertOrder(ctx context.Context, value order.Order) error
 	GetOrder(ctx context.Context, id, owner string) (order.Order, error)
+	GetOrderByID(ctx context.Context, id string) (order.Order, error) 
 	ListOrders(ctx context.Context, owner string) ([]order.Order, error)
 	CountOrders(ctx context.Context, owner string) (int64, error)
 	UpdateOrderStatus(ctx context.Context, id, from, to string) (order.Order, error)
+	DeleteOrder(ctx context.Context, id string) error 
+	
 }
 
 var ErrOrderNotFound = errors.New("store: order not found")
@@ -105,3 +108,28 @@ func (m *Mongo) UpdateOrderStatus(ctx context.Context, id, from, to string) (ord
 		return order.Order{}, ErrConflict
 	}
 }
+func (m *Mongo) DeleteOrder(ctx context.Context, id string) error {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+
+	res, err := m.orders().DeleteOne(ctx, bson.M{"_id": id})
+	if err != nil {
+		return err
+	}
+	if res.DeletedCount == 0 {
+		return ErrOrderNotFound
+	}
+	return nil
+}
+func (m *Mongo) GetOrderByID(ctx context.Context, id string) (order.Order, error) {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	var value order.Order
+	err := m.orders().FindOne(ctx, bson.M{"_id": id}).Decode(&value)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return order.Order{}, ErrOrderNotFound
+	}
+	return value, err
+}
+
+

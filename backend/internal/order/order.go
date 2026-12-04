@@ -5,8 +5,9 @@ import "time"
 const (
 	Pending   = "pending"
 	Cancelled = "cancelled"
-	MaxItems  = 32
+	Accepted  = "accepted" 
 
+	MaxItems      = 32
 	MaxPerAccount = 50
 	ListLimit     = 200
 )
@@ -30,3 +31,4 @@ type Order struct {
 	Status    string    `json:"status" bson:"status"`
 	CreatedAt time.Time `json:"createdAt" bson:"createdAt"`
 }
+
