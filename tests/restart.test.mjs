@@ -20,7 +20,7 @@ function run(script, { envFile = '', override = true, env = {}, args = [], noEnv
 	if (!noEnvFile) writeFileSync(join(dir, 'deploy/.env'), `MONGO_APP_PASSWORD=x\n${envFile}`);
 	if (override) writeFileSync(join(dir, 'deploy/docker-compose.override.yml'), 'services: {}\n');
 	const record = 'echo "$(basename "$0") $* | issuer=$SUPABASE_ISSUER origins=$ALLOWED_ORIGINS api=$PUBLIC_API_URL dev=$PUBLIC_DEV_ISSUER_URL url=$PUBLIC_SUPABASE_URL key=$PUBLIC_SUPABASE_PUBLISHABLE_KEY" >> "$CALLS"';
-	for (const tool of ['docker', 'bun', 'curl', 'open']) {
+	for (const tool of ['docker', 'bun', 'curl', 'open', 'git']) {
 		const volume = tool === 'docker' ? 'case "$1 $2" in "volume inspect") [ -n "$FAKE_VOLUME" ]; exit ;; esac\n' : '';
 		writeFileSync(join(dir, 'bin', tool), `#!/bin/sh\n${record}\n${volume}`);
 		chmodSync(join(dir, 'bin', tool), 0o755);
@@ -96,6 +96,15 @@ for (const script of ['restart.sh', 'restart-macos.sh']) {
 		assert.equal(up(calls), undefined);
 	});
 
+	test(`${script} turns on the commit checks for this clone, but not when stopping`, options, () => {
+		const hook = (calls) => calls.some((call) => call.startsWith('git config core.hooksPath .githooks |'));
+		const started = run(script);
+		assert.ok(hook(started.calls));
+		assert.match(started.output, /unit-checking\.sh/);
+		assert.ok(hook(run(script, { override: false }).calls), 'also when sign-in is not set up yet');
+		assert.ok(!hook(run(script, { args: ['stop'] }).calls));
+	});
+
 	test(`${script} installs packages before it starts the site`, options, () => {
 		const { calls } = run(script);
 		const install = calls.findIndex((call) => call.startsWith('bun install --frozen-lockfile'));
@@ -125,3 +134,7 @@ for (const script of ['restart.sh', 'restart-macos.sh']) {
 		assert.equal(up(calls), undefined);
 	});
 }
+
+test('restart-windows.ps1 turns on the commit checks too', () => {
+	assert.match(readFileSync(join(root, 'restart-windows.ps1'), 'utf8'), /git config core\.hooksPath \.githooks/);
+});

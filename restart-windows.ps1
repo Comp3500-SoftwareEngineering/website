@@ -31,6 +31,11 @@ if ($Action -eq 'stop') {
 	return
 }
 
+if (Get-Command git -ErrorAction SilentlyContinue) {
+	git config core.hooksPath .githooks 2>$null
+	if ($LASTEXITCODE -eq 0) { Write-Host '==> git hook on: each commit runs ./unit-checking.sh (needs Go and Docker)' }
+}
+
 function New-Password {
 	$bytes = New-Object byte[] 24
 	[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)

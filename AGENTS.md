@@ -11,7 +11,7 @@ bun test                              # all *.test.mjs in tests/ (~10 s, the sha
 bun test tests/custom-build.test.mjs  # one file
 bun test -t "quantity is a whole"     # one test by name
 ./unit-checking.sh                    # check, test, build, go vet/test and both Docker images; needs Go and a running Docker
-git config core.hooksPath .githooks   # once per clone: run unit-checking.sh before every commit (`git commit --no-verify` skips it)
+git config core.hooksPath .githooks   # once per clone (restart scripts do it): run unit-checking.sh before every commit (`git commit --no-verify` skips it)
 ```
 
 GitHub Actions (`.github/workflows/checks.yml`) runs `./unit-checking.sh` on every pull request and push to `main`; run it yourself before pushing too. Cloudflare Workers Builds deploys `main` and builds a preview for every other branch; `wrangler.jsonc` (with its empty `previews` block) configures it, and the preview build fails without that block. The browser tests are not run automatically. Previews are also served at `https://<branch-name>-dev-store.4realcomputer.com` by the separate Worker in `preview-router/` (deployed by hand, see its README), and `.github/workflows/preview-comment.yml` keeps one comment with that address and the latest head on each pull request.

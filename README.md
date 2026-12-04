@@ -73,6 +73,8 @@ One script runs the type check, tests, build, Go checks and both Docker builds. 
 git config core.hooksPath .githooks   # once per clone: run it before every git commit
 ```
 
+The `restart` scripts set this for you.
+
 It needs Go and a running Docker. `git commit --no-verify` skips it. Git hooks do not run for `jj`. Install `docker-buildx` to avoid Docker's legacy builder warning.
 
 ## Browser tests
