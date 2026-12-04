@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/product"
+	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/store"
 )
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -21,6 +22,16 @@ const (
 
 func (s *Server) putProduct(w http.ResponseWriter, r *http.Request, admin string) {
 	slug := r.PathValue("slug")
+	mode := store.ProductUpsert
+	switch match, none := r.Header.Get("If-Match"), r.Header.Get("If-None-Match"); {
+	case match == "" && none == "*":
+		mode = store.ProductCreate
+	case match == "*" && none == "":
+		mode = store.ProductReplace
+	case match != "" || none != "":
+		writeError(w, http.StatusBadRequest, "invalid_request", "Use either If-Match: * or If-None-Match: *")
+		return
+	}
 	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
 		writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be application/json")
 		return
@@ -55,7 +66,15 @@ func (s *Server) putProduct(w http.ResponseWriter, r *http.Request, admin string
 		s.internal(w, r, "validate product", err)
 		return
 	}
-	created, err := s.Products.PutProduct(ctx, slug, p)
+	created, err := s.Products.PutProduct(ctx, slug, p, mode)
+	if errors.Is(err, store.ErrProductPrecondition) {
+		message := "This product no longer exists. Go back and reload the product list."
+		if mode == store.ProductCreate {
+			message = "A product with this name already exists."
+		}
+		writeError(w, http.StatusPreconditionFailed, "product_precondition", message)
+		return
+	}
 	if err != nil {
 		s.internal(w, r, "write product", err)
 		return

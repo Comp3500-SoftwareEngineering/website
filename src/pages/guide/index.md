@@ -4,11 +4,16 @@ layout: ../../layouts/GuideLayout.astro
 
 # Set up Google and email sign-in
 
-Follow the steps in order. At the end you can sign in at `http://localhost:4321` with a Google account or by email.
+Follow the steps in order. At the end of the local setup you can sign in at `http://localhost:4321` with a Google account or by email.
 
 You need a Google account, a Supabase account, [Docker](https://docs.docker.com/get-docker/) with compose, [Bun](https://bun.sh) and an authenticator app.
 
 **Never put the Google client secret or the Supabase secret key in the repository, and never send them to anyone.**
+
+There are two setups. Open the one you need. **Local** runs everything on your computer. **Remote** puts it online, and uses the Google and Supabase projects made in steps 1 to 7.
+
+<details>
+<summary>Local: run it on your computer</summary>
 
 ## Step 1: Google project
 
@@ -175,6 +180,40 @@ console.log(c ? { role: c.app_metadata.role, aal: c.aal, how: c.amr.map(x => x.m
 
 An account can place up to 50 orders. The list shows the newest 200.
 
+### More SQL editor commands
+
+Run these at `https://supabase.com/dashboard/project/<ref>/sql/new`. Replace `you@example.com` with the account's email address. Local and online share the accounts, so a change applies to both.
+
+List every account with its role, last sign-in and whether the 6-digit code is set up:
+
+```sql
+select u.email,
+       u.raw_app_meta_data->>'role' as role,
+       u.last_sign_in_at,
+       exists (select 1 from auth.mfa_factors f where f.user_id = u.id and f.status = 'verified') as has_code
+from auth.users u
+order by u.created_at;
+```
+
+Remove a role. Then sign out and sign in again:
+
+```sql
+update auth.users
+set raw_app_meta_data = raw_app_meta_data - 'role'
+where email = 'you@example.com'
+returning email, raw_app_meta_data->>'role' as role;
+```
+
+Reset the 6-digit code, for example when the authenticator entry is lost. Make sure the request really comes from the account's owner. The next email sign-in shows a new QR code. The account, its role and its data stay:
+
+```sql
+delete from auth.mfa_factors
+where user_id = (select id from auth.users where email = 'you@example.com')
+returning friendly_name, status;
+```
+
+`No rows returned` means the email address is mistyped or the account has no code set up.
+
 ## Step 11: Send mail from your own address (Resend)
 
 This step is optional. Without it, sign-in mail comes from Supabase's built-in sender (`mail.app.supabase.io`) and only a few messages can be sent. With it, [Resend](https://resend.com/) sends the mail.
@@ -209,16 +248,231 @@ Turn on **Enable Custom SMTP**, fill in the table below and press **Save**.
 
 Open <http://localhost:4321/login/>, sign in by email and check the sender of the newest message. Local testing needs only the `http://localhost:4321/login/` address from step 7. Leave Site URL as it is.
 
-### Live site address
+</details>
 
-`.../auth/url-configuration`
+<details>
+<summary>Remote: put it online</summary>
 
-| Field | Value |
-| --- | --- |
-| Site URL | `https://4realcomputer.com` |
-| Redirect URLs | add `https://4realcomputer.com/login/` |
+## Step 12: Put it online
 
-`4realcomputer.com` will not open until it is attached to the site. The site is currently at `https://store.4realcomputer.com`.
+This step is for the maintainer. Do parts A to H in order. Each part ends with a check.
+
+| Part | Where | Runs |
+| --- | --- | --- |
+| Website | Cloudflare Workers, `https://store.4realcomputer.com` | the pages |
+| API | your Linux server, `https://api.4realcomputer.com` | saved builds, orders, staff data |
+| Database | the same server | MongoDB |
+| Sign-in | Supabase and Google | accounts |
+
+Replace these examples with your own values:
+
+| In this guide | Example | Where to find it |
+| --- | --- | --- |
+| `<server-ip>` | `203.0.113.10` | the server's page at your provider |
+| `<ref>` | `abcdefghijklmnopqrst` | the address `https://supabase.com/dashboard/project/<ref>` |
+| `<token>` | a long text starting with `eyJ` | the tunnel page in part D |
+
+Production uses the Supabase project from step 4, so accounts and roles are shared with local development.
+
+### A. Create the server
+
+1. Open <https://cloud.linode.com/linodes/create> (or any provider).
+2. Choose **Ubuntu**, a plan with 2 GB RAM, and a region near your users, for example Singapore.
+3. Add your own SSH public key. On your computer, `cat ~/.ssh/id_ed25519.pub` or `cat ~/.ssh/id_rsa.pub` prints it.
+4. Create the server and copy its IP address.
+
+Check, from your computer:
+
+```sh
+ssh root@203.0.113.10
+```
+
+You should get a prompt such as `root@localhost:~#`.
+
+### B. Install the tools and let the server read the code
+
+On the server:
+
+```sh
+apt-get update && apt-get install -y docker.io docker-compose-v2 docker-buildx git curl
+curl -fsSL -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+dpkg -i /tmp/cloudflared.deb
+```
+
+Create a key on the server and print its public half:
+
+```sh
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
+cat ~/.ssh/id_ed25519.pub
+```
+
+The output is one line, for example `ssh-ed25519 AAAAC3Nz...(more letters)... root@localhost`. If `ssh-keygen` asks to overwrite a key, answer `n` and use the existing one.
+
+1. Open <https://github.com/Comp3500-SoftwareEngineering/website/settings/keys>.
+2. Press **Add deploy key**. Title: `server`. Key: the whole line.
+3. Leave **Allow write access** unticked and press **Add key**.
+
+The key to add is the server's, not the one you log in with. If the page says deploy keys are disabled, an organization owner has to allow them.
+
+### C. Download the code and start the API
+
+On the server. Answer `yes` if it asks about `github.com`. Replace `<ref>` before you run it. The passwords are generated on the server:
+
+```sh
+git clone git@github.com:Comp3500-SoftwareEngineering/website.git /opt/website
+cd /opt/website/deploy
+umask 077
+cat > .env <<END
+MONGO_ROOT_PASSWORD=$(openssl rand -hex 24)
+MONGO_APP_USER=comp3500app
+MONGO_APP_PASSWORD=$(openssl rand -hex 24)
+MONGO_DB=comp3500
+SUPABASE_ISSUER=https://<ref>.supabase.co/auth/v1
+ALLOWED_ORIGINS=https://store.4realcomputer.com
+END
+docker compose -f docker-compose.yml up -d --build --wait
+```
+
+The first build takes a few minutes. Never copy `docker-compose.override.yml` to a server.
+
+Check, on the server:
+
+```sh
+curl http://127.0.0.1:8080/v1/products
+```
+
+The answer is JSON that starts like this:
+
+```
+{"categories":[{"id":"processors","name":"Processors"},...
+```
+
+### D. Connect the tunnel
+
+The tunnel gives the API a public HTTPS address without opening a web port on the server.
+
+1. Open <https://one.dash.cloudflare.com/> and choose the team's account.
+2. Go to **Networks**, **Tunnels** (some accounts show **Networks**, **Connectors**). Press **Create a tunnel** and choose **Cloudflared**.
+3. Name: for example `4rc-api`. Save.
+4. Choose **Debian** and **64-bit**. The page shows commands. `cloudflared` is already installed, so run only the last kind on the server:
+
+   ```sh
+   cloudflared service install <token>
+   ```
+
+   The token is a secret. Do not paste it into chat or the repository.
+5. Wait until the page shows a connected connector, then press **Next**.
+6. Add a **Published application** route:
+
+   | Field | Value |
+   | --- | --- |
+   | Subdomain | `api` |
+   | Domain | `4realcomputer.com` |
+   | Path | empty |
+   | Service URL | `http://localhost:8080` |
+
+   If the form has separate fields, choose the type `HTTP` and enter `localhost:8080`. It is HTTP, not HTTPS.
+7. Save. The DNS record is created for you. Do not use the **DNS** page of the domain to add one by hand.
+
+Check: open <https://api.4realcomputer.com/v1/products> in a browser. You should see the same JSON as in part C.
+
+### E. Tell Supabase the live address
+
+1. Open `https://supabase.com/dashboard/project/<ref>/auth/url-configuration`.
+2. Fill in the values and save:
+
+   | Field | Value |
+   | --- | --- |
+   | Site URL | `https://store.4realcomputer.com` |
+   | Redirect URLs | add `https://store.4realcomputer.com/login/` with the slash at the end, keep `http://localhost:4321/login/` |
+
+### F. Publish the Google app
+
+Google lets only the test users sign in until the app is published.
+
+1. Open <https://console.cloud.google.com/auth/branding> and check that your project is selected at the top.
+2. Fill in the app name (for example `4RealComputer`), the support email, the developer email, and:
+
+   | Field | Value |
+   | --- | --- |
+   | Home page | `https://store.4realcomputer.com/` |
+   | Privacy policy | `https://store.4realcomputer.com/privacy/` |
+   | Terms of service | `https://store.4realcomputer.com/terms/` |
+   | Authorized domain | `4realcomputer.com` |
+
+   Leave the logo empty, because a logo needs a review by Google. Save.
+3. Open <https://console.cloud.google.com/auth/audience> and press **Publish app**. The button stays grey until the branding page is saved.
+
+The Google redirect URI from step 5 does not change.
+
+### G. Give the website the settings
+
+Do this after the check in part D works.
+
+1. Open `https://supabase.com/dashboard/project/<ref>/settings/api-keys` and copy the **Publishable key**.
+2. Open <https://dash.cloudflare.com/?to=/:account/workers-and-pages> and choose the `website` Worker.
+3. Go to **Settings**, **Build**, **Variables and secrets** (the one under **Build**).
+4. Add these three with the type **Variable**:
+
+   | Name | Value |
+   | --- | --- |
+   | `PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` |
+   | `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | the key you copied, starting `sb_publishable_` |
+   | `PUBLIC_API_URL` | `https://api.4realcomputer.com` |
+
+5. Saving does not rebuild. Open **Deployments**, choose the latest `main` build and press **Retry build**.
+
+These values end up in the public site. Use the publishable key only, never the secret or `service_role` key.
+
+### H. Check the live site
+
+1. Open <https://store.4realcomputer.com/login/>. If the page looks unchanged, reload it with **Ctrl+Shift+R**.
+2. Sign in with Google. The page shows `Signed in as ...`.
+3. Open <https://store.4realcomputer.com/build/>, add a part, press **View summary**, then **Place order**. The page shows `Order ORD-... placed.`
+
+For staff and administrator accounts, follow step 10 in the local section. For your own mail sender, follow step 11.
+
+### Update the server
+
+A merge to `main` deploys the website by itself. The server does not update itself. From your computer:
+
+```sh
+ssh root@203.0.113.10 'cd /opt/website && git pull --ff-only && docker compose -f deploy/docker-compose.yml up -d --build --wait'
+```
+
+Never run `docker compose down -v`: it deletes the database.
+
+### Look at the server
+
+On the server:
+
+```sh
+cd /opt/website/deploy
+docker compose -f docker-compose.yml ps             # both should say healthy
+docker compose -f docker-compose.yml logs --tail 50 api
+docker compose -f docker-compose.yml restart        # restart, data stays
+systemctl status cloudflared                        # the tunnel
+```
+
+### Daily backup
+
+On the server, create `/etc/cron.daily/mongo-backup` with this content and run `chmod 755` on it. It keeps 14 days in `/var/backups/mongo`.
+
+```sh
+#!/bin/sh
+set -e
+umask 077
+mkdir -p /var/backups/mongo
+cd /opt/website/deploy
+out=/var/backups/mongo/$(date +%F).gz
+docker compose -f docker-compose.yml exec -T mongo sh -c 'mongodump --quiet -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip' < /dev/null > "$out.tmp"
+mv "$out.tmp" "$out"
+find /var/backups/mongo -name '*.gz' -mtime +14 -delete
+```
+
+The backups are on the same disk as the database, so copy one to another computer from time to time.
+
+</details>
 
 ## If something goes wrong
 
@@ -229,3 +483,6 @@ Open <http://localhost:4321/login/>, sign in by email and check the sender of th
 - There is no **Place order** button: it appears on the build summary only when the site runs with the backend. The scripts in step 8 start both.
 - There is no **Customer orders** tab: the sign-in does not carry the `admin` role. Run the query in step 10, then sign out and sign in again.
 - No mail arrives: Supabase's built-in sender allows only a few messages, so wait an hour or do step 11. If step 11 is done and mail still does not arrive, check `.../logs/auth-logs` and <https://resend.com/emails>.
+- The live login page says `Sign-in is unavailable on this site.`: the build variables in step 12 are missing, or the build was not retried after adding them.
+- GitHub says `Key is already in use`: that key is already on an account or a repository. Use the server's own key.
+- The site asks for a 6-digit code that you do not have: the account set it up earlier, possibly during local development. Sign in with Google, or reset the code with the query in step 10.

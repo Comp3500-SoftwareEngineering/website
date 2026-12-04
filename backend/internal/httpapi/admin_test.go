@@ -30,7 +30,7 @@ func newFakeProducts() *fakeProducts {
 	return f
 }
 
-func (f *fakeProducts) PutProduct(ctx context.Context, slug string, p product.Product) (bool, error) {
+func (f *fakeProducts) PutProduct(ctx context.Context, slug string, p product.Product, mode store.ProductWriteMode) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -40,6 +40,9 @@ func (f *fakeProducts) PutProduct(ctx context.Context, slug string, p product.Pr
 		return false, errors.New("disk on fire")
 	}
 	_, exists := f.items[slug]
+	if (exists && mode == store.ProductCreate) || (!exists && mode == store.ProductReplace) {
+		return false, store.ErrProductPrecondition
+	}
 	f.items[slug] = p
 	if !exists {
 		f.order = append(f.order, slug)
@@ -146,6 +149,7 @@ func TestAdminRoutesNeedAnAdminWithASecondFactor(t *testing.T) {
 	}{
 		{"nobody signed in", "", 401, "unauthorized"},
 		{"an ordinary user with a second factor", e.token("user"), 403, "forbidden"},
+		{"staff with a second factor", e.tokenClaims("staff", "aal2", []map[string]any{{"method": "totp"}}, map[string]any{"app_metadata": map[string]any{"role": "staff"}}), 403, "forbidden"},
 		{"an admin who signed in with Google only", e.tokenClaims("g", "aal1", []map[string]any{{"method": "oauth"}}, map[string]any{"app_metadata": map[string]any{"role": "admin"}}), 403, "forbidden"},
 		{"an admin who has not finished the second factor", e.tokenClaims("a", "aal1", []map[string]any{{"method": "otp"}}, map[string]any{"app_metadata": map[string]any{"role": "admin"}}), 403, "mfa_required"},
 		{"a user who put admin in user_metadata", e.tokenClaims("u", "aal2", []map[string]any{{"method": "totp"}}, map[string]any{"user_metadata": map[string]any{"role": "admin"}}), 403, "forbidden"},
@@ -203,6 +207,31 @@ func TestAdminCreatesUpdatesAndDeletesAProductAndTheChangeIsLiveAtOnce(t *testin
 	}
 	if r := e.do("PUT", "/v1/state", user, buildWith("cases", "test-box"), map[string]string{"If-Match": `"1"`, "Content-Type": "application/json"}); r.status != 422 {
 		t.Fatalf("builds can no longer use a deleted product: %+v", r)
+	}
+}
+
+func TestAdminProductWritePreconditions(t *testing.T) {
+	e, _ := adminEnv(t)
+	admin := e.adminToken("admin")
+	put := func(header, body string) resp {
+		return e.do("PUT", "/v1/admin/products/test-box", admin, body,
+			map[string]string{header: "*", "Content-Type": "application/json"})
+	}
+	if r := put("If-Match", testBox); r.status != 412 {
+		t.Fatalf("replacing a missing product: %+v", r)
+	}
+	if r := put("If-None-Match", testBox); r.status != 201 {
+		t.Fatalf("creating a new product: %+v", r)
+	}
+	changed := strings.Replace(testBox, "HK$ 999", "HK$ 1,111", 1)
+	if r := put("If-None-Match", changed); r.status != 412 {
+		t.Fatalf("creating an existing product: %+v", r)
+	}
+	if item := listedProduct(t, e, "test-box"); item["price"] != "HK$ 999" {
+		t.Fatalf("the duplicate changed the stored product: %v", item)
+	}
+	if r := put("If-Match", changed); r.status != 200 {
+		t.Fatalf("replacing an existing product: %+v", r)
 	}
 }
 

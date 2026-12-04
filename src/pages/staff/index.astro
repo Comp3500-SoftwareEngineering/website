@@ -1,12 +1,13 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { storefrontHome } from '../../lib/storefront-home';
 import '../../styles/staff.css';
 ---
 
 <BaseLayout title="Staff Portal | Comp3500-SoftwareEngineering" noindex>
 	<div class="shell staff" id="staff-demo">
 		<nav class="breadcrumbs text-sm text-muted" aria-label="Breadcrumb">
-			<ul><li><a href="/">Home</a></li><li aria-current="page">Staff Portal</li></ul>
+			<ul><li><a href={storefrontHome}>Home</a></li><li aria-current="page">Staff Portal</li></ul>
 		</nav>
 		<div class="staff-header">
 			<div class="staff-brand">
@@ -21,6 +22,7 @@ import '../../styles/staff.css';
 			<a href="#customer-orders">Customer orders</a>
 			<a href="#inventory">Inventory</a>
 			<a href="#movements">Movements</a>
+			<a href="#products">Products</a>
 		</nav>
 		<p class="staff-feedback" id="staff-announcement" role="status"></p>
 		<div id="staff-content">
@@ -56,8 +58,12 @@ import '../../styles/staff.css';
 		const page = document.querySelector('#staff-demo');
 		if (!page) return;
 		const token = await accessToken().catch(() => null);
-		if (!page.isConnected || !hasStaffAccess(token)) {window.location.href = '/'; return;}
-		if (tokenClaims(token)?.app_metadata?.role !== 'admin') page.querySelector('[href="#customer-orders"]')?.remove();
+		if (!page.isConnected || !hasStaffAccess(token)) return;
+		const isAdmin = tokenClaims(token)?.app_metadata?.role === 'admin';
+		if (!isAdmin) {
+			page.querySelector('[href="#customer-orders"]')?.remove();
+			page.querySelector('[href="#products"]')?.remove();
+		}
 		const notice = (title: string, text: string) => {
 			const content = page.querySelector('#staff-content');
 			if (!content) return;
@@ -70,7 +76,7 @@ import '../../styles/staff.css';
 		const store = staffStore({ baseUrl: apiUrl, getToken: accessToken });
 		try {
 			const data = await store.load();
-			if (page.isConnected) mountStaffPortal(navigate, store, data);
+			if (page.isConnected) mountStaffPortal(navigate, store, data, isAdmin);
 		} catch (error) {
 			notice('Staff data could not be loaded', error instanceof Error ? error.message : 'Please try again.');
 		}

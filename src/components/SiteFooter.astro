@@ -1,7 +1,8 @@
 ---
+import { storefrontHome } from '../lib/storefront-home';
 const path = Astro.url.pathname;
 const groups = [
-	{ label: 'Footer navigation', links: [['/', 'Home'], ['/products/', 'Components'], ['/build/', 'Build']] },
+	{ label: 'Footer navigation', links: [[storefrontHome, 'Home'], ['/products/', 'Components'], ['/build/', 'Build']] },
 	{ label: 'Project information', links: [
 		['/about/', 'About the Project'],
 		['/privacy/', 'Privacy Policy'],

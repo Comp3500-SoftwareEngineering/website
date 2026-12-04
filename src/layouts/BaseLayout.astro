@@ -8,12 +8,18 @@ interface Props {
 	title?: string;
 	description?: string;
 	noindex?: boolean;
+	bodyClass?: string;
+	mainClass?: string;
+	viewport?: string;
 }
 
 const {
 	title = 'Comp3500-SoftwareEngineering',
 	description = 'PC components for your next build. Browse processors, graphics cards, memory and more.',
 	noindex = false,
+	bodyClass,
+	mainClass,
+	viewport = 'width=device-width',
 } = Astro.props;
 ---
 
@@ -24,20 +30,21 @@ const {
 		<!-- Pages swap with no animation, so skip native view transitions: they freeze the page while Chrome captures it and abort after 4 s. -->
 		<script is:inline>delete Document.prototype.startViewTransition;</script>
 		<ClientRouter fallback="swap" />
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content={viewport} />
 		<meta name="description" content={description} />
 		{noindex && <meta name="robots" content="noindex, nofollow" />}
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
 	</head>
-	<body>
+	<body class={bodyClass}>
 		<a href="#top" class="skip-link">Skip to content</a>
-		<SiteHeader />
-		<main id="top" tabindex="-1">
+		<slot name="header"><SiteHeader /></slot>
+		<main id="top" class={mainClass} tabindex="-1">
 			<slot />
 		</main>
 		<SiteFooter />
+		<slot name="after-footer" />
 	</body>
 </html>
 

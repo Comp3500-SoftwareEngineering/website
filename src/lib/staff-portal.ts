@@ -7,9 +7,10 @@ import {
 	previewStockChange, staffMovements, type DemoOrder, type StaffData, type StaffDemo, type StockAction,
 } from './staff-demo';
 import { StaffConflict, type StaffStore } from './staff-store';
+import { mountStaffProducts } from './staff-products';
+import { escape, photo } from './staff-markup';
 
-const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-	.replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+export { photo } from './staff-markup';
 const dates = new Intl.DateTimeFormat('en-HK', {
 	day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong',
 });
@@ -22,11 +23,6 @@ const stockActions = {
 	increase: { label: 'Increase count', verb: 'Add' },
 	decrease: { label: 'Decrease count', verb: 'Remove' },
 } satisfies Record<StockAction, { label: string; verb: string }>;
-
-export function photo(product: { image?: string; name?: string }) {
-	if (!product.image) return '<span class="staff-photo" aria-hidden="true"></span>';
-	return `<img class="staff-photo" src="${escape(product.image)}" alt="" width="52" height="52" loading="lazy">`;
-}
 
 function overview(demo: StaffDemo) {
 	const stages = ['pending', 'reserved', 'picked'] as const;
@@ -351,13 +347,13 @@ function currentRoute() {
 	const [section, id] = path.split('/');
 	const isCustomerOrder = section === 'customer-orders' || (section === 'orders' && /^ORD-[a-f0-9]{32}$/.test(id ?? ''));
 	return {
-		section: isCustomerOrder ? 'customer-orders' : section === 'orders' || section === 'inventory' || section === 'movements' ? section : 'overview',
+		section: isCustomerOrder ? 'customer-orders' : section === 'orders' || section === 'inventory' || section === 'movements' || section === 'products' ? section : 'overview',
 		id,
 		filters: new URLSearchParams(query),
 	};
 }
 
-export function mountStaffPortal(navigate: (href: string) => Promise<void>, store: StaffStore, data: StaffData) {
+export function mountStaffPortal(navigate: (href: string) => Promise<void>, store: StaffStore, data: StaffData, isAdmin: boolean) {
 	const root = document.querySelector<HTMLElement>('#staff-demo');
 	const content = root?.querySelector<HTMLElement>('#staff-content');
 	const nav = root?.querySelector<HTMLElement>('.staff-nav');
@@ -440,6 +436,17 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 		}
 		liveRequest?.abort();
 		liveOrder = undefined;
+		reset.hidden = section === 'products';
+		if (apiUrl && section === 'products') {
+			if (!isAdmin) {
+				content.innerHTML = '<h2 tabindex="-1">Administrator access required</h2><a class="staff-link" href="#overview">Go to overview</a>';
+				if (focus) content.querySelector('h2')?.focus();
+				return;
+			}
+			liveRequest = new AbortController();
+			mountStaffProducts(content, apiUrl, liveRequest.signal, ask, focus);
+			return;
+		}
 		if (apiUrl && section === 'customer-orders') {
 			liveRequest = new AbortController();
 			void showLiveOrders(apiUrl, id, focus, liveRequest.signal);
@@ -647,6 +654,5 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 	}, { signal: listeners.signal });
 
 	nav.hidden = false;
-	reset.hidden = false;
 	render(false);
 }
