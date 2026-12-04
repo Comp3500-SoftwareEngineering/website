@@ -58,3 +58,22 @@ test('step 10 has SQL editor commands to list accounts, remove a role and reset 
 	const reset = queries.find((query) => query.startsWith('delete from auth.mfa_factors'));
 	expect(reset).toContain('where user_id = (select id from auth.users where email =');
 });
+
+test('step 12 gives the address of every page to open, with examples of what to enter', () => {
+	const step = read('../src/pages/guide/index.md').split(/^## /m).find((part) => part.startsWith('Step 12:'));
+	for (const url of [
+		'https://cloud.linode.com/linodes/create',
+		'https://github.com/Comp3500-SoftwareEngineering/website/settings/keys',
+		'https://one.dash.cloudflare.com/',
+		'https://dash.cloudflare.com/?to=/:account/workers-and-pages',
+		'/auth/url-configuration',
+		'/settings/api-keys',
+		'https://console.cloud.google.com/auth/branding',
+		'https://console.cloud.google.com/auth/audience',
+		'https://api.4realcomputer.com/v1/products',
+		'https://store.4realcomputer.com/login/',
+	]) expect(step).toContain(url);
+	expect(step).toContain('203.0.113.10');
+	expect(step).toContain('{"categories":[');
+	expect(step).toContain('cloudflared service install <token>');
+});
