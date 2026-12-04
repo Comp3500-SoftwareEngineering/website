@@ -39,3 +39,22 @@ test('step 10 shows what each role can do before the first role query, and warns
 	expect(beforeQuery).toContain('- `admin` can do everything `staff` can.');
 	expect(beforeQuery).toContain('replaces the one before it');
 });
+
+test('the local and online setups are two sections that start closed, with troubleshooting outside them', () => {
+	const guide = read('../src/pages/guide/index.md');
+	const sections = [...guide.matchAll(/<details>\n<summary>(.*?)<\/summary>\n\n([\s\S]*?)\n\n<\/details>/g)];
+	expect(sections.map((section) => section[1])).toEqual(['Local: run it on your computer', 'Remote: put it online']);
+	expect(sections[0][2]).toContain('## Step 1: Google project');
+	expect(sections[0][2]).toContain('## Step 11:');
+	expect(sections[1][2]).toContain('## Step 12: Put it online');
+	expect(guide.slice(guide.lastIndexOf('</details>'))).toContain('## If something goes wrong');
+});
+
+test('step 10 has SQL editor commands to list accounts, remove a role and reset the 6-digit code', () => {
+	const step = read('../src/pages/guide/index.md').split(/^## /m).find((part) => part.startsWith('Step 10:'));
+	const queries = [...step.matchAll(/```sql\n([\s\S]*?)```/g)].map((match) => match[1]);
+	expect(queries.some((query) => query.startsWith('select') && query.includes('from auth.users'))).toBe(true);
+	expect(queries.some((query) => query.includes("raw_app_meta_data - 'role'"))).toBe(true);
+	const reset = queries.find((query) => query.startsWith('delete from auth.mfa_factors'));
+	expect(reset).toContain('where user_id = (select id from auth.users where email =');
+});
