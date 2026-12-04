@@ -1,1 +1,1 @@
-export const storefrontHome = '/ac-prototype/';
+export const storefrontHome = '/';

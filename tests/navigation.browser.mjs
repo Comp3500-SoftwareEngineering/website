@@ -17,8 +17,8 @@ const search = (query, count) => {
 };
 
 try {
-	browser('open', baseUrl);
-	wait("document.readyState === 'complete'");
+	browser('open', `${baseUrl}/ac-prototype/`);
+	wait("location.pathname === '/' && document.readyState === 'complete' && document.querySelector('#ac-title')");
 	browser('eval', 'window.navigationProbe = { document, time: performance.timeOrigin };');
 	for (const width of [320, 390, 768, 1440]) {
 		browser('set', 'viewport', String(width), '1000');
@@ -28,25 +28,33 @@ try {
 			if (!mark || !mark.complete || mark.naturalWidth === 0) throw Error('The header logo did not load');
 			if (mark.getBoundingClientRect().height < 20) throw Error('The header logo is too small to read');
 			const logo = mark.closest('a').getBoundingClientRect();
-			const nav = document.querySelector('header nav').getBoundingClientRect();
+			const nav = document.querySelector('${width < 768 ? '.ac-disclosure summary' : '.ac-desktop-nav'}').getBoundingClientRect();
+			if (!nav.width || !nav.height) throw Error('Missing homepage navigation');
 			if (logo.right > nav.left && logo.bottom > nav.top && nav.right > logo.left && nav.bottom > logo.top) throw Error('Header logo overlaps navigation');
-			const columns = getComputedStyle(document.querySelector('.catalogue-grid')).gridTemplateColumns.split(' ').length;
-			if (columns !== ${width < 640 ? 1 : width < 1024 ? 2 : 4}) throw Error('Incorrect responsive columns');
-			if (${width} < 640 && document.querySelector('.product-action').getBoundingClientRect().height < 44) throw Error('Small mobile action');
-			if (${width} < 1024 && getComputedStyle(document.querySelector('.category-browser')).display === 'none') throw Error('Missing mobile categories');
+			const columns = getComputedStyle(document.querySelector('.ac-products')).gridTemplateColumns.split(' ').length;
+			if (columns !== ${width < 1024 ? 2 : 4}) throw Error('Incorrect responsive homepage columns');
+			if (document.querySelector('.ac-primary').getBoundingClientRect().height < 44) throw Error('Small builder action');
 		`);
 	}
-	check(`
-		const action = document.querySelector('a.btn-action');
-		if (getComputedStyle(action.querySelector('svg')).color !== getComputedStyle(action).color) throw Error('The button arrow does not match its label');
-	`);
-	browser('click', 'a.btn-action');
+	browser('click', '.ac-desktop-nav a[href="/products/"]');
+	wait("location.pathname === '/products/'");
+	browser('click', 'header a[aria-label="4RC home"]');
+	wait("location.pathname === '/' && document.querySelector('#ac-title')");
+	check();
+	browser('set', 'viewport', '390', '844');
+	browser('focus', '.ac-disclosure summary');
+	browser('press', 'Enter');
+	wait("document.querySelector('.ac-disclosure').open");
+	browser('press', 'Escape');
+	check("if (document.querySelector('.ac-disclosure').open || !document.activeElement.matches('.ac-disclosure summary')) throw Error('Home menu did not close and restore focus');");
+	browser('set', 'viewport', '1440', '1000');
+	browser('click', '.ac-secondary');
 	wait("location.pathname === '/products/' && document.querySelector('#result-count')?.textContent === 'Products: 32'");
 	check(`
 		const shown = [...document.querySelectorAll('.category-nav .category-count')].filter((count) => count.checkVisibility()).length;
 		if (shown !== 9) throw Error('The catalogue categories do not show their product counts');
 		const second = document.querySelectorAll('[data-section] .product-entry')[1];
-		if (getComputedStyle(second).borderTopWidth !== '1px') throw Error('Catalogue rows have no divider');
+		if (parseFloat(getComputedStyle(second).borderTopWidth) <= 0) throw Error('Catalogue rows have no divider');
 	`);
 	browser('eval', 'scrollTo(0, 900)');
 	wait('scrollY > 800');

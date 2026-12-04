@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { storefrontHome } from '../src/lib/storefront-home.ts';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const shapes = (svg) => [...svg.matchAll(/<path fill="(#[0-9A-Fa-f]{6})"[^>]*? d="([^"]+)"/g)].map(([, fill, d]) => `${fill} ${d}`);
@@ -20,9 +21,9 @@ test('the tab icon is the 4RC mark on a square canvas', () => {
 	expect(width).toBe(height);
 });
 
-test('storefront home links use the A+C homepage route', () => {
-	expect(read('src/lib/storefront-home.ts')).toContain("storefrontHome = '/ac-prototype/'");
-	const logo = read('src/pages/ac-prototype.astro').match(/<a\b[^>]*\bclass="ac-brand"[^>]*>/)?.[0];
+test('storefront home links use the A+C root route', () => {
+	expect(storefrontHome).toBe('/');
+	const logo = read('src/pages/index.astro').match(/<a\b[^>]*\bclass="ac-brand"[^>]*>/)?.[0];
 	expect(logo).toContain('href={storefrontHome}');
 	expect(logo).toContain('aria-label="4RC home"');
 	expect(read('src/components/SiteHeader.astro').match(/<a\b[^>]*\baria-label="4RC home"[^>]*>/)?.[0]).toContain('href={storefrontHome}');
@@ -31,6 +32,11 @@ test('storefront home links use the A+C homepage route', () => {
 	for (const page of ['products/index', 'staff/index']) {
 		expect(read(`src/pages/${page}.astro`)).toContain('<a href={storefrontHome}>Home</a>');
 	}
+});
+
+test('the old prototype route redirects instead of rendering a second homepage', () => {
+	expect(existsSync(new URL('../src/pages/ac-prototype.astro', import.meta.url))).toBe(false);
+	expect(read('astro.config.mjs')).toContain("'/ac-prototype': '/'");
 });
 
 test('the staff page does not repeat the logo the header already shows', () => {

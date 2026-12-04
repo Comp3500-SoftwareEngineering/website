@@ -11,6 +11,7 @@ const connectSources = [originOf(env.PUBLIC_SUPABASE_URL) ?? 'https://*.supabase
 export default defineConfig({
 	integrations: [UnoCSS()],
 	devToolbar: { enabled: false },
+	redirects: { '/ac-prototype': '/' },
 	markdown: { syntaxHighlight: false },
 	security: {
 		csp: {

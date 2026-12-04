@@ -382,7 +382,7 @@ html:has(.ac-page) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bott
 
 @media (min-width: 48rem) {
 	.ac-header-row {
-		grid-template-columns: auto 1fr minmax(12rem, 17rem);
+		grid-template-columns: max-content 1fr minmax(12rem, 17rem);
 		gap: clamp(1rem, 4vw, 4rem);
 		min-height: 5rem;
 		padding-block: 0.75rem;
