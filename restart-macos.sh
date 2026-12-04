@@ -101,6 +101,10 @@ if [[ $1 == stop ]]; then
 	exit 0
 fi
 
+if git config core.hooksPath .githooks 2>/dev/null; then
+	echo '==> git hook on: each commit runs ./unit-checking.sh (needs Go and Docker)'
+fi
+
 [[ -f deploy/.env ]] || create_env
 supabase_url=$(setting SUPABASE_URL)
 supabase_key=$(setting SUPABASE_PUBLISHABLE_KEY)

@@ -75,7 +75,7 @@ Keep only Email and Google on this page. Do not turn on any other OAuth provider
 
 ## Step 8: Start
 
-Run one script in the repository root. It installs the packages, creates `deploy/.env` and generates the database passwords.
+Run one script in the repository root. It installs the packages, creates `deploy/.env` and generates the database passwords. It also turns on the git commit checks, so each commit needs Go and a running Docker (`git commit --no-verify` skips them).
 
 ```sh
 ./restart.sh          # Linux
