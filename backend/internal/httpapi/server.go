@@ -37,8 +37,9 @@ type Server struct {
 	Staff          store.StaffStore
 	Orders         store.OrderStore
 
-	live    atomic.Pointer[snapshot]
-	adminMu sync.Mutex
+	live             atomic.Pointer[snapshot]
+	cataloguePending atomic.Bool
+	adminMu          sync.Mutex
 }
 
 type snapshot struct {
@@ -115,6 +116,9 @@ func (s *Server) Handler() http.Handler {
 	if s.Products != nil {
 		handle("PUT /v1/admin/products/{slug}", s.adminOnly(s.putProduct))
 		handle("DELETE /v1/admin/products/{slug}", s.adminOnly(s.deleteProduct))
+		if _, ok := s.Products.(store.ProductMediaStore); ok {
+			handle("GET /v1/products/{slug}/image/{name}", http.HandlerFunc(s.getProductMedia))
+		}
 	}
 
 	routed := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -147,7 +151,19 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 }
 
-func (s *Server) products(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) products(w http.ResponseWriter, r *http.Request) {
+	if s.cataloguePending.Load() {
+		s.adminMu.Lock()
+		if s.cataloguePending.Load() {
+			if err := s.reloadProducts(r.Context()); err != nil {
+				s.adminMu.Unlock()
+				s.log(r).Warn("catalogue refresh pending", "error", err)
+				writeError(w, http.StatusServiceUnavailable, "catalogue_pending", "Catalogue refresh is pending. Try again shortly.")
+				return
+			}
+		}
+		s.adminMu.Unlock()
+	}
 	body := s.snapshot().json
 	if body == nil {
 		writeError(w, http.StatusNotFound, "not_found", "Not found")
@@ -329,7 +345,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 			if ok {
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, If-Match, If-None-Match, Idempotency-Key")
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, If-Match, If-None-Match, If-Product-Image, Idempotency-Key")
 				w.Header().Set("Access-Control-Max-Age", "600")
 			}
 			w.WriteHeader(http.StatusNoContent)

@@ -6,6 +6,7 @@ require (
 	github.com/MicahParks/keyfunc/v3 v3.9.2
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	go.mongodb.org/mongo-driver/v2 v2.10.1
+	golang.org/x/image v0.48.0
 )
 
 require (

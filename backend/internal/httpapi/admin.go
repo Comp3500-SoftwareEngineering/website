@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"mime"
 	"net/http"
@@ -32,24 +31,53 @@ func (s *Server) putProduct(w http.ResponseWriter, r *http.Request, admin string
 		writeError(w, http.StatusBadRequest, "invalid_request", "Use either If-Match: * or If-None-Match: *")
 		return
 	}
-	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
-		writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be application/json")
+	var p product.Product
+	var upload []byte
+	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || (mt != "application/json" && mt != "multipart/form-data") {
+		writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Use application/json or multipart/form-data")
 		return
 	}
-	var p product.Product
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, product.MaxBodyBytes))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&p); err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			writeError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "Request body is too large")
+	if mt == "multipart/form-data" {
+		if mode == store.ProductUpsert || len(slug) > maxSlug || !slugPattern.MatchString(slug) {
+			writeError(w, http.StatusBadRequest, "invalid_request", "An image upload needs a valid product slug and conditional write")
 			return
 		}
-		writeError(w, http.StatusBadRequest, "invalid_request", "Body must be one product object of the documented shape")
+		select {
+		case productImageJobs <- struct{}{}:
+			defer func() { <-productImageJobs }()
+		default:
+			writeError(w, http.StatusTooManyRequests, "upload_busy", "Image processing is busy. Try again.")
+			return
+		}
+		deadline := time.Now().Add(uploadTimeout)
+		controller := http.NewResponseController(w)
+		if err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline)); err != nil {
+			s.internal(w, r, "extend upload deadline", err)
+			return
+		}
+		var ok bool
+		p, upload, ok = s.readProductUpload(w, r)
+		if !ok {
+			return
+		}
+	} else if !readProductJSON(w, http.MaxBytesReader(w, r.Body, product.MaxBodyBytes), &p) {
 		return
 	}
-	if hasTrailingData(dec) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "Body must contain a single JSON object")
+	var previous *string
+	if values := r.Header.Values("If-Product-Image"); len(values) > 0 {
+		if len(values) != 1 || mode != store.ProductReplace || len(values[0]) > 120 {
+			writeError(w, http.StatusBadRequest, "invalid_request", "Invalid product image precondition")
+			return
+		}
+		expected := values[0]
+		if expected == "-" {
+			expected = ""
+		}
+		previous = &expected
+	}
+	if mt == "multipart/form-data" && mode == store.ProductReplace && previous == nil {
+		writeError(w, http.StatusPreconditionRequired, "precondition_required", "Supply the previous product image path or - in If-Product-Image")
 		return
 	}
 
@@ -66,9 +94,22 @@ func (s *Server) putProduct(w http.ResponseWriter, r *http.Request, admin string
 		s.internal(w, r, "validate product", err)
 		return
 	}
-	created, err := s.Products.PutProduct(ctx, slug, p, mode)
+	var created bool
+	if media, ok := s.Products.(store.ProductMediaStore); ok {
+		created, err = media.PutProductMedia(ctx, slug, p, mode, upload, previous)
+	} else {
+		if len(upload) > 0 || previous != nil {
+			writeError(w, http.StatusServiceUnavailable, "image_unavailable", "Product image storage is unavailable")
+			return
+		}
+		created, err = s.Products.PutProduct(ctx, slug, p, mode)
+	}
+	if errors.Is(err, store.ErrImageCapacity) || errors.Is(err, store.ErrUnknownProductImage) {
+		writeError(w, http.StatusConflict, "image_conflict", err.Error())
+		return
+	}
 	if errors.Is(err, store.ErrProductPrecondition) {
-		message := "This product no longer exists. Go back and reload the product list."
+		message := "This product or its image changed. Go back and reload the product list."
 		if mode == store.ProductCreate {
 			message = "A product with this name already exists."
 		}
@@ -79,16 +120,25 @@ func (s *Server) putProduct(w http.ResponseWriter, r *http.Request, admin string
 		s.internal(w, r, "write product", err)
 		return
 	}
-	if err := s.reloadProducts(ctx); err != nil {
-		s.internal(w, r, "reload products", err)
-		return
-	}
-	s.log(r).Info("product saved", "slug", slug, "admin", admin, "created", created)
 	status := http.StatusOK
 	if created {
 		status = http.StatusCreated
 	}
-	writeJSON(w, status, map[string]any{"slug": slug, "created": created})
+	result := map[string]any{"slug": slug, "created": created}
+	if err := s.reloadProducts(ctx); err != nil {
+		if len(upload) == 0 && previous == nil {
+			s.internal(w, r, "reload products", err)
+			return
+		}
+		// MongoDB has acknowledged the write. A failed cache refresh must not
+		// tell the editor to retry a replacement that already succeeded.
+		s.cataloguePending.Store(true)
+		s.log(r).Warn("product saved; catalogue refresh pending", "slug", slug, "error", err)
+		status = http.StatusAccepted
+		result["cataloguePending"] = true
+	}
+	s.log(r).Info("product saved", "slug", slug, "admin", admin, "created", created)
+	writeJSON(w, status, result)
 }
 
 func (s *Server) deleteProduct(w http.ResponseWriter, r *http.Request, admin string) {
@@ -129,5 +179,6 @@ func (s *Server) reloadProducts(ctx context.Context) error {
 		return err
 	}
 	s.live.Store(&snapshot{catalogue: loaded.Catalogue, json: loaded.JSON})
+	s.cataloguePending.Store(false)
 	return nil
 }

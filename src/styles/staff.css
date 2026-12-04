@@ -152,3 +152,19 @@ a.staff-metric:hover { background: var(--color-hover); }
 	.staff-product-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.staff-product-spec button { justify-self: start; }
 }
+
+.staff-image-field { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 16px; align-items: start; }
+.staff-image-box { display: grid; place-items: center; aspect-ratio: 1; padding: 12px; border-radius: 8px; background: var(--color-photo); }
+.staff-image-box:has(> img[hidden])::before { content: "No image"; font-size: .875rem; color: var(--color-muted); }
+.staff-product-image { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.staff-product-image[hidden] { display: none; }
+.staff-image-controls { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.staff-image-controls p { margin: 0; overflow-wrap: anywhere; }
+.staff-image-controls p:empty { display: none; }
+.staff-product-editor .staff-file { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.staff-product-editor .staff-file input { position: absolute; width: 1px; min-width: 0; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; }
+.staff-file:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (width < 36rem) {
+	.staff-image-field { grid-template-columns: minmax(0, 1fr); }
+	.staff-image-box { max-width: 16rem; }
+}
