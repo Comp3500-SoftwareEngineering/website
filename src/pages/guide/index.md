@@ -255,13 +255,43 @@ Open <http://localhost:4321/login/>, sign in by email and check the sender of th
 
 ## Step 12: Put it online
 
-This step is for the maintainer. The site stays on Cloudflare. The API and MongoDB run on a Linux server (Ubuntu, 2 GB RAM is enough), reached through a Cloudflare Tunnel at `https://api.4realcomputer.com`. The server needs no open web port.
+This step is for the maintainer. Do parts A to H in order. Each part ends with a check.
+
+| Part | Where | Runs |
+| --- | --- | --- |
+| Website | Cloudflare Workers, `https://store.4realcomputer.com` | the pages |
+| API | your Linux server, `https://api.4realcomputer.com` | saved builds, orders, staff data |
+| Database | the same server | MongoDB |
+| Sign-in | Supabase and Google | accounts |
+
+Replace these examples with your own values:
+
+| In this guide | Example | Where to find it |
+| --- | --- | --- |
+| `<server-ip>` | `203.0.113.10` | the server's page at your provider |
+| `<ref>` | `abcdefghijklmnopqrst` | the address `https://supabase.com/dashboard/project/<ref>` |
+| `<token>` | a long text starting with `eyJ` | the tunnel page in part D |
 
 Production uses the Supabase project from step 4, so accounts and roles are shared with local development.
 
-### Server
+### A. Create the server
 
-Log in with `ssh root@<server-ip>` and install the tools:
+1. Open <https://cloud.linode.com/linodes/create> (or any provider).
+2. Choose **Ubuntu**, a plan with 2 GB RAM, and a region near your users, for example Singapore.
+3. Add your own SSH public key. On your computer, `cat ~/.ssh/id_ed25519.pub` or `cat ~/.ssh/id_rsa.pub` prints it.
+4. Create the server and copy its IP address.
+
+Check, from your computer:
+
+```sh
+ssh root@203.0.113.10
+```
+
+You should get a prompt such as `root@localhost:~#`.
+
+### B. Install the tools and let the server read the code
+
+On the server:
 
 ```sh
 apt-get update && apt-get install -y docker.io docker-compose-v2 docker-buildx git curl
@@ -276,9 +306,17 @@ ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
 cat ~/.ssh/id_ed25519.pub
 ```
 
-If the server already has a key, keep it and print its `.pub` file instead. In the GitHub repository, open **Settings**, **Deploy keys**, **Add deploy key**, paste the line and leave **Allow write access** unticked. The key to add is the server's, not the one you log in with.
+The output is one line, for example `ssh-ed25519 AAAAC3Nz...(more letters)... root@localhost`. If `ssh-keygen` asks to overwrite a key, answer `n` and use the existing one.
 
-Download the code and write the settings. The passwords are generated on the server:
+1. Open <https://github.com/Comp3500-SoftwareEngineering/website/settings/keys>.
+2. Press **Add deploy key**. Title: `server`. Key: the whole line.
+3. Leave **Allow write access** unticked and press **Add key**.
+
+The key to add is the server's, not the one you log in with. If the page says deploy keys are disabled, an organization owner has to allow them.
+
+### C. Download the code and start the API
+
+On the server. Answer `yes` if it asks about `github.com`. Replace `<ref>` before you run it. The passwords are generated on the server:
 
 ```sh
 git clone git@github.com:Comp3500-SoftwareEngineering/website.git /opt/website
@@ -293,30 +331,67 @@ SUPABASE_ISSUER=https://<ref>.supabase.co/auth/v1
 ALLOWED_ORIGINS=https://store.4realcomputer.com
 END
 docker compose -f docker-compose.yml up -d --build --wait
+```
+
+The first build takes a few minutes. Never copy `docker-compose.override.yml` to a server.
+
+Check, on the server:
+
+```sh
 curl http://127.0.0.1:8080/v1/products
 ```
 
-Never copy `docker-compose.override.yml` to a server.
+The answer is JSON that starts like this:
 
-### Tunnel
+```
+{"categories":[{"id":"processors","name":"Processors"},...
+```
 
-1. In Cloudflare **Zero Trust**, open **Networks**, **Tunnels**, create a **Cloudflared** tunnel and choose Debian, 64-bit.
-2. On the server, run the `cloudflared service install <token>` command the page shows. Keep the token private.
-3. Add a **Published application** route: subdomain `api`, domain `4realcomputer.com`, no path, service URL `http://localhost:8080`. It is HTTP, not HTTPS. The DNS record is created for you, so do not add one by hand.
-4. Open <https://api.4realcomputer.com/v1/products>. You should see the products.
+### D. Connect the tunnel
 
-### Sign-in addresses
+The tunnel gives the API a public HTTPS address without opening a web port on the server.
 
-`https://supabase.com/dashboard/project/<ref>/auth/url-configuration`
+1. Open <https://one.dash.cloudflare.com/> and choose the team's account.
+2. Go to **Networks**, **Tunnels** (some accounts show **Networks**, **Connectors**). Press **Create a tunnel** and choose **Cloudflared**.
+3. Name: for example `4rc-api`. Save.
+4. Choose **Debian** and **64-bit**. The page shows commands. `cloudflared` is already installed, so run only the last kind on the server:
 
-| Field | Value |
-| --- | --- |
-| Site URL | `https://store.4realcomputer.com` |
-| Redirect URLs | add `https://store.4realcomputer.com/login/`, keep the `localhost` one |
+   ```sh
+   cloudflared service install <token>
+   ```
+
+   The token is a secret. Do not paste it into chat or the repository.
+5. Wait until the page shows a connected connector, then press **Next**.
+6. Add a **Published application** route:
+
+   | Field | Value |
+   | --- | --- |
+   | Subdomain | `api` |
+   | Domain | `4realcomputer.com` |
+   | Path | empty |
+   | Service URL | `http://localhost:8080` |
+
+   If the form has separate fields, choose the type `HTTP` and enter `localhost:8080`. It is HTTP, not HTTPS.
+7. Save. The DNS record is created for you. Do not use the **DNS** page of the domain to add one by hand.
+
+Check: open <https://api.4realcomputer.com/v1/products> in a browser. You should see the same JSON as in part C.
+
+### E. Tell Supabase the live address
+
+1. Open `https://supabase.com/dashboard/project/<ref>/auth/url-configuration`.
+2. Fill in the values and save:
+
+   | Field | Value |
+   | --- | --- |
+   | Site URL | `https://store.4realcomputer.com` |
+   | Redirect URLs | add `https://store.4realcomputer.com/login/` with the slash at the end, keep `http://localhost:4321/login/` |
+
+### F. Publish the Google app
 
 Google lets only the test users sign in until the app is published.
 
-1. At <https://console.cloud.google.com/auth/branding>, fill in the app name, support email and developer email, then:
+1. Open <https://console.cloud.google.com/auth/branding> and check that your project is selected at the top.
+2. Fill in the app name (for example `4RealComputer`), the support email, the developer email, and:
 
    | Field | Value |
    | --- | --- |
@@ -326,33 +401,58 @@ Google lets only the test users sign in until the app is published.
    | Authorized domain | `4realcomputer.com` |
 
    Leave the logo empty, because a logo needs a review by Google. Save.
-2. At <https://console.cloud.google.com/auth/audience>, press **Publish app**. The button stays grey until step 1 is saved.
+3. Open <https://console.cloud.google.com/auth/audience> and press **Publish app**. The button stays grey until the branding page is saved.
 
 The Google redirect URI from step 5 does not change.
 
-### Build variables
+### G. Give the website the settings
 
-Do this after the API address works. In Cloudflare, open **Workers & Pages**, the `website` Worker, **Settings**, **Build**, **Variables and secrets** (the one under **Build**), and add these with the type **Variable**:
+Do this after the check in part D works.
 
-```
-PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
-PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-PUBLIC_API_URL=https://api.4realcomputer.com
-```
+1. Open `https://supabase.com/dashboard/project/<ref>/settings/api-keys` and copy the **Publishable key**.
+2. Open <https://dash.cloudflare.com/?to=/:account/workers-and-pages> and choose the `website` Worker.
+3. Go to **Settings**, **Build**, **Variables and secrets** (the one under **Build**).
+4. Add these three with the type **Variable**:
 
-These values end up in the public site. Use the publishable key only, never the secret or `service_role` key. Saving does not rebuild, so retry the latest `main` build under **Deployments** and sign in at <https://store.4realcomputer.com/login/>. If the page looks unchanged, reload it with **Ctrl+Shift+R**.
+   | Name | Value |
+   | --- | --- |
+   | `PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` |
+   | `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | the key you copied, starting `sb_publishable_` |
+   | `PUBLIC_API_URL` | `https://api.4realcomputer.com` |
+
+5. Saving does not rebuild. Open **Deployments**, choose the latest `main` build and press **Retry build**.
+
+These values end up in the public site. Use the publishable key only, never the secret or `service_role` key.
+
+### H. Check the live site
+
+1. Open <https://store.4realcomputer.com/login/>. If the page looks unchanged, reload it with **Ctrl+Shift+R**.
+2. Sign in with Google. The page shows `Signed in as ...`.
+3. Open <https://store.4realcomputer.com/build/>, add a part, press **View summary**, then **Place order**. The page shows `Order ORD-... placed.`
 
 For staff and administrator accounts, follow step 10 in the local section. For your own mail sender, follow step 11.
 
 ### Update the server
 
-A merge to `main` deploys the site by itself. The server does not update itself:
+A merge to `main` deploys the website by itself. The server does not update itself. From your computer:
 
 ```sh
-ssh root@<server-ip> 'cd /opt/website && git pull --ff-only && docker compose -f deploy/docker-compose.yml up -d --build --wait'
+ssh root@203.0.113.10 'cd /opt/website && git pull --ff-only && docker compose -f deploy/docker-compose.yml up -d --build --wait'
 ```
 
 Never run `docker compose down -v`: it deletes the database.
+
+### Look at the server
+
+On the server:
+
+```sh
+cd /opt/website/deploy
+docker compose -f docker-compose.yml ps             # both should say healthy
+docker compose -f docker-compose.yml logs --tail 50 api
+docker compose -f docker-compose.yml restart        # restart, data stays
+systemctl status cloudflared                        # the tunnel
+```
 
 ### Daily backup
 
