@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 test('the storefront builds with a case category spotlight when the featured case is absent', () => {
-	const fixture = mkdtempSync(join(tmpdir(), 'storefront-home-build-'));
+	// Astro resolves linked dependencies using the build root's path.
+	const fixtures = join(root, '.astro');
+	mkdirSync(fixtures, { recursive: true });
+	const fixture = mkdtempSync(join(fixtures, 'storefront-home-build-'));
 	try {
 		for (const path of ['src', 'public', 'astro.config.mjs', 'bun.lock', 'package.json', 'tokens.css', 'tsconfig.json', 'uno.config.ts']) {
 			cpSync(join(root, path), join(fixture, path), { recursive: true });
