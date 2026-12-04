@@ -46,3 +46,10 @@ test('the old prototype route redirects instead of rendering a second homepage',
 test('the staff page does not repeat the logo the header already shows', () => {
 	expect(read('src/pages/staff/index.astro')).not.toContain('4rc-logo.svg');
 });
+
+test('the Chakra Petch font is credited on the licences page and ships with its licence', () => {
+	expect(read('src/pages/licenses.astro')).toContain('Chakra Petch');
+	const licence = read('src/assets/ac/OFL.txt').replaceAll('\r\n', '\n').trim();
+	const notices = read('public/third-party-notices.txt').replaceAll('\r\n', '\n');
+	expect(notices).toContain('Chakra Petch\n------------\n' + licence);
+});
