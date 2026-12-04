@@ -44,4 +44,4 @@ export const products = snapshot.products.map(({ slug: _slug, ...product }) => p
 
 export const latestProducts = products.filter((product) => product.latest);
 
-export const productSlug = (product: Product) => product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const productSlug = (product: Pick<Product, 'name'>) => product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

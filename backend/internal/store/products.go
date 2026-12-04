@@ -93,15 +93,19 @@ type productDoc struct {
 	product.Product `bson:",inline"`
 }
 
-func (m *Mongo) PutProduct(ctx context.Context, slug string, p product.Product) (bool, error) {
+func (m *Mongo) PutProduct(ctx context.Context, slug string, p product.Product, mode ProductWriteMode) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	products := m.users.Database().Collection("products")
+	filter := bson.D{{Key: "_id", Value: slug}}
 	var existing bson.M
-	err := products.FindOne(ctx, bson.D{{Key: "_id", Value: slug}}).Decode(&existing)
+	err := products.FindOne(ctx, filter).Decode(&existing)
 	created := errors.Is(err, mongo.ErrNoDocuments)
 	if err != nil && !created {
 		return false, fmt.Errorf("store: find product: %w", err)
+	}
+	if (mode == ProductCreate && !created) || (mode == ProductReplace && created) {
+		return false, ErrProductPrecondition
 	}
 	order := orderOf(existing["order"])
 	if created {
@@ -117,8 +121,21 @@ func (m *Mongo) PutProduct(ctx context.Context, slug string, p product.Product) 
 		}
 	}
 	doc := productDoc{ID: slug, Order: order, Product: p}
-	if _, err := products.ReplaceOne(ctx, bson.D{{Key: "_id", Value: slug}}, doc, options.Replace().SetUpsert(true)); err != nil {
+	if mode == ProductCreate {
+		if _, err := products.InsertOne(ctx, doc); err != nil {
+			if mongo.IsDuplicateKeyError(err) {
+				return false, ErrProductPrecondition
+			}
+			return false, fmt.Errorf("store: create product: %w", err)
+		}
+		return true, nil
+	}
+	result, err := products.ReplaceOne(ctx, filter, doc, options.Replace().SetUpsert(mode == ProductUpsert))
+	if err != nil {
 		return false, fmt.Errorf("store: write product: %w", err)
+	}
+	if mode == ProductReplace && result.MatchedCount == 0 {
+		return false, ErrProductPrecondition
 	}
 	return created, nil
 }

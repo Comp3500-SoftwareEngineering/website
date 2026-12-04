@@ -102,6 +102,7 @@ Product admin endpoints need `Authorization: Bearer <token>` of an administrator
 
 #### `PUT /v1/admin/products/{slug}`
 Creates or replaces one product. Headers: `Content-Type: application/json`. Body: one product object. `{slug}` must be the product name lower-cased, with every run of characters other than `a-z` and `0-9` replaced by one `-` and leading and trailing `-` removed (the rule of `productSlug` in `src/data/products.ts`). A `slug` field in the body is optional and must equal the path.
+- Send `If-None-Match: *` to create only or `If-Match: *` to replace only. An unmet precondition returns `412 product_precondition`. Omitting both keeps the create-or-replace behavior.
 - `201 {"slug":"...","created":true}` for a new product.
 - `200 {"slug":"...","created":false}` when it replaced one. A replace drops fields that are no longer sent and keeps the product's place in the list.
 - `422 invalid_request` for a rule violation (the message names the field). `413` when the body is over 64 KiB. `415 unsupported_media_type` when the content type is not JSON. `400 invalid_request` for malformed JSON or unknown fields.

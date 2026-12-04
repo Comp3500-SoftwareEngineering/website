@@ -22,6 +22,7 @@ import '../../styles/staff.css';
 			<a href="#customer-orders">Customer orders</a>
 			<a href="#inventory">Inventory</a>
 			<a href="#movements">Movements</a>
+			<a href="#products">Products</a>
 		</nav>
 		<p class="staff-feedback" id="staff-announcement" role="status"></p>
 		<div id="staff-content">
@@ -58,7 +59,11 @@ import '../../styles/staff.css';
 		if (!page) return;
 		const token = await accessToken().catch(() => null);
 		if (!page.isConnected || !hasStaffAccess(token)) return;
-		if (tokenClaims(token)?.app_metadata?.role !== 'admin') page.querySelector('[href="#customer-orders"]')?.remove();
+		const isAdmin = tokenClaims(token)?.app_metadata?.role === 'admin';
+		if (!isAdmin) {
+			page.querySelector('[href="#customer-orders"]')?.remove();
+			page.querySelector('[href="#products"]')?.remove();
+		}
 		const notice = (title: string, text: string) => {
 			const content = page.querySelector('#staff-content');
 			if (!content) return;
@@ -71,7 +76,7 @@ import '../../styles/staff.css';
 		const store = staffStore({ baseUrl: apiUrl, getToken: accessToken });
 		try {
 			const data = await store.load();
-			if (page.isConnected) mountStaffPortal(navigate, store, data);
+			if (page.isConnected) mountStaffPortal(navigate, store, data, isAdmin);
 		} catch (error) {
 			notice('Staff data could not be loaded', error instanceof Error ? error.message : 'Please try again.');
 		}
