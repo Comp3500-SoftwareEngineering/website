@@ -18,16 +18,16 @@ const categoryOptions = categories.map(({ id, name }) =>
 const categoryNames = new Map<string, string>(categories.map(({ id, name }) => [id, name]));
 
 const compatibilityFields: Partial<Record<ProductKind, string>> = {
-	cpu: '<label>Socket<input name="socket" required maxlength="20"></label><label>Wattage<input name="wattage" type="number" min="1" max="5000" required></label>',
-	gpu: '<label>Wattage<input name="wattage" type="number" min="1" max="5000" required></label>',
-	board: `<label>Socket<input name="socket" required maxlength="20"></label>
-		<label>Memory generation<input name="memoryGeneration" required maxlength="20"></label>
-		<label>Form factor<input name="formFactor" required maxlength="20"></label>
-		<label>M.2 slots<input name="m2Slots" type="number" min="1" max="10" required></label>`,
-	ram: '<label>Memory generation<input name="memoryGeneration" required maxlength="20"></label>',
-	storage: '<label>Storage interface<select name="storageInterface"><option>M.2</option><option>SATA</option></select></label>',
-	psu: '<label>Wattage<input name="wattage" type="number" min="1" max="5000" required></label>',
-	case: '<label>Supported form factors (comma-separated)<input name="supportedFormFactors" required></label>',
+	cpu: '<label>Socket<input class="input w-full" name="socket" required maxlength="20"></label><label>Wattage<input class="input w-full" name="wattage" type="number" min="1" max="5000" required></label>',
+	gpu: '<label>Wattage<input class="input w-full" name="wattage" type="number" min="1" max="5000" required></label>',
+	board: `<label>Socket<input class="input w-full" name="socket" required maxlength="20"></label>
+		<label>Memory generation<input class="input w-full" name="memoryGeneration" required maxlength="20"></label>
+		<label>Form factor<input class="input w-full" name="formFactor" required maxlength="20"></label>
+		<label>M.2 slots<input class="input w-full" name="m2Slots" type="number" min="1" max="10" required></label>`,
+	ram: '<label>Memory generation<input class="input w-full" name="memoryGeneration" required maxlength="20"></label>',
+	storage: '<label>Storage interface<select class="select w-full" name="storageInterface"><option>M.2</option><option>SATA</option></select></label>',
+	psu: '<label>Wattage<input class="input w-full" name="wattage" type="number" min="1" max="5000" required></label>',
+	case: '<label>Supported form factors (comma-separated)<input class="input w-full" name="supportedFormFactors" required></label>',
 };
 
 function compatibility(form: FormData, kind: ProductKind): ProductMatch | undefined {
@@ -49,9 +49,9 @@ function compatibility(form: FormData, kind: ProductKind): ProductMatch | undefi
 
 function specificationRow([label, value]: Specification = ['', '']) {
 	return `<div class="staff-product-spec" data-spec-row>
-		<label>Specification name<input name="specLabel" required maxlength="100" value="${escape(label)}"></label>
-		<label>Value<input name="specValue" required maxlength="100" value="${escape(value)}"></label>
-		<button type="button" class="staff-button" data-product-action="remove-spec" aria-label="Remove specification">Remove</button>
+		<label>Specification name<input class="input w-full" name="specLabel" required maxlength="100" value="${escape(label)}"></label>
+		<label>Value<input class="input w-full" name="specValue" required maxlength="100" value="${escape(value)}"></label>
+		<button type="button" class="btn staff-button" data-product-action="remove-spec" aria-label="Remove specification">Remove</button>
 	</div>`;
 }
 
@@ -65,16 +65,16 @@ function productForm(product: ListedProduct | undefined, image: string) {
 				</div>
 			</div>
 		</div>
-		<form class="staff-panel staff-product-editor" data-product-form>
+		<form class="card card-border staff-panel staff-product-editor" data-product-form>
 			<fieldset class="staff-stack">
 				<section>
 					<h3>Product details</h3>
 					<div class="staff-facts">
-						${product ? '' : `<label class="staff-product-wide">Product name<input name="name" required maxlength="80"></label>
-							<label>Category<select name="category">${categoryOptions}</select></label>
-							<label>Product code<input name="code" required maxlength="40"></label>`}
-						<label>Price (HKD)<input name="price" type="number" required min="1" max="999999" value="${product ? parsePrice(product.price) : ''}"></label>
-						<label>Short specification<input name="spec" required maxlength="200" value="${escape(product?.spec ?? '')}"></label>
+						${product ? '' : `<label class="staff-product-wide">Product name<input class="input w-full" name="name" required maxlength="80"></label>
+							<label>Category<select class="select w-full" name="category">${categoryOptions}</select></label>
+							<label>Product code<input class="input w-full" name="code" required maxlength="40"></label>`}
+						<label>Price (HKD)<input class="input w-full" name="price" type="number" required min="1" max="999999" value="${product ? parsePrice(product.price) : ''}"></label>
+						<label>Short specification<input class="input w-full" name="spec" required maxlength="200" value="${escape(product?.spec ?? '')}"></label>
 					</div>
 					${product ? '' : '<div class="staff-facts" data-compatibility></div>'}
 				</section>
@@ -86,25 +86,25 @@ function productForm(product: ListedProduct | undefined, image: string) {
 						</div>
 						<div class="staff-image-controls">
 							<div class="staff-actions">
-								<label class="staff-button staff-file">Choose image<input class="sr-only" name="productImage" type="file" accept=".jpg,.jpeg,.png,.webp" aria-describedby="staff-image-hint"></label>
-								<button type="button" class="staff-button" data-product-action="remove-image" ${image ? '' : 'disabled'}>Remove image</button>
+								<label class="btn staff-button staff-file">Choose image<input class="sr-only" name="productImage" type="file" accept=".jpg,.jpeg,.png,.webp" aria-describedby="staff-image-hint"></label>
+								<button type="button" class="btn staff-button" data-product-action="remove-image" ${image ? '' : 'disabled'}>Remove image</button>
 							</div>
 							<p class="staff-id" data-image-name></p>
 							<p data-image-status role="status"></p>
 							<p class="staff-muted" id="staff-image-hint">JPEG, PNG or WebP, up to 5 MiB. Maximum 4096 pixels per side and 8 million pixels total.</p>
 						</div>
 					</div>
-					<label>Alternative text<input name="imageAlt" maxlength="120" value="${escape(product?.imageAlt ?? '')}"></label>
+					<label>Alternative text<input class="input w-full" name="imageAlt" maxlength="120" value="${escape(product?.imageAlt ?? '')}"></label>
 				</section>
 				<section class="staff-product-specs">
 					<div class="staff-section-heading">
 						<h3>Specifications</h3>
-						<button type="button" class="staff-button" data-product-action="add-spec">Add specification</button>
+						<button type="button" class="btn staff-button" data-product-action="add-spec">Add specification</button>
 					</div>
 					<div class="staff-stack" data-specifications>${product?.specifications.map(specificationRow).join('') ?? specificationRow()}</div>
 				</section>
 				<div class="staff-actions staff-product-save">
-					<button type="submit" class="staff-button staff-primary">Save product</button>
+					<button type="submit" class="btn staff-button btn-primary">Save product</button>
 				</div>
 			</fieldset>
 			<p class="staff-warning" data-product-error role="alert"></p>
@@ -163,8 +163,8 @@ function productRow(product: ListedProduct, image: string) {
 		<td class="staff-secondary-column">${category}</td>
 		<td class="staff-product-price">${escape(product.price)}</td>
 		<td class="staff-product-actions"><div>
-			<button type="button" class="staff-button" data-product-action="edit" aria-label="Edit ${name}">Edit</button>
-			<button type="button" class="staff-button staff-link" data-product-action="delete" aria-label="Delete ${name}">Delete</button>
+			<button type="button" class="btn staff-button" data-product-action="edit" aria-label="Edit ${name}">Edit</button>
+			<button type="button" class="btn staff-button staff-link" data-product-action="delete" aria-label="Delete ${name}">Delete</button>
 		</div></td>
 	</tr>`;
 }
@@ -173,7 +173,7 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 	const section = document.createElement('section');
 	content.replaceChildren(section);
 	const button = (action: string, label: string) =>
-		`<button type="button" class="staff-button" data-product-action="${action}">${label}</button>`;
+		`<button type="button" class="btn staff-button" data-product-action="${action}">${label}</button>`;
 	const heading = '<h2 tabindex="-1">Products</h2>';
 	let products: ListedProduct[] = [];
 	let editing: ListedProduct | undefined;
@@ -230,14 +230,14 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 			products = body.products;
 			section.innerHTML = `<div class="staff-section-heading">
 					<div>${heading}<p class="staff-muted">${products.length} ${products.length === 1 ? 'product' : 'products'}</p></div>
-					<button type="button" class="staff-button staff-primary" data-product-action="add">Add product</button>
+					<button type="button" class="btn staff-button btn-primary" data-product-action="add">Add product</button>
 				</div>
-				<div class="staff-panel">
+				<div class="card card-border staff-panel">
 					<p class="staff-muted">Storefront changes appear after the catalogue is synced and the site is redeployed.</p>
 					<p class="staff-feedback" role="status">${escape(message)}</p>
 					<p class="staff-warning" data-product-error role="alert"></p>
 					${signInLink}
-					<table class="staff-table staff-stock staff-products-table"><thead><tr><th scope="col">Product</th>
+					<table class="table staff-table staff-stock staff-products-table"><thead><tr><th scope="col">Product</th>
 					<th scope="col" class="staff-secondary-column">Category</th>
 					<th scope="col" class="staff-product-price">Price</th><th scope="col" class="staff-product-actions">Actions</th></tr></thead>
 					<tbody>${products.map((item) => productRow(item, productImage(item))).join('')}</tbody></table>

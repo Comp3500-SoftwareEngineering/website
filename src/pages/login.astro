@@ -7,7 +7,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 
 <BaseLayout title="Sign in | Comp3500-SoftwareEngineering">
 <div class="login-wrapper">
-  <div class="login-card" id="login-card">
+  <div class="card card-border login-card" id="login-card">
     <h1 class="brand-heading">Sign In / Create Account</h1>
     <div id="auth-options" hidden>
       <p class="auth-desc">Use a one-time email link or your Google account to sign in or create an account.</p>
@@ -16,16 +16,16 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       <form class="login-form" id="auth-form" method="post">
         <div class="form-field">
           <label for="email">Email address</label>
-          <input type="email" id="email" name="email" autocomplete="email" maxlength="254" required placeholder="you@example.com" />
+          <input class="input w-full" type="email" id="email" name="email" autocomplete="email" maxlength="254" required placeholder="you@example.com" />
         </div>
-        <button type="submit" class="btn-login">Continue with Email</button>
+        <button type="submit" class="btn btn-primary">Continue with Email</button>
       </form>
 
-      <div class="divider">
+      <div class="auth-divider">
         <span>or</span>
       </div>
 
-      <button type="submit" form="auth-form" formnovalidate class="btn-google" id="google-login">
+      <button type="submit" form="auth-form" formnovalidate class="btn btn-outline w-full font-medium" id="google-login">
         <svg class="google-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
           <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -38,8 +38,8 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 
     <div id="auth-account" hidden>
       <p class="auth-desc" id="auth-user"></p>
-      <button type="button" class="btn-login" id="auth-sign-out">Sign out</button>
-      {apiConfigured && <button type="button" class="btn-link" id="auth-clear-builds" hidden>Clear synced builds</button>}
+      <button type="button" class="btn btn-primary" id="auth-sign-out">Sign out</button>
+      {apiConfigured && <button type="button" class="btn btn-link mt-4 px-0 text-muted" id="auth-clear-builds" hidden>Clear synced builds</button>}
       {apiConfigured && <p class="mt-4 mb-0 text-sm" id="auth-orders" hidden><a class="underline text-brand" href="/orders/">My Orders</a></p>}
       <p class="mt-4 mb-0 text-sm" data-staff-link hidden><a class="underline text-brand" href="/staff/">Staff Portal</a></p>
     </div>
@@ -49,14 +49,14 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         <form class="login-form" id="dev-form">
           <div class="form-field">
             <label for="dev-email">Email address</label>
-            <input type="email" id="dev-email" name="email" autocomplete="email" maxlength="254" required placeholder="you@example.com" />
+            <input class="input w-full" type="email" id="dev-email" name="email" autocomplete="email" maxlength="254" required placeholder="you@example.com" />
           </div>
-          <button type="submit" class="btn-login">Sign in locally</button>
+          <button type="submit" class="btn btn-primary">Sign in locally</button>
         </form>
         <div id="dev-account" hidden>
           <p class="auth-desc" id="dev-user"></p>
-          <button type="button" class="btn-login" id="dev-sign-out">Sign out</button>
-          {apiConfigured && <button type="button" class="btn-link" id="dev-clear-builds" hidden>Clear synced builds</button>}
+          <button type="button" class="btn btn-primary" id="dev-sign-out">Sign out</button>
+          {apiConfigured && <button type="button" class="btn btn-link mt-4 px-0 text-muted" id="dev-clear-builds" hidden>Clear synced builds</button>}
           {apiConfigured && <p class="mt-4 mb-0 text-sm"><a class="underline text-brand" href="/orders/">My Orders</a></p>}
           <p class="mt-4 mb-0 text-sm" data-staff-link hidden><a class="underline text-brand" href="/staff/">Staff Portal</a></p>
         </div>
@@ -73,11 +73,11 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
       <form class="login-form" id="mfa-form">
         <div class="form-field">
           <label for="mfa-code">6-digit code</label>
-          <input id="mfa-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+          <input class="input w-full" id="mfa-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
         </div>
-        <button type="submit" class="btn-login">Verify and continue</button>
+        <button type="submit" class="btn btn-primary">Verify and continue</button>
       </form>
-      <button type="button" class="btn-link" id="mfa-cancel">Cancel and sign out</button>
+      <button type="button" class="btn btn-link mt-4 px-0 text-muted" id="mfa-cancel">Cancel and sign out</button>
     </div>
     <p id="auth-status" role="status">{configured ? 'Loading sign-in…' : devConfigured ? '' : 'Sign-in is unavailable on this site.'}</p>
   </div>
@@ -310,23 +310,17 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 
 <style>
 .login-wrapper { min-height: calc(100vh - 84px - 120px); display: flex; align-items: center; justify-content: center; padding: 48px 16px;}
-.login-card { width: 100%; max-width: 420px; background: var(--color-surface, #fff); padding: 32px; border-radius: 12px; border: 1px solid var(--color-border, #e5e7eb);}
+.login-card { display: block; width: 100%; max-width: 420px; background: var(--color-surface); padding: 32px; }
 h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; color: var(--color-ink, #111827);}
 .auth-desc { margin: 0 0 24px; font-size: 14px; line-height: 1.5; color: var(--color-muted, #6b7280);}
 .login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;}
 .form-field { display: grid; gap: 6px; min-width: 0;}
 label { font-size: 14px; color: var(--color-muted, #6b7280);}
-input { width: 100%; min-width: 0; height: 44px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--color-muted); background: var(--color-paper, #fff); color: var(--color-ink, #111827); font-size: 14px; transition: border-color 0.15s;}
-input:focus { border-color: var(--color-focus, #034D32);}
-.btn-login { min-height: 44px; padding-inline: 12px; border: none; border-radius: 6px; background: var(--color-ink, #111827); color: var(--color-paper, #fff); font-weight: 600; font-size: 14px; cursor: pointer; transition: opacity 0.15s;}
-.btn-login:hover:not(:disabled) { opacity: 0.9;}
-.divider { position: relative; text-align: center; margin: 20px 0; color: var(--color-muted, #6b7280); font-size: 13px;}
-.divider::before,
-.divider::after { content: ''; position: absolute; top: 50%; width: calc(50% - 20px); height: 1px; background: var(--color-border, #e5e7eb);}
-.divider::before { left: 0; }
-.divider::after { right: 0; }
-.btn-google { width: 100%; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--color-border, #d1d5db); border-radius: 6px; background: var(--color-paper, #fff); color: var(--color-ink, #111827); font-weight: 500; font-size: 14px; cursor: pointer; transition: background 0.15s;}
-.btn-google:hover { background: var(--color-surface, #f9fafb);}
+.auth-divider { position: relative; text-align: center; margin: 20px 0; color: var(--color-muted, #6b7280); font-size: 13px;}
+.auth-divider::before,
+.auth-divider::after { content: ''; position: absolute; top: 50%; width: calc(50% - 20px); height: 1px; background: var(--color-border, #e5e7eb);}
+.auth-divider::before { left: 0; }
+.auth-divider::after { right: 0; }
 .google-icon { width: 18px; height: 18px;}
 #auth-user { overflow-wrap: anywhere; }
 .mfa-title { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--color-ink, #111827);}
@@ -335,7 +329,6 @@ input:focus { border-color: var(--color-focus, #034D32);}
 #mfa-qr { border: 1px solid var(--color-border, #e5e7eb); border-radius: 6px;}
 #mfa-secret { overflow-wrap: anywhere; font-family: var(--font-mono, monospace);}
 #mfa-code { letter-spacing: 0.3em; text-align: center; font-size: 18px;}
-.btn-link { margin-top: 16px; padding: 0; border: none; background: none; color: var(--color-muted, #6b7280); font-size: 14px; text-decoration: underline; cursor: pointer;}
 #auth-clear-builds:not([hidden]), #dev-clear-builds:not([hidden]) { display: block; }
 #auth-status { margin: 16px 0 0; font-size: 14px; }
 #auth-status:empty { margin: 0; }

@@ -6,45 +6,45 @@ import PartIcon from '../components/PartIcon.astro';
 <BaseLayout title="My Orders | COMP/3500" description="View your order history and order details." noindex>
 	<div id="my-orders" class="shell py-6 sm:py-8">
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<h1 id="orders-title" class="brand-heading m-0 text-2xl font-650 tracking-tight sm:text-3xl">My Orders</h1>
-			<a id="orders-back" href="/orders/" class="btn-action" hidden>Back to My Orders</a>
+			<h1 id="orders-title" class="brand-heading m-0 text-2xl font-[650] tracking-tight sm:text-3xl">My Orders</h1>
+			<a id="orders-back" href="/orders/" class="btn btn-primary btn-action" hidden>Back to My Orders</a>
 		</div>
-		<div id="orders-state" class="catalogue-panel mt-6 px-4 py-8 text-center text-sm">
+		<div id="orders-state" class="card card-border catalogue-panel mt-6 px-4 py-8 text-center text-sm">
 			<p id="orders-status" class="m-0 text-muted" role="status">Loading your orders…</p>
 			<noscript>Enable JavaScript to view your orders.</noscript>
-			<a id="orders-login" href="/login/" class="btn-action mt-3" hidden>Sign in</a>
-			<button id="orders-retry" type="button" class="btn-action mt-3" hidden>Try again</button>
+			<a id="orders-login" href="/login/" class="btn btn-primary btn-action mt-3" hidden>Sign in</a>
+			<button id="orders-retry" type="button" class="btn btn-primary btn-action mt-3" hidden>Try again</button>
 		</div>
 
-		<ul id="orders-list" class="catalogue-panel orders-list mt-6 mb-0 list-none p-0" role="list" aria-label="Order history" hidden></ul>
-		<div id="order-details" class="catalogue-panel mt-6" hidden>
+		<ul id="orders-list" class="card card-border catalogue-panel orders-list mt-6 mb-0 list-none p-0" role="list" aria-label="Order history" hidden></ul>
+		<div id="order-details" class="card card-border catalogue-panel mt-6" hidden>
 			<div class="order-detail-header grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 px-4 py-4 sm:px-5">
-				<p class="order-id col-span-full m-0 text-sm font-600" data-order-id></p>
+				<p class="order-id col-span-full m-0 text-sm font-[600]" data-order-id></p>
 				<time class="text-sm text-muted" data-order-date></time>
-				<span class="text-sm font-600" data-order-status></span>
+				<span class="text-sm font-[600]" data-order-status></span>
 			</div>
-			<h2 class="m-0 px-4 py-4 text-base font-600 sm:px-5">Items</h2>
+			<h2 class="m-0 px-4 py-4 text-base font-[600] sm:px-5">Items</h2>
 			<ul id="order-items" class="m-0 list-none p-0" role="list"></ul>
-			<p class="order-total m-0 px-4 font-650 sm:px-5">Order total <strong class="product-price" data-order-total></strong></p>
+			<p class="order-total m-0 px-4 font-[650] sm:px-5">Order total <strong class="product-price" data-order-total></strong></p>
 		</div>
 
 		<template id="order-summary">
 			<li class="order-row px-4 text-sm sm:px-5">
 				<a class="order-link flex min-w-0 items-center gap-3" data-order-link>
 					<span class="min-w-0">
-						<span class="block text-base font-600" data-order-preview></span>
+						<span class="block text-base font-[600]" data-order-preview></span>
 						<span class="order-id mt-1 block text-sm text-muted underline underline-offset-4" data-order-id></span>
 					</span>
 				</a>
 				<time class="text-muted" data-order-date></time>
-				<span class="font-600" data-order-status></span>
+				<span class="font-[600]" data-order-status></span>
 				<strong class="product-price text-right" data-order-total></strong>
 			</li>
 		</template>
 		<template id="order-item">
 			<li class="order-line px-4 text-sm sm:px-5">
 				<div class="min-w-0">
-					<p class="m-0 text-base font-600" data-item-name></p>
+					<p class="m-0 text-base font-[600]" data-item-name></p>
 					<p class="mt-1 mb-0 text-muted" data-item-unit></p>
 				</div>
 				<span class="tabular-nums" data-item-subtotal></span>
