@@ -102,6 +102,25 @@ a.staff-metric:hover { background: var(--color-hover); }
 .staff-shipment dt { color: var(--color-muted); font-size: .875rem; }
 .staff-shipment dd { margin: 0 0 6px; }
 
+.staff-products-table { margin-top: 12px; }
+.staff-products-table .staff-id { display: block; font-weight: 400; }
+.staff-product-mobile-category { display: none; }
+.staff-product-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.staff-product-actions { width: 1%; }
+.staff-product-actions > div { display: flex; gap: 4px; }
+.staff-product-actions [data-product-action='edit'] { background: var(--color-surface); }
+.staff-product-actions [data-product-action='edit']:hover { background: var(--color-hover); }
+.staff-product-actions [data-product-action='delete']:not(:hover) { background: transparent; color: var(--color-muted); }
+.staff-product-editor { max-width: 46rem; }
+.staff-product-editor fieldset { min-width: 0; gap: 20px; }
+.staff-product-editor [data-compatibility]:empty { display: none; }
+.staff-product-wide { grid-column: 1 / -1; }
+.staff-product-specs { border-block-start: 1px solid var(--color-border); padding-block-start: 16px; }
+.staff-product-specs .staff-stack { margin-top: 12px; }
+.staff-product-spec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 8px; }
+.staff-product-save { margin: 0; }
+[data-product-action]:disabled, .staff-product-editor button:disabled { opacity: .55; }
+
 @media (min-width: 768px) {
 	.staff-inventory-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); }
 }
@@ -124,4 +143,12 @@ a.staff-metric:hover { background: var(--color-hover); }
 	.staff-pick { grid-column: 2; }
 	.staff-stock th, .staff-stock td { padding-inline: 4px; }
 	:is(.staff-stock, .staff-movement-table) .staff-photo { display: none; }
+	.staff-products-table { table-layout: fixed; }
+	.staff-products-table .staff-product-price { width: 6.5rem; }
+	.staff-product-mobile-category { display: block; font-weight: 400; }
+	.staff-product-actions { width: 4.5rem; }
+	.staff-product-actions > div { display: grid; }
+	.staff-product-actions .staff-button { padding-inline: 6px; }
+	.staff-product-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.staff-product-spec button { justify-self: start; }
 }

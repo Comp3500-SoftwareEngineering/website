@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"sync"
 	"testing"
@@ -178,7 +179,7 @@ func TestMongoProductWrites(t *testing.T) {
 		t.Fatal("the test product must not exist yet")
 	}
 
-	if created, err := m.PutProduct(ctx, slug, p); err != nil || !created {
+	if created, err := m.PutProduct(ctx, slug, p, ProductCreate); err != nil || !created {
 		t.Fatalf("first write: created=%v %v", created, err)
 	}
 	loaded, err := m.LoadProducts(ctx)
@@ -197,7 +198,10 @@ func TestMongoProductWrites(t *testing.T) {
 	}
 
 	p.Price, p.Image, p.Latest = "HK$ 1,111", "", false
-	if created, err := m.PutProduct(ctx, slug, p); err != nil || created {
+	if _, err := m.PutProduct(ctx, slug, p, ProductCreate); !errors.Is(err, ErrProductPrecondition) {
+		t.Fatalf("create must not replace an existing product: %v", err)
+	}
+	if created, err := m.PutProduct(ctx, slug, p, ProductReplace); err != nil || created {
 		t.Fatalf("a second write replaces: created=%v %v", created, err)
 	}
 	loaded, _ = m.LoadProducts(ctx)
@@ -211,6 +215,9 @@ func TestMongoProductWrites(t *testing.T) {
 
 	if deleted, err := m.DeleteProduct(ctx, slug); err != nil || !deleted {
 		t.Fatalf("delete: %v %v", deleted, err)
+	}
+	if _, err := m.PutProduct(ctx, slug, p, ProductReplace); !errors.Is(err, ErrProductPrecondition) {
+		t.Fatalf("replace must not recreate a deleted product: %v", err)
 	}
 	if deleted, err := m.DeleteProduct(ctx, slug); err != nil || deleted {
 		t.Fatalf("deleting twice reports nothing deleted: %v %v", deleted, err)

@@ -1,0 +1,95 @@
+---
+interface Props {
+	focusTarget: string;
+}
+
+const { focusTarget } = Astro.props;
+---
+
+<back-to-top data-focus-target={focusTarget}>
+	<span class="threshold" aria-hidden="true"></span>
+	<button type="button" aria-label="Back to top" hidden>
+		<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+			<path d="M12 20V4m-6 6 6-6 6 6" />
+		</svg>
+	</button>
+</back-to-top>
+
+<script>
+	const revealAt = 400;
+
+	class BackToTop extends HTMLElement {
+		#observer?: IntersectionObserver;
+		#events?: AbortController;
+
+		connectedCallback() {
+			const button = this.querySelector('button');
+			const threshold = this.querySelector('.threshold');
+			const target = document.getElementById(this.dataset.focusTarget ?? '');
+			if (!button || !threshold || !target) return;
+
+			this.#events = new AbortController();
+			const { signal } = this.#events;
+			const show = (visible: boolean) => {
+				if (!visible && document.activeElement === button) target.focus({ preventScroll: true });
+				button.hidden = !visible;
+			};
+			const measure = () => show(window.scrollY >= revealAt);
+
+			if (typeof IntersectionObserver === 'function') {
+				this.#observer = new IntersectionObserver(([entry]) => show(!entry.isIntersecting), {
+					rootMargin: `${revealAt - 1}px 0px 0px`,
+				});
+				this.#observer.observe(threshold);
+			} else {
+				window.addEventListener('scroll', measure, { passive: true, signal });
+			}
+			measure();
+
+			button.addEventListener('click', () => {
+				target.focus({ preventScroll: true });
+				window.scrollTo({
+					top: 0,
+					behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+				});
+			}, { signal });
+		}
+
+		disconnectedCallback() {
+			this.#observer?.disconnect();
+			this.#events?.abort();
+		}
+	}
+
+	if (!customElements.get('back-to-top')) customElements.define('back-to-top', BackToTop);
+</script>
+
+<style>
+	.threshold {
+		position: absolute;
+		inset: 0 auto auto 0;
+		inline-size: 1px;
+		block-size: 1px;
+		pointer-events: none;
+	}
+
+	button {
+		position: fixed;
+		inset-inline-end: calc(1rem + env(safe-area-inset-right, 0px));
+		inset-block-end: calc(1rem + env(safe-area-inset-bottom, 0px) + var(--back-to-top-clearance, 0px));
+		z-index: 2;
+		display: grid;
+		place-items: center;
+		inline-size: max(3rem, 48px);
+		block-size: max(3rem, 48px);
+		padding: 0;
+		border: 1px solid #fff;
+		border-radius: 0.625rem;
+		background: var(--back-to-top-background, #17352a);
+		color: #fff;
+	}
+
+	button:hover { background: #005a32; }
+	button[hidden] { display: none; }
+	button:focus-visible { outline: 2px solid #005a32; outline-offset: 3px; }
+</style>

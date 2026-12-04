@@ -1,15 +1,16 @@
 import { categories } from '../data/products';
 import { formatHkd } from './custom-build';
 import { accessToken, apiUrl } from './auth';
-import { orderApi, OrderRequestError, type Order } from './order-api';
+import { orderApi, OrderRequestError, type Order, orderStatusLabel } from './order-api';
 import {
 	createStaffDemo, filterInventory, filterOrders, movementTypes, orderLabels, orderSorts, orderTotal,
 	previewStockChange, staffMovements, type DemoOrder, type StaffData, type StaffDemo, type StockAction,
 } from './staff-demo';
 import { StaffConflict, type StaffStore } from './staff-store';
+import { mountStaffProducts } from './staff-products';
+import { escape, photo } from './staff-markup';
 
-const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-	.replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+export { photo } from './staff-markup';
 const dates = new Intl.DateTimeFormat('en-HK', {
 	day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong',
 });
@@ -22,11 +23,6 @@ const stockActions = {
 	increase: { label: 'Increase count', verb: 'Add' },
 	decrease: { label: 'Decrease count', verb: 'Remove' },
 } satisfies Record<StockAction, { label: string; verb: string }>;
-
-export function photo(product: { image?: string; name?: string }) {
-	if (!product.image) return '<span class="staff-photo" aria-hidden="true"></span>';
-	return `<img class="staff-photo" src="${escape(product.image)}" alt="" width="52" height="52" loading="lazy">`;
-}
 
 function overview(demo: StaffDemo, showCustomerOrders: boolean) {
 	const stages = ['pending', 'reserved', 'picked'] as const;
@@ -80,7 +76,6 @@ export function orderTable(orders: DemoOrder[]) {
 	</table>`;
 }
 
-const liveOrderLabels = { pending: 'Pending', cancelled: 'Cancelled' } satisfies Record<Order['status'], string>;
 const liveOrderDates = new Intl.DateTimeFormat('en-HK', {
 	year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong',
 });
@@ -94,14 +89,14 @@ function liveOrderTable(orders: Order[]) {
 			<td class="staff-id staff-secondary-column" title="${escape(order.userId)}">${escape(order.userId)}</td>
 			<td class="staff-secondary-column"><time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))}</time></td>
 			<td>${formatHkd(order.total)}</td>
-			<td><span class="staff-badge">${liveOrderLabels[order.status]}</span></td>
+			<td><span class="staff-badge">${orderStatusLabel(order.status)}</span></td>
 		</tr>`).join('')}</tbody>
 	</table>`;
 }
 
 function liveOrderDetails(order: Order) {
 	return `<a class="staff-link staff-back" href="#customer-orders">All customer orders</a>
-		<div class="staff-section-heading"><h2 tabindex="-1">Order <span class="break-all">${escape(order.orderId)}</span></h2><span class="staff-badge">${liveOrderLabels[order.status]}</span></div>
+		<div class="staff-section-heading"><h2 tabindex="-1">Order <span class="break-all">${escape(order.orderId)}</span></h2><span class="staff-badge">${orderStatusLabel(order.status)}</span></div>
 		<p class="staff-muted staff-order-date">Created <time datetime="${escape(order.createdAt)}">${liveOrderDates.format(new Date(order.createdAt))} HKT</time></p>
 		<div class="staff-stack">
 			<section class="staff-panel">
@@ -369,7 +364,7 @@ function currentRoute() {
 	const [section, id] = path.split('/');
 	const isCustomerOrder = section === 'customer-orders' || (section === 'orders' && /^ORD-[a-f0-9]{32}$/.test(id ?? ''));
 	return {
-		section: isCustomerOrder ? 'customer-orders' : section === 'orders' || section === 'inventory' || section === 'movements' ? section : 'overview',
+		section: isCustomerOrder ? 'customer-orders' : section === 'orders' || section === 'inventory' || section === 'movements' || section === 'products' ? section : 'overview',
 		id,
 		filters: new URLSearchParams(query),
 	};
@@ -464,6 +459,17 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 		}
 		liveRequest?.abort();
 		liveOrder = undefined;
+		reset.hidden = section === 'products';
+		if (apiUrl && section === 'products') {
+			if (!isAdmin) {
+				content.innerHTML = '<h2 tabindex="-1">Administrator access required</h2><a class="staff-link" href="#overview">Go to overview</a>';
+				if (focus) content.querySelector('h2')?.focus();
+				return;
+			}
+			liveRequest = new AbortController();
+			mountStaffProducts(content, apiUrl, liveRequest.signal, ask, focus);
+			return;
+		}
 		if (apiUrl && section === 'customer-orders') {
 			liveRequest = new AbortController();
 			void showLiveOrders(apiUrl, liveRequest.signal, { kind: 'page', id, focus });
@@ -678,6 +684,5 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 	}, { signal: listeners.signal });
 
 	nav.hidden = false;
-	reset.hidden = false;
 	render(false);
 }

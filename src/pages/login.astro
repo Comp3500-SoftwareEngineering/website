@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 const configured = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY);
-const canClearBuilds = Boolean(import.meta.env.PUBLIC_API_URL);
+const apiConfigured = Boolean(import.meta.env.PUBLIC_API_URL);
 const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
 ---
 
@@ -39,7 +39,8 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     <div id="auth-account" hidden>
       <p class="auth-desc" id="auth-user"></p>
       <button type="button" class="btn-login" id="auth-sign-out">Sign out</button>
-      {canClearBuilds && <button type="button" class="btn-link" id="auth-clear-builds" hidden>Clear synced builds</button>}
+      {apiConfigured && <button type="button" class="btn-link" id="auth-clear-builds" hidden>Clear synced builds</button>}
+      {apiConfigured && <p class="mt-4 mb-0 text-sm" id="auth-orders" hidden><a class="underline text-brand" href="/orders/">My Orders</a></p>}
       <p class="mt-4 mb-0 text-sm" data-staff-link hidden><a class="underline text-brand" href="/staff/">Staff Portal</a></p>
     </div>
     {devConfigured && (
@@ -55,7 +56,8 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
         <div id="dev-account" hidden>
           <p class="auth-desc" id="dev-user"></p>
           <button type="button" class="btn-login" id="dev-sign-out">Sign out</button>
-          {canClearBuilds && <button type="button" class="btn-link" id="dev-clear-builds" hidden>Clear synced builds</button>}
+          {apiConfigured && <button type="button" class="btn-link" id="dev-clear-builds" hidden>Clear synced builds</button>}
+          {apiConfigured && <p class="mt-4 mb-0 text-sm"><a class="underline text-brand" href="/orders/">My Orders</a></p>}
           <p class="mt-4 mb-0 text-sm" data-staff-link hidden><a class="underline text-brand" href="/staff/">Staff Portal</a></p>
         </div>
       </div>
@@ -108,6 +110,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     const emailButton = field<HTMLButtonElement>('#auth-form button[type="submit"]');
     const googleButton = field<HTMLButtonElement>('#google-login');
     const clear = card.querySelector<HTMLButtonElement>('#auth-clear-builds');
+    const orders = card.querySelector<HTMLElement>('#auth-orders');
     const signOut = field<HTMLButtonElement>('#auth-sign-out');
     const adminStepUp = new URLSearchParams(location.search).get('mfa') === 'admin';
     const redirectTo = new URL('/login/', location.origin).href;
@@ -130,6 +133,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     const showAccount = (session: Session) => {
       options.hidden = true;
       account.hidden = false;
+      if (orders) orders.hidden = false;
       const address = session.user.email;
       if (clear) bindClearBuilds(clear, status, session.access_token, address, async () =>
         (await auth.getSession()).data.session?.access_token);
@@ -150,6 +154,7 @@ const devConfigured = Boolean(import.meta.env.PUBLIC_DEV_ISSUER_URL);
     const askForCode = async (ended: AbortSignal) => {
       options.hidden = account.hidden = true;
       if (clear) clear.hidden = true;
+      if (orders) orders.hidden = true;
       status.textContent = '';
       try {
         const factor = await supabaseSecondFactor(auth.mfa);
