@@ -17,7 +17,7 @@
 .staff-table-scroll { overflow-x: auto; }
 .staff-table-scroll:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .staff-movement-table { min-width: 38rem; }
-.staff-dialog { width: min(420px, calc(100% - 32px)); border: 0; border-radius: 12px; padding: 20px; color: var(--color-ink); background: var(--color-surface); }
+.staff-dialog { width: min(420px, calc(100% - 32px)); margin: auto; border: 0; border-radius: 12px; padding: 20px; color: var(--color-ink); background: var(--color-surface); }
 .staff-dialog::backdrop { background: rgb(0 0 0 / .4); }
 .staff-dialog .staff-actions { justify-content: flex-end; margin-bottom: 0; }
 .staff-muted { color: var(--color-muted); font-size: .875rem; }
