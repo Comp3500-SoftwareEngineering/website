@@ -90,6 +90,7 @@ try {
 
 	deviceA('open', `${site}/login/`);
 	deviceA('wait', '--fn', '!document.querySelector("#dev-account").hidden');
+	assert.equal(read(deviceA, 'document.querySelector("#dev-clear-builds").getBoundingClientRect().top >= document.querySelector("#dev-sign-out").getBoundingClientRect().bottom'), true, 'the clear action sits apart from Sign out');
 	deviceA('click', '#dev-clear-builds');
 	assert.match(deviceA('dialog', 'status'), /Clear all synced builds/);
 	deviceA('dialog', 'dismiss');

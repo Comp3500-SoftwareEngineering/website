@@ -39,7 +39,8 @@ test('an account with nothing saved reads null, saves, and reads its own state b
 
 test('a cleared account does not reimport its browser copy and can save a new build', async () => {
 	const api = fakeApi();
-	const local = memoryBuildStorage(state('Old browser copy'));
+	const local = memoryBuildStorage();
+	local.raw = state('Old browser copy');
 	await local.claim('a');
 	api.docs.set('a', { version: 2, state: null });
 
