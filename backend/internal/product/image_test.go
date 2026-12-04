@@ -25,8 +25,8 @@ func TestNormalizeImage(t *testing.T) {
 		if err != nil || !ManagedImage(path.Base(name)) {
 			t.Fatalf("normalize: %q %v", name, err)
 		}
-		if !pngSignature(bytes) {
-			t.Fatal("output is not a PNG")
+		if !decodes(bytes) {
+			t.Fatal("output does not decode")
 		}
 	}
 	var original bytes.Buffer
@@ -48,7 +48,7 @@ func TestNormalizeImage(t *testing.T) {
 	}
 }
 
-func pngSignature(data []byte) bool {
-	_, err := png.Decode(bytes.NewReader(data))
+func decodes(data []byte) bool {
+	_, _, err := image.Decode(bytes.NewReader(data))
 	return err == nil
 }

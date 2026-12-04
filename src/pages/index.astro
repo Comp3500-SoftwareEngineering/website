@@ -1,18 +1,10 @@
 ---
 import { Image } from 'astro:assets';
 import BackToTop from '../components/BackToTop.astro';
-import Searchwindow from '../components/Searchwindow.astro';
 import { categories, products, productSlug } from '../data/products';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { storefrontHome } from '../lib/storefront-home';
 import northImage from '../../public/images/products/north.webp';
 import '../styles/ac-prototype.css';
-
-const navigation = [
-	{ href: '/products/', name: 'Components' },
-	{ href: '/build/', name: 'PC Builder' },
-	{ href: '/login/', name: 'Account' },
-];
 
 const spotlight = products.find((product) => product.image === '/images/products/north.webp');
 
@@ -46,33 +38,6 @@ if (featured.length < featuredImages.size) {
 	mainClass="ac-shell"
 	viewport="width=device-width, initial-scale=1, viewport-fit=cover"
 >
-	<header slot="header" class="ac-header">
-		<div class="ac-shell ac-header-row">
-			<a href={storefrontHome} class="ac-brand" aria-label="4RC home">
-				<img src="/images/4rc-logo.svg" width="102" height="34" alt="" />
-			</a>
-			<nav class="ac-desktop-nav" aria-label="Main navigation">
-				{navigation.map(({ href, name }) => <a href={href}>{name}</a>)}
-			</nav>
-			<details class="ac-disclosure">
-				<summary>
-					<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
-					Menu
-				</summary>
-				<nav aria-label="Main navigation">
-					{navigation.map(({ href, name }) => <a href={href}>{name}</a>)}
-				</nav>
-			</details>
-			<form action="/products/" role="search" class="ac-search">
-				<label for="site-search" class="sr-only">Search components</label>
-				<input id="site-search" type="search" name="q" placeholder="Search components" />
-				<button type="submit" aria-label="Search products">
-					<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-				</button>
-			</form>
-		</div>
-		<Searchwindow />
-	</header>
 	<section class="ac-hero" aria-labelledby="ac-title">
 		<div class="ac-hero-copy">
 			<p class="ac-eyebrow">PC components</p>
@@ -154,19 +119,3 @@ if (featured.length < featuredImages.size) {
 	</section>}
 	<BackToTop slot="after-footer" focusTarget="top" />
 </BaseLayout>
-
-<script>
-	document.addEventListener('astro:page-load', () => {
-		const disclosure = document.querySelector<HTMLDetailsElement>('.ac-disclosure');
-		if (!disclosure) return;
-		disclosure.onkeydown = (event) => {
-			if (event.key !== 'Escape' || !disclosure.open) return;
-			disclosure.open = false;
-			disclosure.querySelector('summary')?.focus();
-		};
-	});
-
-	matchMedia('(min-width: 48rem)').addEventListener('change', ({ matches }) => {
-		if (matches) document.querySelector('.ac-disclosure')?.removeAttribute('open');
-	});
-</script>

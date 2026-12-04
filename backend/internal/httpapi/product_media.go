@@ -5,11 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
+	"path"
+	"time"
 
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/product"
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/store"
 )
+
+const uploadTimeout = 90 * time.Second
 
 var productImageJobs = make(chan struct{}, 1)
 
@@ -114,7 +119,7 @@ func (s *Server) getProductMedia(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "Image not found")
 		return
 	}
-	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	_, _ = w.Write(data)

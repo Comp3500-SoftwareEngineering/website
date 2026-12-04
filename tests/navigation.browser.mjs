@@ -21,10 +21,13 @@ const clickInView = (selector) => {
 	browser('click', selector);
 };
 const homeReady = "location.pathname === '/' && document.querySelector('#ac-title')";
-const openHomeMenu = () => {
-	browser('focus', '.ac-disclosure summary');
-	browser('press', 'Enter');
-	wait("document.querySelector('.ac-disclosure').open");
+const menu = '.ac-menu-toggle';
+const nav = '#storefront-nav';
+const menuOpen = "document.querySelector('.ac-menu-toggle').getAttribute('aria-expanded') === 'true'";
+const openMenu = (key = 'Enter') => {
+	browser('focus', menu);
+	browser('press', key);
+	wait(menuOpen);
 };
 const search = (query, count) => {
 	browser('fill', '#site-search', query);
@@ -54,7 +57,7 @@ try {
 			if (!mark || !mark.complete || mark.naturalWidth === 0) throw Error('The header logo did not load');
 			if (mark.getBoundingClientRect().height < 20) throw Error('The header logo is too small to read');
 			const logo = mark.closest('a').getBoundingClientRect();
-			const nav = document.querySelector('${width < 768 ? '.ac-disclosure summary' : '.ac-desktop-nav'}').getBoundingClientRect();
+			const nav = document.querySelector('${width < 768 ? menu : nav}').getBoundingClientRect();
 			if (!nav.width || !nav.height) throw Error('Missing homepage navigation');
 			if (logo.right > nav.left && logo.bottom > nav.top && nav.right > logo.left && nav.bottom > logo.top) throw Error('Header logo overlaps navigation');
 			const columns = getComputedStyle(document.querySelector('.ac-products')).gridTemplateColumns.split(' ').length;
@@ -62,19 +65,32 @@ try {
 			if (document.querySelector('.ac-primary').getBoundingClientRect().height < 44) throw Error('Small builder action');
 		`);
 	}
-	browser('click', '.ac-desktop-nav a[href="/products/"]');
+	check("if (document.querySelector('#storefront-nav a[aria-current=page]').pathname !== '/') throw Error('Home is not current');");
+	browser('click', `${nav} a[href="/products/"]`);
 	wait("location.pathname === '/products/'");
 	browser('click', 'header a[aria-label="4RC home"]');
 	wait(homeReady);
 	check();
 	browser('set', 'viewport', '390', '844');
-	openHomeMenu();
+	openMenu();
+	browser('focus', `${nav} a[href="/products/"]`);
 	browser('press', 'Escape');
-	check("if (document.querySelector('.ac-disclosure').open || !document.activeElement.matches('.ac-disclosure summary')) throw Error('Home menu did not close and restore focus');");
-	for (const [path, ready] of [['/login/', '#login-card'], ['/build/', '#custom-build:not([inert])']]) {
-		openHomeMenu();
-		browser('click', `.ac-disclosure nav a[href="${path}"]`);
+	check(`if (${menuOpen} || !document.activeElement.matches('${menu}')) throw Error('Menu did not close and restore focus');`);
+	openMenu('Space');
+	browser('set', 'viewport', '768', '844');
+	wait(`!(${menuOpen}) && document.querySelector('${nav}').checkVisibility()`);
+	browser('set', 'viewport', '390', '844');
+	wait(`!document.querySelector('${nav}').checkVisibility()`);
+	for (const [path, ready] of [['/login/', '#login-card'], ['/build/', '#custom-build:not([inert])'], ['/products/', '#result-count']]) {
+		openMenu();
+		browser('click', `${nav} a[href="${path}"]`);
 		wait(`location.pathname === ${JSON.stringify(path)} && document.querySelector(${JSON.stringify(ready)})`);
+		check(`
+			if (document.querySelectorAll('${nav}').length !== 1) throw Error('Expected one primary navigation');
+			if (document.querySelector('${nav} a[aria-current=page]')?.pathname !== location.pathname) throw Error('Wrong active link');
+			if (${menuOpen}) throw Error('Menu stayed open after navigation');
+			if (document.documentElement.scrollWidth > innerWidth) throw Error('Mobile page overflow');
+		`);
 		clickInView('footer nav[aria-label="Footer navigation"] a[href="/"]');
 		wait(homeReady);
 		check();
@@ -85,7 +101,7 @@ try {
 	browser('click', 'nav[aria-label="Breadcrumb"] a[href="/"]');
 	wait(homeReady);
 	check();
-	console.log('Homepage navigation smoke passed (legacy URLs, desktop logo, mobile Account and PC Builder, footer Home and catalogue breadcrumb).');
+	console.log('Shared navigation smoke passed (keyboard, resizing, current-page links, legacy URLs and return to Home).');
 
 	stage = 'catalogue layout';
 	browser('click', '.ac-secondary');
@@ -234,7 +250,8 @@ try {
 	}
 	stage = 'PC Builder and responsive summary';
 	browser('set', 'viewport', '390', '844');
-	browser('click', 'header nav a[href="/build/"]');
+	openMenu();
+	browser('click', `${nav} a[href="/build/"]`);
 	wait("document.querySelector('#build-match-status')?.textContent === 'Incomplete'");
 	browser('click', '[data-slot="processors"] [data-select-slot]');
 	check("if (document.activeElement.id !== 'picker-slot') throw Error('Picker did not receive focus');");

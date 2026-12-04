@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	_ "image/jpeg"
+	"image/jpeg"
 	"image/png"
 	"net/http"
 	"path"
@@ -19,7 +19,7 @@ import (
 
 const MaxImageBytes = 5 << 20
 
-var managedImage = regexp.MustCompile(`^upload-[0-9a-f]{64}\.png$`)
+var managedImage = regexp.MustCompile(`^upload-[0-9a-f]{64}\.(png|jpg)$`)
 
 func ManagedImage(name string) bool { return managedImage.MatchString(name) }
 
@@ -59,11 +59,21 @@ func NormalizeImage(filename, declared string, data []byte) (string, []byte, err
 	if err != nil || img.Bounds().Dx() != cfg.Width || img.Bounds().Dy() != cfg.Height {
 		return "", nil, errors.New("The image could not be decoded")
 	}
+	if format == "jpeg" {
+		img = orient(img, jpegOrientation(data))
+	}
 	var out imageOutput
-	if err := png.Encode(&out, img); err != nil {
+	extension := "png"
+	if opaque, ok := img.(interface{ Opaque() bool }); format == "jpeg" || (format == "webp" && ok && opaque.Opaque()) {
+		extension = "jpg"
+		err = jpeg.Encode(&out, img, &jpeg.Options{Quality: 90})
+	} else {
+		err = png.Encode(&out, img)
+	}
+	if err != nil {
 		return "", nil, err
 	}
 	// Digest the normalized bytes so browser and deployment caches are immutable.
-	name := fmt.Sprintf("upload-%x.png", sha256.Sum256(out.Bytes()))
+	name := fmt.Sprintf("upload-%x.%s", sha256.Sum256(out.Bytes()), extension)
 	return "/images/products/" + name, out.Bytes(), nil
 }

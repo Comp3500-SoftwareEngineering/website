@@ -50,6 +50,12 @@ func (s *Server) putProduct(w http.ResponseWriter, r *http.Request, admin string
 			writeError(w, http.StatusTooManyRequests, "upload_busy", "Image processing is busy. Try again.")
 			return
 		}
+		deadline := time.Now().Add(uploadTimeout)
+		controller := http.NewResponseController(w)
+		if err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline)); err != nil {
+			s.internal(w, r, "extend upload deadline", err)
+			return
+		}
 		var ok bool
 		p, upload, ok = s.readProductUpload(w, r)
 		if !ok {
