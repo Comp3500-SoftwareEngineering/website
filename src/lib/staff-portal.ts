@@ -28,27 +28,41 @@ export function photo(product: { image?: string; name?: string }) {
 	return `<img class="staff-photo" src="${escape(product.image)}" alt="" width="52" height="52" loading="lazy">`;
 }
 
-function overview(demo: StaffDemo) {
+function overview(demo: StaffDemo, showCustomerOrders: boolean) {
 	const stages = ['pending', 'reserved', 'picked'] as const;
 	const shipped = demo.orders.filter((order) => order.state.status === 'shipped').length;
 	const cancelled = demo.orders.filter((order) => order.state.status === 'cancelled').length;
-	return `<div class="staff-section-heading">
-		<h2 tabindex="-1">Overview</h2>
-		<p class="staff-muted staff-summary">
-			<a class="staff-link" href="#orders">${demo.orders.length} total orders</a> ·
-			<a class="staff-link" href="#orders?status=shipped">${shipped} shipped</a> ·
-			<a class="staff-link" href="#orders?status=cancelled">${cancelled} cancelled</a>
-		</p>
-	</div>
-		<div class="staff-metrics">${stages.map((stage) => `
-			<a class="staff-panel staff-metric" href="#orders?status=${stage}">
-				<span>${orderLabels[stage]}</span>
-				<strong>${demo.orders.filter((order) => order.state.status === stage).length}</strong>
-			</a>`).join('')}</div>
+	const summary = `<p class="staff-muted staff-summary">
+		<a class="staff-link" href="#orders">${demo.orders.length} total orders</a> ·
+		<a class="staff-link" href="#orders?status=shipped">${shipped} shipped</a> ·
+		<a class="staff-link" href="#orders?status=cancelled">${cancelled} cancelled</a>
+	</p>`;
+	const metrics = `<div class="staff-metrics">${stages.map((stage) => `
+		<a class="staff-panel staff-metric" href="#orders?status=${stage}">
+			<span>${orderLabels[stage]}</span>
+			<strong>${demo.orders.filter((order) => order.state.status === stage).length}</strong>
+		</a>`).join('')}</div>`;
+	const table = orderTable(demo.orders.slice(0, 4));
+	if (!showCustomerOrders) return `<div class="staff-section-heading"><h2 tabindex="-1">Overview</h2>${summary}</div>
+		${metrics}
 		<section class="staff-panel">
 			<div class="staff-section-heading"><h3>Recent orders</h3><a class="staff-link" href="#orders">View all orders</a></div>
-			${orderTable(demo.orders.slice(0, 4))}
+			${table}
 		</section>`;
+
+	return `<div class="staff-stack">
+		<h2 tabindex="-1">Overview</h2>
+		<section aria-labelledby="staff-recent-orders-title">
+			<div class="staff-section-heading"><h3 id="staff-recent-orders-title">Recent customer orders</h3>
+				<a class="staff-button" href="#customer-orders" aria-label="View all customer orders">View all</a></div>
+			<div id="staff-recent-orders" class="staff-panel"></div>
+		</section>
+		<section aria-labelledby="staff-sample-orders-title">
+			<div class="staff-section-heading"><h3 id="staff-sample-orders-title">Sample orders</h3>${summary}</div>
+			${metrics}
+			<div class="staff-panel">${table}</div>
+		</section>
+	</div>`;
 }
 
 export function orderTable(orders: DemoOrder[]) {
@@ -357,7 +371,7 @@ function currentRoute() {
 	};
 }
 
-export function mountStaffPortal(navigate: (href: string) => Promise<void>, store: StaffStore, data: StaffData) {
+export function mountStaffPortal(navigate: (href: string) => Promise<void>, store: StaffStore, data: StaffData, isAdmin: boolean) {
 	const root = document.querySelector<HTMLElement>('#staff-demo');
 	const content = root?.querySelector<HTMLElement>('#staff-content');
 	const nav = root?.querySelector<HTMLElement>('.staff-nav');
@@ -401,10 +415,13 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 		if (dialog.returnValue === 'apply' && action?.hash === location.hash) action.apply();
 	}, { signal: listeners.signal });
 
-	const showLiveOrders = async (baseUrl: string, id: string | undefined, focus: boolean, pending: AbortSignal) => {
-		const heading = 'Customer orders';
-		content.innerHTML = `<h2 tabindex="-1">${heading}</h2><p role="status">Loading orders…</p>`;
-		if (focus) content.querySelector<HTMLElement>('h2')?.focus();
+	const showLiveOrders = async (baseUrl: string, pending: AbortSignal, view:
+		{ kind: 'preview'; target: HTMLElement } | { kind: 'page'; id: string | undefined; focus: boolean }) => {
+		const target = view.kind === 'preview' ? view.target : content;
+		const heading = view.kind === 'page' ? '<h2 tabindex="-1">Customer orders</h2>' : '';
+		const focus = view.kind === 'page' && view.focus;
+		target.innerHTML = `${heading}<p role="status">Loading orders…</p>`;
+		if (focus) target.querySelector<HTMLElement>('h2')?.focus();
 		let token: string | null = null;
 		try {
 			token = await accessToken();
@@ -412,12 +429,14 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 			if (!token) throw new OrderRequestError(401, 'Sign in to view orders.');
 			const { orders } = await orderApi(baseUrl, token).listForAdmin(pending);
 			if (pending.aborted) return;
-			liveOrder = id ? orders.find((order) => order.orderId === id) : undefined;
-			if (id) {
-				content.innerHTML = liveOrder ? liveOrderDetails(liveOrder)
+			if (view.kind === 'preview') {
+				target.innerHTML = liveOrderTable(orders.slice(0, 4));
+			} else if (view.id) {
+				liveOrder = orders.find((order) => order.orderId === view.id);
+				target.innerHTML = liveOrder ? liveOrderDetails(liveOrder)
 					: '<h2 tabindex="-1">Order not found</h2><a class="staff-link" href="#customer-orders">All customer orders</a>';
 			} else {
-				content.innerHTML = `<div class="staff-section-heading"><h2 tabindex="-1">${heading}</h2>
+				target.innerHTML = `<div class="staff-section-heading">${heading}
 					<button type="button" class="staff-button" data-action="refresh-live-orders">Refresh orders</button></div>
 					<section class="staff-panel">${liveOrderTable(orders)}</section>`;
 			}
@@ -426,10 +445,11 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 			const signIn = error instanceof OrderRequestError && error.status === 401;
 			const action = signIn ? '<a class="staff-link" href="/login/">Go to sign in</a>'
 				: '<button type="button" class="staff-button" data-action="refresh-live-orders">Try again</button>';
-			const message = error instanceof OrderRequestError ? error.message : 'Could not load orders.';
-			content.innerHTML = `<h2 tabindex="-1">${heading}</h2><p role="status">${escape(message)}</p>${action}`;
+			const message = error instanceof OrderRequestError ? error.message
+				: view.kind === 'preview' ? 'Could not load customer orders.' : 'Could not load orders.';
+			target.innerHTML = `${heading}<p role="status">${escape(message)}</p>${action}`;
 		}
-		if (focus) content.querySelector<HTMLElement>('h2')?.focus();
+		if (focus) target.querySelector<HTMLElement>('h2')?.focus();
 	};
 
 	const render = (focus = true) => {
@@ -442,7 +462,7 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 		liveOrder = undefined;
 		if (apiUrl && section === 'customer-orders') {
 			liveRequest = new AbortController();
-			void showLiveOrders(apiUrl, id, focus, liveRequest.signal);
+			void showLiveOrders(apiUrl, liveRequest.signal, { kind: 'page', id, focus });
 			return;
 		}
 		if (!id && section === 'orders') content.innerHTML = orderList(demo, filters);
@@ -454,7 +474,14 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 		} else if (id && section === 'inventory') {
 			const item = demo.stock(id);
 			content.innerHTML = item ? inventoryDetails(item) : '<h2 tabindex="-1">Part not found</h2><a class="staff-link" href="#inventory">All inventory</a>';
-		} else content.innerHTML = overview(demo);
+		} else {
+			content.innerHTML = overview(demo, Boolean(apiUrl && isAdmin));
+			const target = content.querySelector<HTMLElement>('#staff-recent-orders');
+			if (apiUrl && target) {
+				liveRequest = new AbortController();
+				void showLiveOrders(apiUrl, liveRequest.signal, { kind: 'preview', target });
+			}
+		}
 		if (focus) content.querySelector<HTMLElement>('h2[tabindex]')?.focus();
 	};
 

@@ -55,9 +55,18 @@ try {
 
 	signIn(admin, process.env.ADMIN_EMAIL ?? 'admin@example.com');
 	admin('wait', '--fn', "location.pathname === '/staff/' && document.querySelector('.staff-nav')?.checkVisibility()");
-	admin('click', ".staff-nav a[href='#customer-orders']");
 	const row = `a[href="#customer-orders/${id}"]`;
 	const visible = `document.querySelector(${JSON.stringify(row)})?.checkVisibility()`;
+	const recent = '#staff-recent-orders';
+	admin('wait', '--fn', `document.querySelector(${JSON.stringify(`${recent} tbody tr:first-child ${row}`)})?.checkVisibility()`);
+	assert.match(admin('get', 'text', `${recent} tbody tr:first-child`), /HK\$ 1,399/);
+	capture(admin, '03-overview');
+	admin('click', `${recent} ${row}`);
+	const detailHeading = `document.querySelector('#staff-content h2')?.textContent === 'Order ${id}'`;
+	admin('wait', '--fn', detailHeading);
+	admin('back');
+	admin('wait', '--fn', `document.querySelector(${JSON.stringify(`${recent} ${row}`)})?.checkVisibility()`);
+	admin('click', 'section[aria-labelledby="staff-recent-orders-title"] a[href="#customer-orders"]');
 	admin('wait', '--fn', visible);
 	capture(admin, '03-orders-list');
 	const hitsLink = `(() => { const a = document.querySelector(${JSON.stringify(row)}); const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && r.height < 30; })()`;
@@ -70,7 +79,7 @@ try {
 	admin('reload');
 	admin('wait', '--fn', visible);
 	admin('click', row);
-	admin('wait', '--fn', `document.querySelector('#staff-content h2')?.textContent === 'Order ${id}'`);
+	admin('wait', '--fn', detailHeading);
 	const details = admin('get', 'text', '#staff-content');
 	assert.match(details, /Ryzen 5 7600/);
 	assert.match(details, /HK\$ 1,399/);
@@ -84,7 +93,7 @@ try {
 	admin('reload');
 	admin('wait', '--fn', 'document.querySelector("#staff-content .staff-badge")?.textContent === "Cancelled"');
 	capture(admin, '05-cancelled-after-refresh');
-	console.log(`Customer placed ${id}; admin viewed and cancelled it; both the order and cancellation survived refresh.`);
+	console.log(`Customer placed ${id}; admin found it in Overview, viewed and cancelled it; both the order and cancellation survived refresh.`);
 } finally {
 	customer('close');
 	admin('close');
