@@ -72,6 +72,8 @@ try {
 	browser('upload', '[name=productImage]', imageA);
 	fill('imageAlt', 'Synthetic blue test image');
 	wait('document.querySelector("[data-image-preview]")?.src.startsWith("blob:") && document.querySelector("[data-image-preview]").naturalWidth === 32');
+	assert.equal(browser('eval', 'document.querySelector("[data-image-name]").textContent').trim(), '"sample-blue.png"', 'the chosen file is named next to the button');
+	assert.equal(browser('eval', 'document.querySelector("[name=productImage]").getBoundingClientRect().width <= 1').trim(), 'true', 'the native file field is replaced by a button');
 	browser('scrollintoview', '[data-image-preview]');
 	screenshot('01-selected-image.png');
 	submit();

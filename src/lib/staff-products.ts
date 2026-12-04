@@ -80,12 +80,21 @@ function productForm(product: ListedProduct | undefined, image: string) {
 				</section>
 				<section class="staff-stack">
 					<h3>Product image</h3>
-					<img class="staff-product-image" data-image-preview alt="${escape(product?.imageAlt || 'Product image preview')}" ${image ? `src="${escape(image)}"` : 'hidden'}>
-					<label>Choose image<input name="productImage" type="file" accept=".jpg,.jpeg,.png,.webp" aria-describedby="staff-image-hint"></label>
-					<p class="staff-muted" id="staff-image-hint">JPEG, PNG or WebP, up to 5 MiB. Maximum 4096 pixels per side and 8 million pixels total.</p>
-					<p data-image-status role="status"></p>
+					<div class="staff-image-field">
+						<div class="staff-image-box">
+							<img class="staff-product-image" data-image-preview alt="${escape(product?.imageAlt || 'Product image preview')}" ${image ? `src="${escape(image)}"` : 'hidden'}>
+						</div>
+						<div class="staff-image-controls">
+							<div class="staff-actions">
+								<label class="staff-button staff-file">Choose image<input class="sr-only" name="productImage" type="file" accept=".jpg,.jpeg,.png,.webp" aria-describedby="staff-image-hint"></label>
+								<button type="button" class="staff-button" data-product-action="remove-image" ${image ? '' : 'disabled'}>Remove image</button>
+							</div>
+							<p class="staff-id" data-image-name></p>
+							<p data-image-status role="status"></p>
+							<p class="staff-muted" id="staff-image-hint">JPEG, PNG or WebP, up to 5 MiB. Maximum 4096 pixels per side and 8 million pixels total.</p>
+						</div>
+					</div>
 					<label>Alternative text<input name="imageAlt" maxlength="120" value="${escape(product?.imageAlt ?? '')}"></label>
-					<button type="button" class="staff-button" data-product-action="remove-image" ${image ? '' : 'disabled'}>Remove image</button>
 				</section>
 				<section class="staff-product-specs">
 					<div class="staff-section-heading">
@@ -282,6 +291,7 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 		} else {
 			message.textContent = '';
 		}
+		section.querySelector('[data-image-name]')!.textContent = previewUrl ? file!.name : '';
 		const source = previewUrl ?? (removeImage ? '' : productImage(editing));
 		if (source) preview.src = source;
 		else preview.removeAttribute('src');
@@ -301,6 +311,7 @@ export function mountStaffProducts(content: HTMLElement, baseUrl: string, signal
 				releasePreview();
 				removeImage = true;
 				section.querySelector<HTMLInputElement>('[name="productImage"]')!.value = '';
+				section.querySelector('[data-image-name]')!.textContent = '';
 				const preview = section.querySelector<HTMLImageElement>('[data-image-preview]')!;
 				preview.hidden = true;
 				preview.removeAttribute('src');
