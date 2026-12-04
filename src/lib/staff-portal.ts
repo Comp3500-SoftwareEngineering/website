@@ -601,6 +601,9 @@ export function mountStaffPortal(navigate: (href: string) => Promise<void>, stor
 						if (!token) throw new OrderRequestError(401, `Sign in again to ${verb.toLowerCase()} the order.`);
 						await run(orderApi(baseUrl, token), orderId, signal);
 						if (signal.aborted) return;
+						sync(async () => { demo = createStaffDemo(await store.load()); });
+						await saving;
+						if (signal.aborted) return;
 						if (action === 'delete-live-order') await go('#customer-orders');
 						else render();
 						announcement.textContent = done;

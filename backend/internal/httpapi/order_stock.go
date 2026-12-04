@@ -58,7 +58,7 @@ func (s *Server) moveStock(ctx context.Context, orderID string, lines []order.It
 			}
 			item.Movements = slices.Insert(item.Movements, 0, staff.Movement{
 				Type: kind, Date: time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), Actor: "Customer order",
-				Label: fmt.Sprintf("%s: %d", orderID, line.Quantity), Reserved: item.Reserved - before,
+				Label: fmt.Sprintf("%s · %s: %d", kind, orderID, line.Quantity), Reserved: item.Reserved - before,
 			})
 			item.Movements = item.Movements[:min(len(item.Movements), maxStockMovements)]
 			tracked = append(tracked, line.Selection)
