@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/Comp3500-SoftwareEngineering/website/backend/internal/order"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -22,7 +23,10 @@ type OrderStore interface {
 	ClearHolds(ctx context.Context) error
 }
 
-var ErrOrderNotFound = errors.New("store: order not found")
+var (
+	ErrOrderNotFound = errors.New("store: order not found")
+	ErrOrderLimit    = errors.New("store: order limit reached")
+)
 
 var _ OrderStore = (*Mongo)(nil)
 
@@ -34,11 +38,42 @@ func (m *Mongo) InsertOrder(ctx context.Context, value order.Order) error {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 
-	_, err := m.orders().InsertOne(ctx, value)
-	if mongo.IsDuplicateKeyError(err) {
-		return ErrConflict
+	// Existing slotless orders occupy the first slots and can only decrease after the upgrade.
+	legacy, err := m.orders().CountDocuments(ctx, bson.M{"userId": value.UserID, "accountSlot": bson.M{"$exists": false}},
+		options.Count().SetLimit(order.MaxPerAccount))
+	if err != nil {
+		return err
 	}
-	return err
+	if legacy >= order.MaxPerAccount {
+		return ErrOrderLimit
+	}
+	firstSlot := int(legacy) + 1
+	var occupied []int
+	if err := m.orders().Distinct(ctx, "accountSlot", bson.M{"userId": value.UserID, "accountSlot": bson.M{"$gte": firstSlot}}).Decode(&occupied); err != nil {
+		return err
+	}
+	doc := struct {
+		order.Order `bson:",inline"`
+		AccountSlot int `bson:"accountSlot"`
+	}{Order: value}
+	for slot := firstSlot; slot <= order.MaxPerAccount; slot++ {
+		if slices.Contains(occupied, slot) {
+			continue
+		}
+		doc.AccountSlot = slot
+		_, err := m.orders().InsertOne(ctx, doc)
+		if !mongo.IsDuplicateKeyError(err) {
+			return err
+		}
+		// The unique slot index and the order ID index can both reject an insert.
+		if _, err := m.GetOrder(ctx, value.ID, value.UserID); !errors.Is(err, ErrOrderNotFound) {
+			if err != nil {
+				return err
+			}
+			return ErrConflict
+		}
+	}
+	return ErrOrderLimit
 }
 
 func (m *Mongo) GetOrder(ctx context.Context, id, owner string) (order.Order, error) {
@@ -83,6 +118,12 @@ func (m *Mongo) indexOrders(ctx context.Context) error {
 	_, err := m.orders().Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "userId", Value: 1}, {Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}},
 		{Keys: bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}},
+		{
+			Keys: bson.D{{Key: "userId", Value: 1}, {Key: "accountSlot", Value: 1}},
+			Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.M{
+				"accountSlot": bson.M{"$exists": true},
+			}),
+		},
 	})
 	return err
 }

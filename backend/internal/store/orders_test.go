@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func TestMongoOrderListIsBoundedAndIndexed(t *testing.T) {
 	})
 	for n := range 205 {
 		value := order.Order{ID: fmt.Sprintf("%s%03d", prefix, n), UserID: prefix, Status: order.Pending, CreatedAt: time.Now().UTC().Truncate(time.Millisecond)}
-		if err := m.InsertOrder(ctx, value); err != nil {
+		if _, err := m.orders().InsertOne(ctx, value); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -82,5 +83,62 @@ func TestMongoOrderListIsBoundedAndIndexed(t *testing.T) {
 	indexes, err := m.orders().Indexes().ListSpecifications(ctx)
 	if err != nil || len(indexes) < 3 {
 		t.Fatalf("orders need indexes for the owner list and the admin list: %d (%v)", len(indexes), err)
+	}
+}
+
+func TestMongoOrderLimitAcrossConnections(t *testing.T) {
+	first, second := mongoFromEnv(t), mongoFromEnv(t)
+	ctx := context.Background()
+	owner := fmt.Sprintf("order-limit-%d", time.Now().UnixNano())
+	t.Cleanup(func() {
+		_, _ = first.orders().DeleteMany(ctx, bson.M{"userId": owner})
+	})
+	newOrder := func(n int) order.Order {
+		return order.Order{ID: fmt.Sprintf("%s-%d", owner, n), UserID: owner, Status: order.Cancelled}
+	}
+	for n := range order.MaxPerAccount - 1 {
+		if _, err := first.orders().InsertOne(ctx, newOrder(n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	stores := []*Mongo{first, second}
+	const attempts = 6
+	results := make(chan error, attempts)
+	start := make(chan struct{})
+	var requests sync.WaitGroup
+	for n := range attempts {
+		requests.Go(func() {
+			<-start
+			results <- stores[n%len(stores)].InsertOrder(ctx, newOrder(order.MaxPerAccount+n))
+		})
+	}
+	close(start)
+	requests.Wait()
+	close(results)
+	var added int
+	for err := range results {
+		if err == nil {
+			added++
+		} else if !errors.Is(err, ErrOrderLimit) {
+			t.Fatalf("expected an order-limit response, got %v", err)
+		}
+	}
+	if count, err := first.CountOrders(ctx, owner); err != nil || added != 1 || count != order.MaxPerAccount {
+		t.Fatalf("expected one new order and %d total, got %d new and %d total (%v)", order.MaxPerAccount, added, count, err)
+	}
+
+	if err := second.DeleteCancelledOrder(ctx, newOrder(0).ID); err != nil {
+		t.Fatal(err)
+	}
+	replacement := newOrder(order.MaxPerAccount + attempts)
+	if err := first.InsertOrder(ctx, replacement); err != nil {
+		t.Fatalf("deleting an older order must free capacity: %v", err)
+	}
+	if err := first.DeleteCancelledOrder(ctx, replacement.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.InsertOrder(ctx, newOrder(order.MaxPerAccount+attempts+1)); err != nil {
+		t.Fatalf("deleting a slotted order must free capacity: %v", err)
 	}
 }

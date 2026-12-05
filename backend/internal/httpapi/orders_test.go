@@ -29,6 +29,9 @@ func (s *testOrders) InsertOrder(_ context.Context, value order.Order) error {
 	if _, ok := s.values[value.ID]; ok {
 		return store.ErrConflict
 	}
+	if s.countOrders(value.UserID) >= order.MaxPerAccount {
+		return store.ErrOrderLimit
+	}
 	s.values[value.ID] = value
 	return nil
 }
@@ -58,13 +61,17 @@ func (s *testOrders) ListOrders(_ context.Context, owner string) ([]order.Order,
 func (s *testOrders) CountOrders(_ context.Context, owner string) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.countOrders(owner), nil
+}
+
+func (s *testOrders) countOrders(owner string) int64 {
 	var n int64
 	for _, value := range s.values {
 		if value.UserID == owner {
 			n++
 		}
 	}
-	return n, nil
+	return n
 }
 
 func (s *testOrders) UpdateOrderStatus(_ context.Context, id, from, to string) (order.Order, error) {
