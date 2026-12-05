@@ -103,6 +103,7 @@ It runs `/etc/cron.daily/mongo-backup` (set `BACKUP` to use another script), the
 `supabase_admin.sh` in the repository root lists accounts and gives them the `admin` role. Run it by hand; it needs `curl` and `jq`.
 
 ```sh
+bash supabase_admin.sh --list-all
 bash supabase_admin.sh --list-admin --list-user
 bash supabase_admin.sh --add-admin admin1@example.com admin2@example.com
 ```

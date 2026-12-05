@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='Usage: bash supabase_admin.sh [--list-admin] [--list-user] [--add-admin EMAIL...]'
+usage='Usage: bash supabase_admin.sh [--list-all] [--list-admin] [--list-user] [--add-admin EMAIL...]'
 page_size=200
 
 if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
@@ -45,14 +45,14 @@ all_users() {
 }
 
 list() {
-	local title=$1 filter=$2 users width rows
+	local title=$1 filter=$2 hidden=${3:-} users width rows
 	users=$(all_users) || exit 1
 	width=$(jq '[.[] | .email // "(no email)" | length] | max // 0' <<<"$users")
-	rows=$(jq -r "map(select($filter)) | sort_by(.email)[] | [
+	rows=$(jq -r --arg hidden "$hidden" "map(select($filter)) | sort_by(.email)[] | [
 		.email // \"(no email)\",
 		(.app_metadata.providers // [] | join(\",\") | if . == \"\" then \"-\" else . end),
 		(.last_sign_in_at // \"never\")[0:10],
-		(.app_metadata.role // \"\" | if . == \"admin\" then \"\" else . end)
+		(.app_metadata.role // \"\" | if . == \$hidden then \"\" else . end)
 	] | map(tostring | gsub(\"[[:cntrl:]]\"; \"\")) | @tsv" <<<"$users") || exit 1
 	printf '\n%s%s%s  %s%s%s\n' "$bold" "$title" "$reset" "$dim" "$(grep -c . <<<"$rows" || true)" "$reset"
 	if [[ -z $rows ]]; then
@@ -104,6 +104,7 @@ add_admins() {
 actions=() emails=()
 while (($#)); do
 	case $1 in
+		--list-all) actions+=(all) ;;
 		--list-admin) actions+=(admins) ;;
 		--list-user) actions+=(users) ;;
 		--add-admin)
@@ -144,7 +145,8 @@ key=$(from_env_file SUPABASE_SECRET_KEY)
 
 for action in "${actions[@]}"; do
 	case $action in
-		admins) list Admins '.app_metadata.role == "admin"' ;;
+		all) list Accounts true ;;
+		admins) list Admins '.app_metadata.role == "admin"' admin ;;
 		users) list Users '.app_metadata.role != "admin"' ;;
 		add) add_admins "${emails[@]}" ;;
 	esac
