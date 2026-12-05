@@ -28,10 +28,19 @@ export function mountPlaceOrder(root: HTMLElement, baseUrl: string, getItems: ()
 	const viewOrder = root.querySelector<HTMLAnchorElement>('#place-order-view')!;
 	let busy = false;
 	let submitted: string | undefined;
+	let admin = false;
 
-	const refresh = () => {
+	const update = () => {
 		const items = getItems();
-		button.disabled = busy || !items.length || JSON.stringify(items) === submitted;
+		button.disabled = admin || busy || !items.length || JSON.stringify(items) === submitted;
+	};
+	const refresh = () => {
+		update();
+		void accessToken().then((token) => {
+			admin = tokenClaims(token)?.app_metadata?.role === 'admin';
+			button.hidden = admin;
+			update();
+		}, () => {});
 	};
 
 	button.addEventListener('click', async () => {
@@ -41,7 +50,7 @@ export function mountPlaceOrder(root: HTMLElement, baseUrl: string, getItems: ()
 		signIn.hidden = true;
 		viewOrder.hidden = true;
 		busy = true;
-		refresh();
+		update();
 		status.textContent = 'Submitting order…';
 		let id: string | undefined;
 		try {

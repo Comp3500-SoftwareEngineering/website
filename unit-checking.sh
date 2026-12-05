@@ -40,6 +40,8 @@ step bun test
 step bun run build
 (
 	cd backend || exit
+	printf '==> gofmt -l .\n'
+	unformatted=$(gofmt -l .) && [[ -z $unformatted ]] || die "failed: gofmt -l . $unformatted"
 	step go vet ./...
 	step go test ./...
 ) || exit

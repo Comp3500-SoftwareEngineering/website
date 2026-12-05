@@ -15,8 +15,8 @@ function run({ fail = '', missing = [], env = {} } = {}) {
 	writeFileSync(join(dir, 'backend/Dockerfile'), 'FROM scratch\n');
 	const log = join(dir, 'calls');
 	for (const tool of ['bash', 'basename']) symlinkSync(Bun.which(tool), join(dir, 'bin', tool));
-	for (const tool of ['bun', 'go', 'docker'].filter((name) => !missing.includes(name))) {
-		writeFileSync(join(dir, 'bin', tool), `#!/usr/bin/env bash\ncall="$(basename "$0") $*"\nprintf '%s|%s\\n' "$call" "$GIT_DIR" >> "${log}"\n[[ -n "$FAIL" && $call == "$FAIL"* ]] && exit 1\nexit 0\n`);
+	for (const tool of ['bun', 'go', 'gofmt', 'docker'].filter((name) => !missing.includes(name))) {
+		writeFileSync(join(dir, 'bin', tool), `#!/usr/bin/env bash\ncall="$(basename "$0") $*"\nprintf '%s|%s\\n' "$call" "$GIT_DIR" >> "${log}"\n[[ -n "$FAIL" && $call == "$FAIL"* ]] && exit 1\n[[ $(basename "$0") == gofmt && -n "$UNFORMATTED" ]] && echo "$UNFORMATTED"\nexit 0\n`);
 		chmodSync(join(dir, 'bin', tool), 0o755);
 	}
 	const result = spawnSync(Bun.which('bash'), ['unit-checking.sh'], { cwd: dir, encoding: 'utf8', env: { PATH: join(dir, 'bin'), FAIL: fail, ...env } });
@@ -25,7 +25,7 @@ function run({ fail = '', missing = [], env = {} } = {}) {
 	return { status: result.status, output: result.stdout + result.stderr, calls: lines.map((line) => line.split('|')[0]).filter((call) => call !== 'docker info'), gitDirs: lines.map((line) => line.split('|')[1]) };
 }
 
-const all = ['bun run check', 'bun test', 'bun run build', 'go vet ./...', 'go test ./...', 'docker build --quiet --target api --tag unit-checking/api backend', 'docker build --quiet --target devissuer --tag unit-checking/devissuer backend'];
+const all = ['bun run check', 'bun test', 'bun run build', 'gofmt -l .', 'go vet ./...', 'go test ./...', 'docker build --quiet --target api --tag unit-checking/api backend', 'docker build --quiet --target devissuer --tag unit-checking/devissuer backend'];
 
 test('every check runs, in order', options, () => {
 	const { status, calls, output } = run();
@@ -40,6 +40,13 @@ test('the first failure stops the run and names the step', options, () => {
 		expect(calls, step).toEqual(all.slice(0, index + 1));
 		expect(output).toContain(`failed: ${step}`);
 	}
+});
+
+test('an unformatted Go file stops the run and is named', options, () => {
+	const { status, calls, output } = run({ env: { UNFORMATTED: 'internal/httpapi/server.go' } });
+	expect(status).not.toBe(0);
+	expect(output).toContain('failed: gofmt -l . internal/httpapi/server.go');
+	expect(calls.at(-1)).toBe('gofmt -l .');
 });
 
 test('a missing tool stops the run before anything is half checked', options, () => {

@@ -46,7 +46,7 @@ try {
 		return checkout.backgroundColor === summaryAction.backgroundColor && checkout.color === summaryAction.color;
 	})()`);
 	capture(customer, '01-build-summary');
-	customer('click', '#place-order');
+	assert.equal(customer('eval', `(() => { const button = document.querySelector('#place-order'); button.click(); return button.disabled; })()`).trim(), 'true', 'the button is disabled as soon as it is pressed');
 	customer('wait', '--fn', 'document.querySelector("#place-order-status")?.textContent.includes(" placed.")');
 	const confirmation = customer('get', 'text', '#place-order-status');
 	const id = confirmation.match(/ORD-[a-f0-9]{32}/)?.[0];
@@ -95,6 +95,15 @@ try {
 
 	signIn(admin, process.env.ADMIN_EMAIL ?? 'admin@example.com');
 	admin('wait', '--fn', "location.pathname === '/staff/' && document.querySelector('.staff-nav')?.checkVisibility()");
+	admin('open', `${site}/build/`);
+	admin('wait', '--fn', 'document.querySelector("#custom-build:not([inert])")');
+	admin('select', '#picker-slot', 'processors');
+	admin('click', '[data-results="processors"] [data-part="ryzen-5-7600"]');
+	admin('click', '#build-next');
+	admin('wait', '--fn', '!document.querySelector("#build-summary").hidden && document.querySelector("#place-order").hidden');
+	assert.equal(admin('eval', 'document.querySelector("#place-order").checkVisibility()').trim(), 'false', 'an administrator is not offered Place order');
+	admin('open', `${site}/staff/`);
+	admin('wait', '--fn', "document.querySelector('.staff-nav')?.checkVisibility()");
 	const row = `a[href="#customer-orders/${id}"]`;
 	const visible = `document.querySelector(${JSON.stringify(row)})?.checkVisibility()`;
 	const recent = '#staff-recent-orders';
