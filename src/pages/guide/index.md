@@ -119,7 +119,7 @@ On `/login/`, **Clear synced builds** deletes the builds saved to your account. 
 `/staff/` is only for `staff` or `admin` accounts. The two roles are not the same:
 
 - `staff` can use the sample orders and stock.
-- `admin` can do everything `staff` can. It can also see, accept, cancel and delete customer orders, and add, change and delete products (API only, with the 6-digit code).
+- `admin` can do everything `staff` can. Administrators can also see, accept, cancel, and delete customer orders. They manage products in the **Products** tab.
 
 Every signed-in account can save builds, with or without a role. Every account except `admin` can place orders. An account has one role, and setting a role replaces the one before it. Running the `staff` query on an administrator takes customer orders away.
 
@@ -151,7 +151,15 @@ where email in ('first-address')
 returning email, raw_app_meta_data->>'role' as role;
 ```
 
-Sign out and sign in again. A Google account needs no code. An email account enters the 6-digit code when it signs in, as before.
+Sign out and sign in again. A Google account needs no code to sign in. An email account enters the 6-digit code when it signs in, as before.
+
+### Manage products
+
+Sign in as an administrator and open **Products** in the Staff Portal. Use **Add product**, **Edit**, or **Delete**. To add or edit a product, complete the form and select **Save product**.
+
+Product changes require a 6-digit authenticator code, including for Google sign-ins. If the portal asks you to verify your sign-in, follow the link to set up or enter the code, then return to **Products**.
+
+Changes appear on the public storefront after the catalogue is synced and the site is redeployed.
 
 ### Check that your sign-in carries the role
 
