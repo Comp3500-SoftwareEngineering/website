@@ -19,7 +19,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			</div>
 			<div id="build-actions" class="flex flex-wrap gap-1">
 				<button id="build-rename" type="button" class="btn btn-ghost build-text-button">Rename</button>
-				<button id="build-share" type="button" class="btn btn-outline btn-success">Share build</button>
+				<button id="build-share" type="button" class="btn btn-ghost build-text-button">Share build</button>
 				<button id="build-delete" type="button" class="btn btn-ghost build-text-button text-error">Delete</button>
 			</div>
 			<div id="build-confirm" class="flex flex-wrap items-center gap-2" hidden>
@@ -699,8 +699,5 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
   .build-bar { padding: 12px; gap: 8px;}
   #build-total { font-size: 20px !important;}
   .build-bar .btn-action { width: 100%; margin: 4px 0 0; height: 46px; border-radius: 8px;}
-}
-#build-share {
-  padding-inline: 16px;
 }
 </style>
