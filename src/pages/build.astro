@@ -19,7 +19,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			</div>
 			<div id="build-actions" class="flex flex-wrap gap-1">
 				<button id="build-rename" type="button" class="btn btn-ghost build-text-button">Rename</button>
-				<button id="build-share" type="button" class="btn btn-outline btn-success">Share build</button>
+				<button id="build-share" type="button" class="btn btn-ghost build-text-button border-success text-success [&:hover]:bg-success/15">Share build</button>
 				<button id="build-delete" type="button" class="btn btn-ghost build-text-button text-error">Delete</button>
 			</div>
 			<div id="build-confirm" class="flex flex-wrap items-center gap-2" hidden>
@@ -34,10 +34,18 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			<p id="build-match-status" class="m-0 min-h-5 text-sm font-[600]"></p>
 			<ul id="build-match-notes" class="m-0 mt-2 list-none p-0 text-sm"></ul>
 		</div>
-		<div id="build-share-fallback" class="mt-3 flex flex-wrap items-center gap-3" hidden>
-			<label class="text-sm" for="build-share-link">Copy this link</label>
-			<input id="build-share-link" class="input build-field min-w-0 flex-1" type="text" readonly />
-		</div>
+		<dialog id="build-share-dialog" class="modal" aria-labelledby="build-share-title">
+			<form method="dialog" class="modal-box">
+				<h2 id="build-share-title" class="m-0 text-lg">Share build</h2>
+				<label class="mt-4 block text-sm" for="build-share-link">Anyone with this link can open a copy of this build.</label>
+				<textarea id="build-share-link" class="textarea mt-2 min-h-0 w-full resize-none break-all field-sizing-content" rows="2" readonly></textarea>
+				<p id="build-share-result" class="mt-2 min-h-5 text-sm text-muted" role="status"></p>
+				<div class="modal-action mt-2">
+					<button class="btn btn-ghost">Close</button>
+					<button id="build-share-copy" type="button" class="btn btn-primary">Copy link</button>
+				</div>
+			</form>
+		</dialog>
 
 		<div id="build-columns" class="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
 			<div class="card card-border catalogue-panel">
@@ -288,7 +296,6 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			const match = evaluateBuild(build);
 			field<HTMLElement>('#build-columns')!.hidden = view === 'summary';
 			field<HTMLElement>('#build-summary')!.hidden = view !== 'summary';
-			field<HTMLElement>('#build-share-fallback')!.hidden = true;
 
 			const tabs = field<HTMLElement>('#build-tabs')!;
 			const focused = document.activeElement instanceof HTMLButtonElement && tabs.contains(document.activeElement)
@@ -545,21 +552,25 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			render();
 			if (refreshPending) void refresh();
 		});
-		field<HTMLButtonElement>('#build-share')!.addEventListener('click', async () => {
+		field<HTMLButtonElement>('#build-share')!.addEventListener('click', () => {
 			const build = activeBuild(state);
 			if (selectedCount(build) === 0) return;
-			const link = `${location.origin}/build/?${encodeShare(build)}`;
+			const input = field<HTMLTextAreaElement>('#build-share-link')!;
+			input.value = `${location.origin}/build/?${encodeShare(build)}`;
+			field<HTMLElement>('#build-share-result')!.textContent = '';
+			field<HTMLDialogElement>('#build-share-dialog')!.showModal();
+			input.select();
+		});
+		field<HTMLButtonElement>('#build-share-copy')!.addEventListener('click', async () => {
+			const input = field<HTMLTextAreaElement>('#build-share-link')!;
+			const result = field<HTMLElement>('#build-share-result')!;
 			try {
-				await navigator.clipboard.writeText(link);
-				field<HTMLElement>('#build-share-fallback')!.hidden = true;
-				setStatus('Link copied', true);
+				await navigator.clipboard.writeText(input.value);
+				result.textContent = 'Link copied';
 			} catch {
-				const fallback = field<HTMLElement>('#build-share-fallback')!;
-				const input = field<HTMLInputElement>('#build-share-link')!;
-				fallback.hidden = false;
-				input.value = link;
 				input.focus();
 				input.select();
+				result.textContent = 'Copy the selected link.';
 			}
 		});
 
@@ -699,8 +710,5 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
   .build-bar { padding: 12px; gap: 8px;}
   #build-total { font-size: 20px !important;}
   .build-bar .btn-action { width: 100%; margin: 4px 0 0; height: 46px; border-radius: 8px;}
-}
-#build-share {
-  padding-inline: 16px;
 }
 </style>

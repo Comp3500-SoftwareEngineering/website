@@ -61,6 +61,14 @@ assert.equal(browser('get', 'text', '#build-total').trim(), total);
 browser('click', '#build-next');
 wait('!document.querySelector("#build-summary").hidden');
 capture('summary');
+browser('click', '#build-share');
+wait('document.querySelector("#build-share-dialog")?.matches(":modal")');
+assert.match(JSON.parse(browser('eval', 'document.querySelector("#build-share-link").value')), /\/build\/\?processors=/, 'the dialog shows the share link');
+capture('share-dialog');
+browser('click', '#build-share-copy');
+wait('/Link copied|Copy the selected link/.test(document.querySelector("#build-share-result").textContent)');
+browser('press', 'Escape');
+wait('!document.querySelector("#build-share-dialog").open && document.activeElement.id === "build-share"');
 
 const writer = `writer-${process.pid}`;
 const viewer = `viewer-${process.pid}`;

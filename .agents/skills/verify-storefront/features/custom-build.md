@@ -33,5 +33,5 @@ Preconditions: baseline. Use a fresh `agent-browser` session, because saved buil
 - Wait for each action's result before the next click. `B click` on `[data-increase]` straight after picking a part can be lost while the page re-renders, so wait for the total first.
 - `B dblclick` sends the page one click, so it raises the quantity by 1. Use two `B click` calls for two steps.
 - Picking with `Compatible only` on hides clashing parts. Turn it off to reach a clash on purpose.
-- Headless Chromium grants the clipboard, so `Share` shows `Link copied` in `#build-status` and the `Copy this link` field (`#build-share-fallback`, `#build-share-link`) stays hidden. The field appears only when the clipboard write fails. The headless page cannot read the clipboard back, so check the link through the share-import step.
+- `Share build` opens the `#build-share-dialog` dialog with the link in `#build-share-link`. `#build-share-copy` writes it to the clipboard and `#build-share-result` shows `Link copied`, or `Copy the selected link.` when the write fails. The headless page cannot read the clipboard back, so check the link through the share-import step.
 - Two tabs on the same build: the second save reports `Saved builds changed in another tab. Your edits are unsaved…` in `#build-save-status`. That is intended.
