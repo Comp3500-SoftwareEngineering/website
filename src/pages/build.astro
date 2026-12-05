@@ -38,9 +38,9 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			<form method="dialog" class="modal-box">
 				<h2 id="build-share-title" class="m-0 text-lg">Share build</h2>
 				<label class="mt-4 block text-sm" for="build-share-link">Anyone with this link can open a copy of this build.</label>
-				<textarea id="build-share-link" class="textarea mt-2 w-full resize-none break-all" rows="3" readonly></textarea>
+				<textarea id="build-share-link" class="textarea mt-2 min-h-0 w-full resize-none break-all field-sizing-content" rows="2" readonly></textarea>
 				<p id="build-share-result" class="mt-2 min-h-5 text-sm text-muted" role="status"></p>
-				<div class="modal-action">
+				<div class="modal-action mt-2">
 					<button class="btn btn-ghost">Close</button>
 					<button id="build-share-copy" type="button" class="btn btn-primary">Copy link</button>
 				</div>
