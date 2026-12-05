@@ -90,6 +90,14 @@ docker compose -f docker-compose.yml up -d
 
 The API refuses to start without a real `SUPABASE_ISSUER` and `ALLOWED_ORIGINS`. Never copy `docker-compose.override.yml` to a server.
 
+To update a running server, run this by hand from the repository root:
+
+```sh
+./server-update.sh
+```
+
+It runs `/etc/cron.daily/mongo-backup` (set `BACKUP` to use another script), then `git pull --ff-only`, then rebuilds with the base compose file only. It stops at the first failure, and changes nothing without a backup script or `deploy/.env`. The first time, `git pull --ff-only` to get the script. Do not run `restart.sh` on a server: it is for local development.
+
 ## Notes
 
 - The API caches the issuer's signing keys. A key that was rotated or revoked stays trusted until the cache refreshes (about an hour by default), so a revoked key is not cut off instantly.
