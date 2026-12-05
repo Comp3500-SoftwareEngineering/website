@@ -98,6 +98,18 @@ To update a running server, run this by hand from the repository root:
 
 It runs `/etc/cron.daily/mongo-backup` (set `BACKUP` to use another script), then `git pull --ff-only`, then rebuilds with the base compose file only. It stops at the first failure, and changes nothing without a backup script or `deploy/.env`. The first time, `git pull --ff-only` to get the script. Do not run `restart.sh` on a server: it is for local development.
 
+## Supabase accounts
+
+`supabase_admin.sh` in the repository root lists accounts and gives them the `admin` role. Run it by hand; it needs `curl` and `jq`.
+
+```sh
+bash supabase_admin.sh --list-all
+bash supabase_admin.sh --list-admin --list-user
+bash supabase_admin.sh --add-admin admin1@example.com admin2@example.com
+```
+
+It reads `deploy/.env` only, not your shell: the project URL from `SUPABASE_URL` or `SUPABASE_ISSUER`, and the secret key from `SUPABASE_SECRET_KEY`. `deploy/.env` is gitignored; keep the secret key out of every other file. `--add-admin` changes nothing when any email has no account, and it replaces a `staff` role. The person signs out and in again afterwards.
+
 ## Notes
 
 - The API caches the issuer's signing keys. A key that was rotated or revoked stays trusted until the cache refreshes (about an hour by default), so a revoked key is not cut off instantly.
