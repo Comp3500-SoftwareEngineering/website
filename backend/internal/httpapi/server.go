@@ -199,13 +199,13 @@ func (s *Server) orderAdminOnly(next func(http.ResponseWriter, *http.Request, st
 	})
 }
 func (s *Server) customerOnly(next func(http.ResponseWriter, *http.Request, string)) http.Handler {
-    return s.withClaims(func(w http.ResponseWriter, r *http.Request, claims auth.Claims) {
-        if claims.Admin || claims.OrderAdmin {
-            writeError(w, http.StatusForbidden, "forbidden", "Administrators cannot place orders")
-            return
-        }
-        next(w, r, claims.Sub)
-    })
+	return s.withClaims(func(w http.ResponseWriter, r *http.Request, claims auth.Claims) {
+		if claims.Admin || claims.OrderAdmin {
+			writeError(w, http.StatusForbidden, "forbidden", "Administrators cannot place orders")
+			return
+		}
+		next(w, r, claims.Sub)
+	})
 }
 
 func (s *Server) withClaims(next func(http.ResponseWriter, *http.Request, auth.Claims)) http.Handler {

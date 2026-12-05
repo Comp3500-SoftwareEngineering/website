@@ -58,6 +58,8 @@ The staff portal manages sample orders and stock through `/v1/staff/data`. Placi
 
 #### `POST /v1/orders`
 
+Administrators cannot place orders and get `403 forbidden`.
+
 Headers `Content-Type: application/json` and `Idempotency-Key` (16–80 ASCII letters, digits, hyphens or underscores). Send 1–32 distinct catalogue slugs, each with an integer quantity from 1 to 9. The server reads the owner from the verified token and prices the items from its current catalogue. The body accepts only slugs and quantities.
 
 ```json

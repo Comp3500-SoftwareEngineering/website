@@ -121,7 +121,7 @@ On `/login/`, **Clear synced builds** deletes the builds saved to your account. 
 - `staff` can use the sample orders and stock.
 - `admin` can do everything `staff` can. It can also see, accept, cancel and delete customer orders, and add, change and delete products (API only, with the 6-digit code).
 
-Every signed-in account can save builds and place orders, with or without a role. An account has one role, and setting a role replaces the one before it. Running the `staff` query on an administrator takes customer orders away.
+Every signed-in account can save builds, with or without a role. Every account except `admin` can place orders. An account has one role, and setting a role replaces the one before it. Running the `staff` query on an administrator takes customer orders away.
 
 Have the account sign in on the site once, then set its role.
 
