@@ -14,7 +14,7 @@
 - `/build/` picks parts, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link. A MongoDB-backed API enables order placement from the build summary.
 - `/login/` signs in with Google or an email link. Email accounts also enter a 6-digit authenticator code.
 - `/orders/` lists your own orders and shows the items of each one.
-- `/staff/` is the staff portal: sample orders and stock saved in MongoDB for staff accounts, plus real customer orders for administrators with MFA.
+- `/staff/` is the staff portal: sample orders and stock saved in MongoDB for staff accounts, plus customer orders and product management for administrators.
 
 ## Quick start
 
@@ -45,7 +45,7 @@ The site is at <http://localhost:4321>. `deploy/.env` and the override file are 
 Roles come from `app_metadata.role`, which users cannot change themselves.
 
 - `staff` can use the staff portal. [The guide](src/pages/guide/index.md) shows how to set it.
-- `admin` can use the staff portal too, and can also add, replace and delete products through `/v1/admin/products/<slug>` (needs the authenticator code, Google sign-ins included). There is no admin page.
+- `admin` can manage customer orders and use **Products** in the Staff Portal to add, edit, and delete products. Product changes require an authenticator code, including for Google sign-ins. See [Manage products](src/pages/guide/index.md#manage-products).
 - With the local test sign-in, list an email in `DEV_ADMIN_EMAILS` to make it `admin`.
 
 ## Data
