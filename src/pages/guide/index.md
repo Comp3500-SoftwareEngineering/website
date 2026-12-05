@@ -434,11 +434,17 @@ For staff and administrator accounts, follow step 10 in the local section. For y
 
 ### Update the server
 
-A merge to `main` deploys the website by itself. The server does not update itself. From your computer:
+A merge to `main` deploys the website automatically. Update the API server over SSH.
+
+Set up the [daily database backup](#daily-backup) before the first update. If `server-update.sh` is missing, run `git pull --ff-only` once from `/opt/website` on the server to get the script.
+
+Run this from your computer.
 
 ```sh
-ssh root@203.0.113.10 'cd /opt/website && git pull --ff-only && docker compose -f deploy/docker-compose.yml up -d --build --wait'
+ssh root@203.0.113.10 'cd /opt/website && ./server-update.sh'
 ```
+
+The script backs up MongoDB, pulls the latest changes, then rebuilds and restarts the services. It stops if any step fails.
 
 Never run `docker compose down -v`: it deletes the database.
 
