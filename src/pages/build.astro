@@ -38,7 +38,7 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 			<form method="dialog" class="modal-box">
 				<h2 id="build-share-title" class="m-0 text-lg">Share build</h2>
 				<label class="mt-4 block text-sm" for="build-share-link">Anyone with this link can open a copy of this build.</label>
-				<input id="build-share-link" class="input mt-2 w-full" type="text" readonly />
+				<textarea id="build-share-link" class="textarea mt-2 w-full resize-none break-all" rows="3" readonly></textarea>
 				<p id="build-share-result" class="mt-2 min-h-5 text-sm text-muted" role="status"></p>
 				<div class="modal-action">
 					<button class="btn btn-ghost">Close</button>
@@ -555,14 +555,14 @@ const partsIn = (slot: string) => products.filter((product) => product.category 
 		field<HTMLButtonElement>('#build-share')!.addEventListener('click', () => {
 			const build = activeBuild(state);
 			if (selectedCount(build) === 0) return;
-			const input = field<HTMLInputElement>('#build-share-link')!;
+			const input = field<HTMLTextAreaElement>('#build-share-link')!;
 			input.value = `${location.origin}/build/?${encodeShare(build)}`;
 			field<HTMLElement>('#build-share-result')!.textContent = '';
 			field<HTMLDialogElement>('#build-share-dialog')!.showModal();
 			input.select();
 		});
 		field<HTMLButtonElement>('#build-share-copy')!.addEventListener('click', async () => {
-			const input = field<HTMLInputElement>('#build-share-link')!;
+			const input = field<HTMLTextAreaElement>('#build-share-link')!;
 			const result = field<HTMLElement>('#build-share-result')!;
 			try {
 				await navigator.clipboard.writeText(input.value);
