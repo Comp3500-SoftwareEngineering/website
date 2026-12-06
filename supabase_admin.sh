@@ -117,7 +117,18 @@ while (($#)); do
 			((${#emails[@]})) || die '--add-admin needs at least one email'
 			;;
 		-h | --help)
-			echo "$usage"
+			cat <<EOF
+$usage
+
+Manage Supabase Auth accounts using SUPABASE_URL (or SUPABASE_ISSUER) and SUPABASE_SECRET_KEY in deploy/.env.
+
+Options:
+  --list-all             List all accounts
+  --list-admin           List admin accounts
+  --list-user            List non-admin accounts
+  --add-admin EMAIL...   Grant the admin role to one or more existing accounts
+  -h, --help             Show this help message
+EOF
 			exit 0
 			;;
 		*) die "unknown option: $1. $usage" ;;
