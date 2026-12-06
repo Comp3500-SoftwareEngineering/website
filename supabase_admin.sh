@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='Usage: bash supabase_admin.sh [--list-all] [--list-admin] [--list-user] [--add-admin EMAIL...]'
+usage='Usage: bash supabase_admin.sh [--list-all] [--list-admin] [--list-user] [--add-admin EMAIL...] [--delete-user EMAIL...]'
 page_size=200
 
 if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
@@ -67,27 +67,37 @@ list() {
 	done <<<"$rows"
 }
 
-add_admins() {
-	local users email match missing=() found=()
+check_email() {
+	[[ $1 =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die "not an email: $1"
+	tr '[:upper:]' '[:lower:]' <<<"$1"
+}
+
+resolve_users() {
+	local users email match missing=()
 	users=$(all_users) || exit 1
+	resolved=()
 	for email in "$@"; do
 		match=$(jq -r --arg email "$email" 'map(select((.email // "" | ascii_downcase) == $email))
 			| if length == 1 then .[0] | "\(.id) \(.app_metadata.role // "user")" else empty end' <<<"$users")
 		if [[ -z $match ]]; then
 			missing+=("$email")
 		else
-			found+=("$email $match")
+			resolved+=("$email $match")
 		fi
 	done
 	if ((${#missing[@]})); then
 		for email in "${missing[@]}"; do
 			printf '%s[-]%s No account: %s\n' "$red" "$reset" "$email" >&2
 		done
-		die 'Nothing was changed. Each person has to sign in on the site once first.'
+		die 'Nothing was changed.'
 	fi
-	local entry id role added=0
+}
+
+add_admins() {
+	local resolved=() entry email id role added=0
+	resolve_users "$@"
 	echo
-	for entry in "${found[@]}"; do
+	for entry in "${resolved[@]}"; do
 		read -r email id role <<<"$entry"
 		if [[ $role == admin ]]; then
 			printf '  %s[=]%s Already an admin: %s\n' "$yellow" "$reset" "$email"
@@ -101,7 +111,26 @@ add_admins() {
 	return 0
 }
 
-actions=() emails=()
+delete_users() {
+	local resolved=() entry email id role reply
+	resolve_users "$@"
+	echo
+	for entry in "${resolved[@]}"; do
+		read -r email id role <<<"$entry"
+		printf '  %s[!]%s %s (%s)\n' "$yellow" "$reset" "$email" "$role"
+	done
+	read -r -p $'\nDelete these Supabase Auth accounts? [y/N] ' reply
+	[[ $reply =~ ^[Yy]$ ]] || die 'Aborted. Nothing was changed.'
+	echo
+	for entry in "${resolved[@]}"; do
+		read -r email id role <<<"$entry"
+		api DELETE "users/$id" >/dev/null
+		printf '  %s[-]%s User deleted: %s\n' "$red" "$reset" "$email"
+	done
+	return 0
+}
+
+actions=() add_emails=() delete_emails=()
 while (($#)); do
 	case $1 in
 		--list-all) actions+=(all) ;;
@@ -110,11 +139,18 @@ while (($#)); do
 		--add-admin)
 			actions+=(add)
 			while (($# > 1)) && [[ $2 != --* ]]; do
-				[[ $2 =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die "not an email: $2"
-				emails+=("$(tr '[:upper:]' '[:lower:]' <<<"$2")")
+				add_emails+=("$(check_email "$2")")
 				shift
 			done
-			((${#emails[@]})) || die '--add-admin needs at least one email'
+			((${#add_emails[@]})) || die '--add-admin needs at least one email'
+			;;
+		--delete-user)
+			actions+=(delete)
+			while (($# > 1)) && [[ $2 != --* ]]; do
+				delete_emails+=("$(check_email "$2")")
+				shift
+			done
+			((${#delete_emails[@]})) || die '--delete-user needs at least one email'
 			;;
 		-h | --help)
 			cat <<EOF
@@ -123,11 +159,12 @@ $usage
 Manage Supabase Auth accounts using SUPABASE_URL (or SUPABASE_ISSUER) and SUPABASE_SECRET_KEY in deploy/.env.
 
 Options:
-  --list-all             List all accounts
-  --list-admin           List admin accounts
-  --list-user            List non-admin accounts
-  --add-admin EMAIL...   Grant the admin role to one or more existing accounts
-  -h, --help             Show this help message
+  --list-all              List all accounts
+  --list-admin            List admin accounts
+  --list-user             List non-admin accounts
+  --add-admin EMAIL...    Grant the admin role to one or more existing accounts
+  --delete-user EMAIL...  Delete one or more Supabase Auth accounts (asks confirmation)
+  -h, --help              Show this help message
 EOF
 			exit 0
 			;;
@@ -159,7 +196,8 @@ for action in "${actions[@]}"; do
 		all) list Accounts true ;;
 		admins) list Admins '.app_metadata.role == "admin"' admin ;;
 		users) list Users '.app_metadata.role != "admin"' ;;
-		add) add_admins "${emails[@]}" ;;
+		add) add_admins "${add_emails[@]}" ;;
+		delete) delete_users "${delete_emails[@]}" ;;
 	esac
 done
 echo

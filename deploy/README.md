@@ -100,15 +100,16 @@ It runs `/etc/cron.daily/mongo-backup` (set `BACKUP` to use another script), the
 
 ## Supabase accounts
 
-`supabase_admin.sh` in the repository root lists accounts and gives them the `admin` role. Run it by hand; it needs `curl` and `jq`.
+`supabase_admin.sh` in the repository root lists accounts, gives them the `admin` role, and deletes them. Run it by hand; it needs `curl` and `jq`.
 
 ```sh
 bash supabase_admin.sh --list-all
 bash supabase_admin.sh --list-admin --list-user
 bash supabase_admin.sh --add-admin admin1@example.com admin2@example.com
+bash supabase_admin.sh --delete-user user@example.com
 ```
 
-It reads `deploy/.env` only, not your shell: the project URL from `SUPABASE_URL` or `SUPABASE_ISSUER`, and the secret key from `SUPABASE_SECRET_KEY`. `deploy/.env` is gitignored; keep the secret key out of every other file. `--add-admin` changes nothing when any email has no account, and it replaces a `staff` role. The person signs out and in again afterwards.
+It reads `deploy/.env` only, not your shell: the project URL from `SUPABASE_URL` or `SUPABASE_ISSUER`, and the secret key from `SUPABASE_SECRET_KEY`. `deploy/.env` is gitignored; keep the secret key out of every other file. `--add-admin` changes nothing when any email has no account, and it replaces a `staff` role. The person signs out and in again afterwards. `--delete-user` asks for confirmation and removes only the Supabase Auth account, not saved builds or orders in MongoDB.
 
 ## Notes
 
