@@ -6,7 +6,7 @@
 [![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
 [![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com)
 
-4RC, a PC hardware storefront: a static Astro site with a Go API and MongoDB behind its signed-in features. Live at <https://store.4realcomputer.com> (site only, sign-in is not set up there).
+4RC, a PC hardware storefront: a static Astro site with a Go API and MongoDB behind its signed-in features. Live at <https://store.4realcomputer.com>.
 
 ## Pages
 
@@ -82,7 +82,7 @@ MongoDB holds the catalogue, saved builds, staff data and customer orders. An em
 1. On macOS, start the site, API and seeded MongoDB with `./restart-macos.sh`. See [deployment setup](deploy/README.md) for the local environment. Use two separate browser profiles.
 2. For Google accounts, give one account `admin` in Supabase `app_metadata` using the SQL in [the setup guide](src/pages/guide/index.md), step 10 with the role changed to `admin`. Sign out and back in to get a fresh token. The customer can use the default role. For local test accounts, list both emails in `DEV_ALLOWED_EMAILS` and the administrator in `DEV_ADMIN_EMAILS` before starting the stack.
 3. Sign in as the customer, open **Custom build**, select one or more parts, choose **View summary**, then click **Place order**. Record the order ID and confirmed HKD total.
-4. Sign in as the administrator in the second profile. A Google account needs no code; an email account enters it at sign-in. On the Staff Portal, open **Customer orders** and select the recorded ID. Verify the customer ID, items, total, date and pending status. Refresh the page and restart the stack to confirm the order stays visible. **Accept order** confirms the order and reserves stock once; **Cancel order** marks it cancelled, and **Delete order** removes a cancelled order.
+4. Sign in as the administrator in the second profile. A Google account needs no code; an email account enters it at sign-in. On the Staff Portal, open **Customer orders** and select the recorded ID. Verify the customer ID, items, total, date and pending status. Refresh the page and restart the stack to confirm the order stays visible. **Accept order** marks the order accepted and keeps its reserved stock; **Cancel order** marks it cancelled and releases the hold, and **Delete order** removes a cancelled order.
 5. To check authorization, call `GET /v1/admin/orders` with the customer’s bearer token and expect `403`. Call `GET /v1/orders/{id}` with a different customer’s token and expect `404`. The [order API contract](backend/API.md#orders) documents the full request shapes.
 
 `bun run test:orders` runs the browser walkthrough against a MongoDB-backed stack with the local issuer. It uses fresh TOTP enrolments and expects `dev@example.com` and `admin@example.com` by default. Set `TEST_URL`, `DEV_EMAIL` and `ADMIN_EMAIL` to match your test stack.
@@ -152,7 +152,7 @@ Others: `builder`, `search`, `progress`, `storage`, `rename`, `sync`, `mfa`, `su
 
 ## Deploy
 
-Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/`. Use `./server-update.sh` to back up, run `git pull --ff-only`, and rebuild. See [`deploy/README.md`](deploy/README.md).
+Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/`, or `./server-update.sh` from the repository root to back up MongoDB, run `git pull --ff-only`, and rebuild. See [`deploy/README.md`](deploy/README.md).
 
 ### Previews
 
