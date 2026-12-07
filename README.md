@@ -4,6 +4,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-333333?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com) [![daisyUI](https://img.shields.io/badge/daisyUI-333333?style=flat-square&logo=daisyui&logoColor=white)](https://daisyui.com)
 [![Bun](https://img.shields.io/badge/Bun-F9F1E1?style=flat-square&logo=bun&logoColor=black)](https://bun.sh)
 [![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com)
 
 4RC, a PC hardware storefront: a static Astro site with a Go API and MongoDB behind its signed-in features. Live at <https://store.4realcomputer.com> (site only, sign-in is not set up there).
 
@@ -14,7 +15,7 @@
 - `/build/` picks parts, checks compatibility and totals the price. Builds are named, kept in the browser, synced to your account when signed in, and shared by link. A MongoDB-backed API enables order placement from the build summary.
 - `/login/` signs in with Google or an email link. Email accounts also enter a 6-digit authenticator code.
 - `/orders/` lists your own orders and shows the items of each one.
-- `/staff/` is the staff portal: sample orders and stock saved in MongoDB for staff accounts, plus real customer orders for administrators with MFA.
+- `/staff/` is the staff portal: sample orders and stock saved in MongoDB for staff accounts, plus customer orders and the **Products** tab for administrators.
 
 ## Quick start
 
@@ -25,7 +26,7 @@ bun install
 bun run astro dev --background   # status | stop | logs
 ```
 
-Everything (site, API, MongoDB), also needs Docker:
+Everything (site, API, MongoDB), needs [Bun](https://bun.sh) and a running [Docker](https://www.docker.com) with the Compose plugin:
 
 ```sh
 ./restart.sh          # Linux
@@ -45,7 +46,8 @@ The site is at <http://localhost:4321>. `deploy/.env` and the override file are 
 Roles come from `app_metadata.role`, which users cannot change themselves.
 
 - `staff` can use the staff portal. [The guide](src/pages/guide/index.md) shows how to set it.
-- `admin` can use the staff portal too, and can also add, replace and delete products through `/v1/admin/products/<slug>` (needs the authenticator code, Google sign-ins included). There is no admin page.
+- `admin` can use the staff portal too, manage customer orders, and add, replace, and delete products and photos in the **Products** tab or through `/v1/admin/products/<slug>` (needs the authenticator code, Google sign-ins included). The **Place order** button on `/build/` is hidden for `admin` accounts.
+- With Supabase, `supabase_admin.sh` lists accounts, grants `admin`, and deletes accounts using `deploy/.env`. See [`deploy/README.md`](deploy/README.md).
 - With the local test sign-in, list an email in `DEV_ADMIN_EMAILS` to make it `admin`.
 
 ## Data
@@ -60,7 +62,7 @@ MongoDB holds the catalogue, saved builds, staff data and customer orders. An em
 1. On macOS, start the site, API and seeded MongoDB with `./restart-macos.sh`. See [deployment setup](deploy/README.md) for the local environment. Use two separate browser profiles.
 2. For Google accounts, give one account `admin` in Supabase `app_metadata` using the SQL in [the setup guide](src/pages/guide/index.md), step 10 with the role changed to `admin`. Sign out and back in to get a fresh token. The customer can use the default role. For local test accounts, list both emails in `DEV_ALLOWED_EMAILS` and the administrator in `DEV_ADMIN_EMAILS` before starting the stack.
 3. Sign in as the customer, open **Custom build**, select one or more parts, choose **View summary**, then click **Place order**. Record the order ID and confirmed HKD total.
-4. Sign in as the administrator in the second profile. A Google account needs no code; an email account enters it at sign-in. On the Staff Portal, open **Customer orders** and select the recorded ID. Verify the customer ID, items, total, date and pending status. Refresh the page and restart the stack to confirm the order stays visible. **Cancel order** updates the order status in MongoDB.
+4. Sign in as the administrator in the second profile. A Google account needs no code; an email account enters it at sign-in. On the Staff Portal, open **Customer orders** and select the recorded ID. Verify the customer ID, items, total, date and pending status. Refresh the page and restart the stack to confirm the order stays visible. **Accept order** confirms the order and reserves stock once; **Cancel order** marks it cancelled, and **Delete order** removes a cancelled order.
 5. To check authorization, call `GET /v1/admin/orders` with the customer’s bearer token and expect `403`. Call `GET /v1/orders/{id}` with a different customer’s token and expect `404`. The [order API contract](backend/API.md#orders) documents the full request shapes.
 
 `bun run test:orders` runs the browser walkthrough against a MongoDB-backed stack with the local issuer. It uses fresh TOTP enrolments and expects `dev@example.com` and `admin@example.com` by default. Set `TEST_URL`, `DEV_EMAIL` and `ADMIN_EMAIL` to match your test stack.
@@ -84,11 +86,11 @@ It needs Go and a running Docker. `git commit --no-verify` skips it. Git hooks d
 TEST_URL=http://localhost:4321 bun run test:navigation
 ```
 
-Others: `builder`, `search`, `progress`, `storage`, `rename`, `sync`, `mfa`, `supabase`, `staff`, `admin`, `ui`. They need a running server and [`agent-browser`](https://github.com/vercel-labs/agent-browser), and some need the API or a special build. [`AGENTS.md`](AGENTS.md) says what each one needs.
+Others: `builder`, `search`, `progress`, `storage`, `rename`, `sync`, `mfa`, `supabase`, `staff`, `staff-products`, `orders`, `admin`, `ui`. They need a running server and [`agent-browser`](https://github.com/vercel-labs/agent-browser), and some need the API or a special build. [`AGENTS.md`](AGENTS.md) says what each one needs.
 
 ## Deploy
 
-Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/` and has no public deployment yet.
+Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/` (with `./server-update.sh` for backup, `git pull --ff-only`, and rebuilds). See [`deploy/README.md`](deploy/README.md).
 
 ### Previews
 
