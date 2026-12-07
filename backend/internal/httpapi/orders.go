@@ -83,7 +83,7 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request, user string
 		return
 	}
 	if placed >= order.MaxPerAccount {
-		writeError(w, http.StatusConflict, "order_limit", fmt.Sprintf("This account already has %d orders, the most it can place", order.MaxPerAccount))
+		s.replayOrderOrLimit(w, r, id, user, items)
 		return
 	}
 
@@ -134,12 +134,23 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request, user string
 	case errors.Is(err, store.ErrConflict):
 		existing, err := s.Orders.GetOrder(ctx, id, user)
 		s.replayOrder(w, r, existing, items, err)
+	case errors.Is(err, store.ErrOrderLimit):
+		s.replayOrderOrLimit(w, r, id, user, items)
 	case err != nil:
 		s.internal(w, r, "insert order", err)
 	default:
 		w.Header().Set("Location", "/v1/orders/"+id)
 		writeJSON(w, http.StatusCreated, value)
 	}
+}
+
+func (s *Server) replayOrderOrLimit(w http.ResponseWriter, r *http.Request, id, user string, items []order.Selection) {
+	existing, err := s.Orders.GetOrder(r.Context(), id, user)
+	if !errors.Is(err, store.ErrOrderNotFound) {
+		s.replayOrder(w, r, existing, items, err)
+		return
+	}
+	writeError(w, http.StatusConflict, "order_limit", fmt.Sprintf("This account already has %d orders, the most it can place", order.MaxPerAccount))
 }
 
 func (s *Server) replayOrder(w http.ResponseWriter, r *http.Request, existing order.Order, items []order.Selection, err error) {
