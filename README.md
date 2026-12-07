@@ -17,6 +17,26 @@
 - `/orders/` lists your own orders and shows the items of each one.
 - `/staff/` is the staff portal: sample orders and stock saved in MongoDB for staff accounts, plus customer orders and the **Products** tab for administrators.
 
+## Architecture
+
+```mermaid
+flowchart TB
+  users["Customer, staff, admin"]
+  front["Astro frontend\nstorefront, PC builder, order history, staff portal\nTailwind CSS and daisyUI"]
+  auth["Supabase Auth\nGoogle or email, MFA"]
+  api["Go REST API\nauthorization, orders, image checks"]
+  snapshot["Static catalogue\nbuild assets"]
+  db["MongoDB\norders, saved builds, catalogue, product images, sample staff data"]
+
+  users --> front
+  front -->|sign-in| auth
+  front -->|order with token| api
+  api -->|read and write| db
+  api -.->|JWKS| auth
+  api -.->|catalogue sync| snapshot
+  snapshot -.->|rebuild| front
+```
+
 ## Quick start
 
 Site only, needs [Bun](https://bun.sh):
@@ -26,7 +46,7 @@ bun install
 bun run astro dev --background   # status | stop | logs
 ```
 
-Everything (site, API, MongoDB), needs [Bun](https://bun.sh) and a running [Docker](https://www.docker.com) with the Compose plugin:
+Everything (site, API, MongoDB) needs [Bun](https://bun.sh) and running [Docker](https://www.docker.com) with the Compose plugin:
 
 ```sh
 ./restart.sh          # Linux
@@ -34,7 +54,7 @@ Everything (site, API, MongoDB), needs [Bun](https://bun.sh) and a running [Dock
 ./restart.sh stop     # data is kept
 ```
 
-On Windows use `.\restart-windows.ps1`. The first run writes `deploy/.env` with random database passwords. Then choose how to sign in:
+On Windows, use `.\restart-windows.ps1`. The first run writes `deploy/.env` with random database passwords. Then choose how to sign in:
 
 - **Real accounts (Supabase).** Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `deploy/.env`. Step-by-step guide: [`src/pages/guide/index.md`](src/pages/guide/index.md), shown on the site at `/guide/`.
 - **Local test sign-in.** Copy `deploy/docker-compose.override.example.yml` to `deploy/docker-compose.override.yml` and set `DEV_ALLOWED_EMAILS`. No Supabase or email needed. See [`deploy/README.md`](deploy/README.md).
@@ -46,7 +66,7 @@ The site is at <http://localhost:4321>. `deploy/.env` and the override file are 
 Roles come from `app_metadata.role`, which users cannot change themselves.
 
 - `staff` can use the staff portal. [The guide](src/pages/guide/index.md) shows how to set it.
-- `admin` can use the staff portal too, manage customer orders, and add, replace, and delete products and photos in the **Products** tab or through `/v1/admin/products/<slug>` (needs the authenticator code, Google sign-ins included). The **Place order** button on `/build/` is hidden for `admin` accounts.
+- `admin` can use the staff portal, manage customer orders, and add, replace, or delete products and photos in the **Products** tab or through `/v1/admin/products/<slug>` (product changes require an authenticator code, including for Google sign-ins). The **Place order** button on `/build/` is hidden for `admin` accounts.
 - With Supabase, `supabase_admin.sh` lists accounts, grants `admin`, and deletes accounts using `deploy/.env`. See [`deploy/README.md`](deploy/README.md).
 - With the local test sign-in, list an email in `DEV_ADMIN_EMAILS` to make it `admin`.
 
@@ -66,6 +86,48 @@ MongoDB holds the catalogue, saved builds, staff data and customer orders. An em
 5. To check authorization, call `GET /v1/admin/orders` with the customer’s bearer token and expect `403`. Call `GET /v1/orders/{id}` with a different customer’s token and expect `404`. The [order API contract](backend/API.md#orders) documents the full request shapes.
 
 `bun run test:orders` runs the browser walkthrough against a MongoDB-backed stack with the local issuer. It uses fresh TOTP enrolments and expects `dev@example.com` and `admin@example.com` by default. Set `TEST_URL`, `DEV_EMAIL` and `ADMIN_EMAIL` to match your test stack.
+
+### Order lifecycle
+
+```mermaid
+flowchart LR
+  none["Customer order"]
+  pending["pending\nstock held"]
+  accepted["accepted\nhold kept"]
+  cancelled["cancelled\nhold released"]
+  deleted["deleted"]
+
+  none -->|place| pending
+  pending -->|admin accepts| accepted
+  pending -->|admin cancels| cancelled
+  cancelled -->|admin deletes| deleted
+```
+
+### Place order flow
+
+```mermaid
+flowchart TB
+  request["Order request\ntoken, items, idempotency key"]
+  retry{"Same key seen before?"}
+  limit{"Under 50 orders?"}
+  price["Price from the catalogue"]
+  hold["Reserve recorded stock"]
+  save["Save as pending\n201 Created"]
+  replay["Return the first order\n409 if the items differ"]
+  full["409 order limit"]
+  bad["422 unknown product"]
+  short["409 insufficient stock"]
+
+  request --> retry
+  retry -->|no| limit
+  retry -->|yes| replay
+  limit -->|yes| price
+  limit -->|no| full
+  price --> hold
+  price --> bad
+  hold --> save
+  hold --> short
+```
 
 ## Check before you commit
 
@@ -90,7 +152,7 @@ Others: `builder`, `search`, `progress`, `storage`, `rename`, `sync`, `mfa`, `su
 
 ## Deploy
 
-Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/` (with `./server-update.sh` for backup, `git pull --ff-only`, and rebuilds). See [`deploy/README.md`](deploy/README.md).
+Cloudflare Workers Builds deploys `main` and builds a preview for every other branch (`wrangler.jsonc`). It publishes the site only. The backend runs with `docker compose -f docker-compose.yml up -d` from `deploy/`. Use `./server-update.sh` to back up, run `git pull --ff-only`, and rebuild. See [`deploy/README.md`](deploy/README.md).
 
 ### Previews
 
