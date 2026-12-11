@@ -14,7 +14,9 @@ bun test -t "quantity is a whole"     # one test by name
 git config core.hooksPath .githooks   # once per clone (restart scripts do it): run unit-checking.sh before every commit (`git commit --no-verify` skips it)
 ```
 
-GitHub Actions (`.github/workflows/checks.yml`) runs `./unit-checking.sh` on every pull request and push to `main`; run it yourself before pushing too. Cloudflare Workers Builds deploys `main` and builds a preview for every other branch; `wrangler.jsonc` (with its empty `previews` block) configures it, and the preview build fails without that block. The browser tests are not run automatically. Previews are also served at `https://<branch-name>-dev-store.4realcomputer.com` by the separate Worker in `preview-router/` (deployed by hand, see its README), and `.github/workflows/preview-comment.yml` keeps one comment with that address and the latest head on each pull request.
+GitHub Actions (`.github/workflows/checks.yml`) runs `./unit-checking.sh` and the scripted browser suites on every pull request and push to `main`. Run `./unit-checking.sh` locally before pushing.
+
+Cloudflare Workers Builds deploys `main` and builds a preview for every other branch; `wrangler.jsonc` (with its empty `previews` block) configures it, and the preview build fails without that block. Previews are also served at `https://<branch-name>-dev-store.4realcomputer.com` by the separate Worker in `preview-router/` (deployed by hand, see its README), and `.github/workflows/preview-comment.yml` keeps one comment with that address and the latest head on each pull request.
 
 Browser tests need a running dev or preview server and `agent-browser` on PATH. `test:storage` and `test:rename` load a local script into the page, so run them against `astro dev`: the built site (`astro preview` and production) sends a Content-Security-Policy that blocks it.
 

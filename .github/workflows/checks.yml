@@ -29,3 +29,62 @@ jobs:
           cache-dependency-path: backend/go.sum
       - run: bun install --frozen-lockfile
       - run: ./unit-checking.sh
+
+  browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TEST_URL: http://localhost:4321
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Install browser test dependencies
+        run: |
+          bun install --frozen-lockfile
+          npm install --global agent-browser@0.45.0
+          agent-browser install --with-deps
+      - name: Storefront browser tests
+        run: |
+          bun run astro dev --background
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 --output /dev/null "$TEST_URL/"
+          xvfb-run -a bash -e <<'BROWSER_TESTS'
+          bun run test:navigation
+          bun run test:progress
+          bun run test:search
+          bun run test:builder
+          bun run test:storage
+          bun run test:rename
+          bun tests/website-compliance.browser.mjs
+          BROWSER_TESTS
+      - name: Browser tests with the local backend
+        run: |
+          sed -e 's/DEV_ALLOWED_EMAILS: you@example.com/DEV_ALLOWED_EMAILS: dev@example.com,admin@example.com/' \
+              -e 's/DEV_ADMIN_EMAILS: you@example.com/DEV_ADMIN_EMAILS: admin@example.com/' \
+            deploy/docker-compose.override.example.yml > deploy/docker-compose.override.yml
+          ./restart.sh
+          xvfb-run -a bash -e <<'BROWSER_TESTS'
+          bun run test:orders
+          bun run test:staff
+          CUSTOMER_EMAIL=dev@example.com bun run test:staff-products
+          bun run test:sync
+          bun run test:mfa
+          BROWSER_TESTS
+      - name: Supabase browser tests
+        env:
+          PUBLIC_SUPABASE_URL: http://127.0.0.1:19993
+          PUBLIC_SUPABASE_PUBLISHABLE_KEY: test-key
+        run: |
+          bun run astro dev stop
+          bun run astro dev --background
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 --output /dev/null "$TEST_URL/"
+          xvfb-run -a bun run test:supabase
+      - name: Print Astro logs
+        if: failure()
+        run: bun run astro dev logs
