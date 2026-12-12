@@ -10,6 +10,7 @@ const mediaSources = originOf(env.PUBLIC_API_URL);
 const connectSources = [originOf(env.PUBLIC_SUPABASE_URL) ?? 'https://*.supabase.co', originOf(env.PUBLIC_API_URL), originOf(env.PUBLIC_DEV_ISSUER_URL)].filter(Boolean);
 
 export default defineConfig({
+	site: 'https://store.4realcomputer.com',
 	vite: { plugins: [tailwindcss()] },
 	devToolbar: { enabled: false },
 	// public/_redirects handles Cloudflare requests. This also covers local Astro builds.
